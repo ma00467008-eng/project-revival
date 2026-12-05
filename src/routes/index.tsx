@@ -638,6 +638,37 @@ const DEPOSIT_RULES = [
   { title: "Need help?", text: "Contact customer service with your order number if your deposit is not credited.", color: "#2BD06D" },
 ];
 
+// USDT deposits are entered in USDT, Rs value is calculated from the live rate
+const USDT_AMOUNTS = [10, 20, 50, 80, 100, 200, 300, 500, 1000, 2000, 3000, 5000];
+const USDT_MIN = 10;
+const USDT_MAX = 50000;
+const USDT_FALLBACK_RATE = 280; // used only if the live rate can't be loaded
+// Set to true when you want USDT deposits to go through
+const USDT_DEPOSIT_ENABLED = false;
+
+async function fetchUsdtPkrRate(): Promise<number | null> {
+  try {
+    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=pkr");
+    const j = await r.json();
+    if (j?.tether?.pkr) return Number(j.tether.pkr);
+  } catch {}
+  try {
+    const r = await fetch("https://open.er-api.com/v6/latest/USD");
+    const j = await r.json();
+    if (j?.rates?.PKR) return Number(j.rates.PKR);
+  } catch {}
+  return null;
+}
+
+const USDT_RULES = [
+  { title: "Correct network only", text: "TRC20 orders must be sent on TRON, BEP20 orders on BNB Smart Chain. Wrong network means the funds are lost.", color: "#FF5C5C" },
+  { title: "10 - 50,000 USDT", text: "Minimum deposit is 10 USDT and maximum is 50,000 USDT per order.", color: "#FFB300" },
+  { title: "Live exchange rate", text: "The Rs amount is calculated from the live USDT rate at the time you create the order.", color: "#26A17B" },
+  { title: "Exact amount", text: "Send exactly the USDT amount of the order. Network fees are paid separately by you.", color: "#A06BFF" },
+  { title: "Confirmation time", text: "Credited after blockchain confirmations, usually 1 - 10 minutes.", color: "#3FA2FF" },
+  { title: "One address, one order", text: "The deposit address is for this order only. Don't save it and pay again later.", color: "#2BD06D" },
+];
+
 const DEPOSIT_CSS = `
 html{scrollbar-gutter:stable}
 @keyframes dpSpin{to{transform:rotate(360deg)}}
@@ -684,7 +715,7 @@ function MethodLogo({ id, size = 36 }: { id: DepositMethodId; size?: number }) {
 }
 
 // Big brand banner shown at the top of every payment page
-function BrandBanner({ id, title, sub }: { id: DepositMethodId; title: string; sub?: string }) {
+function BrandBanner({ id, title, sub, withdraw }: { id: DepositMethodId; title: string; sub?: string; withdraw?: boolean }) {
   const b = BRAND[id];
   return (
     <div className="relative overflow-hidden rounded-2xl p-4 text-white shadow-[0_10px_30px_rgba(0,0,0,0.35)]" style={{ background: b.grad }}>
@@ -702,7 +733,7 @@ function BrandBanner({ id, title, sub }: { id: DepositMethodId; title: string; s
       <div className="relative mt-3 flex items-center gap-3 text-[10.5px] font-semibold text-white/90">
         <span className="flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5" /> Secure</span>
         <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5" /> Fast credit</span>
-        <span className="flex items-center gap-1"><Gift className="w-3.5 h-3.5" /> +3% bonus</span>
+        {withdraw ? <span className="flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> Verified payout</span> : <span className="flex items-center gap-1"><Gift className="w-3.5 h-3.5" /> +3% bonus</span>}
       </div>
     </div>
   );
@@ -830,6 +861,21 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   const [shot, setShot] = useState<string>("");
   const [orders, setOrders] = useState<DepositOrder[]>([]);
   const [loadMs, setLoadMs] = useState(15000);
+  const [usdtAmount, setUsdtAmount] = useState<number>(10);
+  const [usdtCustom, setUsdtCustom] = useState("10");
+  const [rate, setRate] = useState<number | null>(null);
+  const [rateAt, setRateAt] = useState("");
+  const loadRate = async () => {
+    const r = await fetchUsdtPkrRate();
+    setRate(r);
+    const d = new Date();
+    setRateAt(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+  };
+  useEffect(() => {
+    loadRate();
+    const t = setInterval(loadRate, 60000);
+    return () => clearInterval(t);
+  }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -876,6 +922,10 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   }, [step, secondsLeft]);
 
   const m = DEPOSIT_METHODS.find((x) => x.id === method)!;
+  const isUsdt = method === "trc20" || method === "bep20";
+  const usdtValid = usdtAmount >= USDT_MIN && usdtAmount <= USDT_MAX;
+  const liveRate = rate ?? USDT_FALLBACK_RATE;
+  const usdtPkr = usdtAmount * liveRate;
   const b = BRAND[method];
   const isWallet = method === "easypaisa" || method === "jazzcash";
   const valid = amount >= DEPOSIT_MIN && amount <= DEPOSIT_MAX;
@@ -895,6 +945,10 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   };
 
   const startDeposit = () => {
+    if (isUsdt) {
+      if (!usdtValid) return toast(`Amount must be between ${USDT_MIN} and ${USDT_MAX.toLocaleString()} USDT`);
+      if (!USDT_DEPOSIT_ENABLED) return toast("USDT channel is busy right now. Please try again later or use Easypaisa / JazzCash.");
+    }
     if (!valid) return toast(`Amount must be between Rs ${DEPOSIT_MIN} and Rs ${DEPOSIT_MAX.toLocaleString()}`);
     setFromAccount("");
     const ms = 10000 + Math.floor(Math.random() * 10000);
@@ -1038,12 +1092,96 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-[14px] font-black flex items-center gap-1.5">Smart pick <Sparkles className="w-3.5 h-3.5 text-[#FFE680]" /></div>
-                    <div className="text-[11px] text-white/85">{b.name} channel auto assigned · Rs {DEPOSIT_MIN} - {DEPOSIT_MAX.toLocaleString()}</div>
+                    <div className="text-[11px] text-white/85">{b.name} channel auto assigned · {isUsdt ? `${USDT_MIN} - ${USDT_MAX.toLocaleString()} USDT` : `Rs ${DEPOSIT_MIN} - ${DEPOSIT_MAX.toLocaleString()}`}</div>
                   </div>
                   <CheckCircle2 className="w-6 h-6 text-white" />
                 </div>
               </div>
 
+              {isUsdt ? (
+                <>
+              {/* USDT amount */}
+              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <SectionTitle icon={DollarSign} title="Deposit amount (USDT)" color="#26A17B" />
+                <div className="grid grid-cols-3 gap-2">
+                  {USDT_AMOUNTS.map((a) => {
+                    const active = a === usdtAmount;
+                    return (
+                      <button
+                        key={a}
+                        onClick={() => { setUsdtAmount(a); setUsdtCustom(String(a)); }}
+                        className="py-2.5 rounded-xl border flex items-center justify-center gap-1.5 transition active:scale-95"
+                        style={active ? { background: b.grad, borderColor: b.main, boxShadow: `0 4px 14px ${b.main}55` } : { backgroundColor: C.card2, borderColor: `${b.main}40` }}
+                      >
+                        <MethodLogo id={method} size={20} />
+                        <span className="text-[15px] font-black text-white">{a >= 1000 ? `${a / 1000}K` : a}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex items-center gap-2 px-3 h-12 rounded-xl border-2 transition" style={{ backgroundColor: C.card2, borderColor: usdtValid || !usdtCustom ? `${b.main}66` : "#F2554F" }}>
+                  <MethodLogo id={method} size={24} />
+                  <input
+                    inputMode="decimal"
+                    value={usdtCustom}
+                    onChange={(e) => {
+                      let v = e.target.value.replace(/[^\d.]/g, "");
+                      const parts = v.split(".");
+                      if (parts.length > 2) v = parts[0] + "." + parts.slice(1).join("");
+                      const [i = "", d] = v.split(".");
+                      v = d !== undefined ? `${i.slice(0, 5)}.${d.slice(0, 2)}` : i.slice(0, 5);
+                      setUsdtCustom(v);
+                      setUsdtAmount(Number(v) || 0);
+                    }}
+                    placeholder={`${USDT_MIN} - ${USDT_MAX.toLocaleString()}`}
+                    className="dp-input flex-1 min-w-0 bg-transparent outline-none font-bold text-white placeholder:text-[#6F7380] placeholder:font-normal"
+                  />
+                  <span className="text-[12px] font-black" style={{ color: b.main }}>USDT</span>
+                  {usdtCustom && (
+                    <button onClick={() => { setUsdtCustom(""); setUsdtAmount(0); }} aria-label="Clear">
+                      <X className="w-4 h-4 text-[#6F7380]" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Live conversion */}
+                <div className="mt-3 p-3 rounded-xl border" style={{ background: b.soft, borderColor: `${b.main}40` }}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[10.5px] text-[#9EA2A8]">You pay</div>
+                      <div className="flex items-center gap-1.5 text-[16px] font-black text-white"><MethodLogo id={method} size={18} />{usdtValid ? usdtAmount.toLocaleString(undefined, { maximumFractionDigits: 2 }) : 0} USDT</div>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-[#9EA2A8]" />
+                    <div className="text-right">
+                      <div className="text-[10.5px] text-[#9EA2A8]">You receive</div>
+                      <div className="text-[16px] font-black text-[#2BD06D]">≈ Rs {usdtValid ? money(usdtPkr) : "0.00"}</div>
+                    </div>
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[11px]">
+                    <span className="flex items-center gap-1.5 text-[#C9CDD3]">
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: rate ? "#2BD06D" : "#FFB300", animation: "dpPulse 1.2s infinite" }} />
+                      1 USDT ≈ Rs {liveRate.toFixed(2)}
+                    </span>
+                    <button onClick={loadRate} className="flex items-center gap-1 text-[#9EA2A8]">
+                      {rate ? `Live · ${rateAt}` : "Estimated rate"} <RefreshCw className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+                {!usdtValid && usdtCustom && <p className="mt-2 text-[11px] text-[#F2554F]">Enter an amount between {USDT_MIN} and {USDT_MAX.toLocaleString()} USDT</p>}
+                <button
+                  onClick={startDeposit}
+                  disabled={!usdtValid}
+                  className="relative overflow-hidden mt-3.5 w-full py-3.5 rounded-full text-[15px] font-black text-white shadow-lg active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none"
+                  style={{ background: b.grad }}
+                >
+                  <span className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-white/50 to-transparent" style={{ animation: "dpShimmer 2.2s ease-in-out infinite" }} />
+                  <span className="relative">Deposit {usdtValid ? `${usdtAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT` : ""}</span>
+                </button>
+              </div>
+
+                </>
+              ) : (
+                <>
               {/* Amount */}
               <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
                 <SectionTitle icon={DollarSign} title="Deposit amount" color="#FFB300" />
@@ -1102,6 +1240,9 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                 </button>
               </div>
 
+                </>
+              )}
+
               {/* How to pay */}
               <StepsCard />
 
@@ -1109,7 +1250,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
               <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
                 <SectionTitle icon={Info} title="Recharge instructions" color="#FF6B6B" />
                 <div className="grid grid-cols-2 gap-2">
-                  {DEPOSIT_RULES.map((r) => (
+                  {(isUsdt ? USDT_RULES : DEPOSIT_RULES).map((r) => (
                     <div key={r.title} className="p-2.5 rounded-xl border-l-[3px]" style={{ background: `${r.color}12`, borderColor: r.color }}>
                       <div className="text-[11.5px] font-black" style={{ color: r.color }}>{r.title}</div>
                       <div className="mt-1 text-[10.5px] leading-snug text-[#B4B8BF]">{r.text}</div>
@@ -1391,6 +1532,474 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
 }
 
 
+// ============================================================== //
+// WITHDRAW FLOW (full-screen withdrawal page + account binding)  //
+// ============================================================== //
+type WithdrawMethodId = "easypaisa" | "jazzcash" | "usdt";
+type BoundAccount = { method: WithdrawMethodId; bank: string; name: string; account: string; boundAt: string };
+type WithdrawOrder = { orderNo: string; amount: number; method: WithdrawMethodId; account: string; time: string; status: "Processing" | "Completed" | "Rejected" };
+
+const WITHDRAW_MIN = 500;
+const WITHDRAW_MAX = 50000;
+const WITHDRAW_DAILY_LIMIT = 3;
+// Set to true when you want the USDT withdrawal option to open
+const USDT_WITHDRAW_ENABLED = false;
+
+const WITHDRAW_METHODS: { id: WithdrawMethodId; label: string; logo: DepositMethodId }[] = [
+  { id: "easypaisa", label: "Easypaisa", logo: "easypaisa" },
+  { id: "jazzcash", label: "JazzCash", logo: "jazzcash" },
+  { id: "usdt", label: "USDT", logo: "trc20" },
+];
+
+// NOTE: binding data is saved in this browser only. To stop the same account being bound
+// to two game accounts on different phones, this check must also run on your server.
+const BIND_REGISTRY_KEY = "winzo_bind_registry"; // { "easypaisa:03001234567": "<uid>" }
+
+function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: number; uid: string; onClose: () => void; onWithdraw: (amount: number, method: WithdrawMethodId) => void; toast: (m: string) => void }) {
+  const C = { card: "#201D2B", card2: "#282537", border: "rgba(255,255,255,0.08)", grad: "linear-gradient(90deg, #21D9CC 0%, #BED921 100%)" };
+  const accKey = `winzo_bound_accounts_${uid}`;
+  const nameKey = `winzo_bound_name_${uid}`;
+  const ordKey = `winzo_withdraw_orders_${uid}`;
+
+  const [screen, setScreen] = useState<"main" | "bind" | "loading" | "done">("main");
+  const [method, setMethod] = useState<WithdrawMethodId>("easypaisa");
+  const [accounts, setAccounts] = useState<BoundAccount[]>([]);
+  const [lockedName, setLockedName] = useState("");
+  const [orders, setOrders] = useState<WithdrawOrder[]>([]);
+  const [amountStr, setAmountStr] = useState("");
+  const [bindName, setBindName] = useState("");
+  const [bindAccount, setBindAccount] = useState("");
+  const [bindError, setBindError] = useState("");
+  const [lastOrder, setLastOrder] = useState<WithdrawOrder | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      setAccounts(JSON.parse(localStorage.getItem(accKey) || "[]"));
+      setLockedName(localStorage.getItem(nameKey) || "");
+      setOrders(JSON.parse(localStorage.getItem(ordKey) || "[]"));
+    } catch {}
+  }, [uid]);
+
+  useEffect(() => {
+    const body = document.body;
+    const prevOverflow = body.style.overflow;
+    const prevPad = body.style.paddingRight;
+    const sbw = window.innerWidth - document.documentElement.clientWidth;
+    body.style.overflow = "hidden";
+    if (sbw > 0) body.style.paddingRight = `${sbw}px`;
+    return () => {
+      body.style.overflow = prevOverflow;
+      body.style.paddingRight = prevPad;
+    };
+  }, []);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [screen]);
+
+  const pm = WITHDRAW_METHODS.find((x) => x.id === method)!;
+  const b = BRAND[pm.logo];
+  const bound = accounts.find((a) => a.method === method);
+  const amount = Number(amountStr) || 0;
+  const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const p2 = (x: number) => String(x).padStart(2, "0");
+  const fmtTime = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  const today = fmtTime(new Date()).slice(0, 10);
+  const usedToday = orders.filter((o) => o.time.startsWith(today)).length;
+  const remainingToday = Math.max(0, WITHDRAW_DAILY_LIMIT - usedToday);
+  const mask = (acc: string) => (acc.length > 7 ? `${acc.slice(0, 4)}****${acc.slice(-3)}` : acc);
+  const statusColor = (s: WithdrawOrder["status"]) => (s === "Completed" ? "#17B15E" : s === "Rejected" ? "#F2554F" : "#FFB300");
+  const accentText = b.main === "#ED1C24" ? "#FF6B70" : b.main;
+
+  const pickMethod = (id: WithdrawMethodId) => {
+    if (id === "usdt" && !USDT_WITHDRAW_ENABLED) return; // USDT stays locked for now
+    setMethod(id);
+  };
+
+  const openBind = () => {
+    setBindName(lockedName);
+    setBindAccount("");
+    setBindError("");
+    setScreen("bind");
+  };
+
+  const saveBind = () => {
+    const name = (lockedName || bindName).trim().replace(/\s+/g, " ");
+    const acc = bindAccount.trim();
+    if (name.length < 3) return setBindError("Please enter your full name as on your account");
+    if (!/^03\d{9}$/.test(acc)) return setBindError(`Please enter a valid ${pm.label} number (03XXXXXXXXX)`);
+    if (accounts.some((a) => a.method === method)) return setBindError(`A ${pm.label} account is already bound to this game account`);
+    let registry: Record<string, string> = {};
+    try { registry = JSON.parse(localStorage.getItem(BIND_REGISTRY_KEY) || "{}"); } catch {}
+    const key = `${method}:${acc}`;
+    if (registry[key] && registry[key] !== uid) return setBindError("This account is already bound to a different game account");
+    registry[key] = uid;
+    localStorage.setItem(BIND_REGISTRY_KEY, JSON.stringify(registry));
+    const next = [...accounts, { method, bank: pm.label, name, account: acc, boundAt: fmtTime(new Date()) }];
+    setAccounts(next);
+    localStorage.setItem(accKey, JSON.stringify(next));
+    if (!lockedName) {
+      setLockedName(name);
+      localStorage.setItem(nameKey, name);
+    }
+    toast(`${pm.label} account bound successfully`);
+    setScreen("main");
+  };
+
+  const submitWithdraw = () => {
+    if (!bound) return toast(`Please bind a ${pm.label} account first`);
+    if (amount < WITHDRAW_MIN || amount > WITHDRAW_MAX) return toast(`Withdrawal amount must be Rs ${WITHDRAW_MIN} - Rs ${WITHDRAW_MAX.toLocaleString()}`);
+    if (amount > balance) return toast("Insufficient withdrawable balance");
+    if (remainingToday <= 0) return toast("You have reached today's withdrawal limit");
+    const d = new Date();
+    const order: WithdrawOrder = {
+      orderNo: `WD${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${Math.floor(100000 + Math.random() * 900000)}`,
+      amount,
+      method,
+      account: bound.account,
+      time: fmtTime(d),
+      status: "Processing",
+    };
+    setScreen("loading");
+    setTimeout(() => {
+      const next = [order, ...orders];
+      setOrders(next);
+      localStorage.setItem(ordKey, JSON.stringify(next));
+      onWithdraw(amount, method);
+      setLastOrder(order);
+      setAmountStr("");
+      setScreen("done");
+    }, 6000);
+  };
+
+  const TopBar = ({ title, onBack, brand }: { title: string; onBack: () => void; brand?: boolean }) => (
+    <div
+      className="sticky top-0 z-10 h-12 flex items-center justify-center border-b flex-shrink-0"
+      style={brand ? { background: b.grad, borderColor: "rgba(255,255,255,0.15)" } : { background: "linear-gradient(90deg, #1E2A3A 0%, #201D2B 50%, #2A1F35 100%)", borderColor: C.border }}
+    >
+      <button onClick={onBack} className="absolute left-2 w-9 h-9 flex items-center justify-center text-white" aria-label="Back">
+        <ChevronRight className="w-5 h-5 rotate-180" />
+      </button>
+      <h2 className="text-[15px] font-black text-white flex items-center gap-2">
+        {brand && <MethodLogo id={pm.logo} size={22} />}
+        {title}
+      </h2>
+      <button onClick={() => toast("Customer service is online 24/7")} className="absolute right-2 w-9 h-9 flex items-center justify-center text-white/90" aria-label="Help">
+        <Headphones className="w-[18px] h-[18px]" />
+      </button>
+    </div>
+  );
+
+  const SectionTitle = ({ icon: Icon, title, color }: { icon: typeof Wallet; title: string; color: string }) => (
+    <div className="flex items-center gap-2 mb-3">
+      <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${color}22` }}>
+        <Icon className="w-4 h-4" style={{ color }} />
+      </span>
+      <h3 className="text-[13.5px] font-black text-white">{title}</h3>
+    </div>
+  );
+
+  const rules = [
+    { text: <>Need to bet <b className="text-[#FF6B6B]">Rs 0.00</b> to be able to withdraw</>, color: "#FF6B6B" },
+    { text: <>Withdrawal time <b className="text-[#FFB300]">00:00 - 23:59</b></>, color: "#FFB300" },
+    { text: <>Remaining withdrawals today <b className="text-[#21D9CC]">{remainingToday}</b></>, color: "#21D9CC" },
+    { text: <>Withdrawal amount range <b className="text-[#2BD06D]">Rs {money(WITHDRAW_MIN)} - Rs {money(WITHDRAW_MAX)}</b></>, color: "#2BD06D" },
+    { text: <>After a successful request, funds usually arrive within <b className="text-[#3FA2FF]">5 minutes to 2 hours</b></>, color: "#3FA2FF" },
+    { text: <>Please confirm your beneficiary account details before withdrawing. If the details are wrong, the company is not responsible for the loss</>, color: "#A06BFF" },
+    { text: <>If your beneficiary details are wrong, please contact customer service to change them</>, color: "#FF6FB5" },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
+      <style>{DEPOSIT_CSS}</style>
+      <div
+        ref={scrollRef}
+        className="relative w-full max-w-md h-full overflow-y-auto overflow-x-hidden flex flex-col md:border-x md:border-white/10"
+        style={{ background: "radial-gradient(120% 50% at 50% 0%, #1F2B3D 0%, #15131E 55%)" }}
+      >
+        {screen === "main" && (
+          <>
+            <TopBar title="Withdraw" onBack={onClose} />
+            <div className="p-3 space-y-3.5 pb-10 dp-fade">
+              {/* Balance */}
+              <div className="relative overflow-hidden rounded-2xl p-4 shadow-[0_10px_30px_rgba(91,120,255,0.25)]" style={{ background: "linear-gradient(135deg, #5BB8FF 0%, #2771E0 50%, #6B4DFF 100%)" }}>
+                <div className="pointer-events-none absolute -top-10 -right-8 w-36 h-36 rounded-full bg-white/15" />
+                <div className="pointer-events-none absolute -bottom-12 left-10 w-32 h-32 rounded-full bg-[#21D9CC]/20" />
+                <div className="relative flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-white/90 text-[12px] font-semibold"><Wallet className="w-4 h-4" /> Available balance</div>
+                  <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold text-white">PKR</span>
+                </div>
+                <div className="relative mt-1.5 flex items-center gap-2">
+                  <span className="text-[28px] font-black text-white drop-shadow"><span className="text-base mr-1">Rs</span>{money(balance)}</span>
+                  <button onClick={() => toast("Balance refreshed")} className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center" aria-label="Refresh">
+                    <RefreshCw className="w-3.5 h-3.5 text-white" />
+                  </button>
+                </div>
+                <div className="relative mt-3 flex gap-2">
+                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><ShieldCheck className="w-3 h-3 text-[#7CFFB2]" /> Secure payout</span>
+                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Clock className="w-3 h-3 text-[#FFD54A]" /> 24/7</span>
+                </div>
+              </div>
+
+              {/* Methods */}
+              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <SectionTitle icon={CreditCard} title="Withdrawal method" color="#3FA2FF" />
+                <div className="grid grid-cols-3 gap-2">
+                  {WITHDRAW_METHODS.map((w) => {
+                    const active = w.id === method;
+                    const wb = BRAND[w.logo];
+                    return (
+                      <button
+                        key={w.id}
+                        onClick={() => pickMethod(w.id)}
+                        className="relative pt-3 pb-2 rounded-xl border flex flex-col items-center gap-1.5 transition"
+                        style={active ? { background: wb.soft, borderColor: wb.main, boxShadow: `0 0 14px ${wb.soft}` } : { backgroundColor: C.card2, borderColor: C.border }}
+                      >
+                        <MethodLogo id={w.logo} size={40} />
+                        <span className={`text-[11px] font-bold ${active ? "text-white" : "text-[#9EA2A8]"}`}>{w.label}</span>
+                        {active && <CheckCircle2 className="absolute top-1 left-1 w-3.5 h-3.5" style={{ color: wb.main }} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Bound account */}
+              {bound ? (
+                <div className="relative overflow-hidden rounded-2xl p-4 text-white" style={{ background: b.grad }}>
+                  <div className="pointer-events-none absolute -top-10 -right-6 w-32 h-32 rounded-full bg-white/15" />
+                  <div className="relative flex items-center gap-3">
+                    <div className="h-12 px-2.5 rounded-xl bg-white flex items-center justify-center shadow" style={{ minWidth: 48 }}>
+                      {b.wide ? <img src={b.wide} alt={b.name} className="h-8 max-w-[96px] object-contain" draggable={false} /> : <MethodLogo id={pm.logo} size={34} />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[11px] text-white/85">{bound.bank}</div>
+                      <div className="text-[17px] font-black tracking-wider">{mask(bound.account)}</div>
+                      <div className="text-[11.5px] text-white/90 truncate">{bound.name}</div>
+                    </div>
+                    <span className="px-2 py-1 rounded-full bg-black/20 text-[10px] font-bold flex items-center gap-1"><Lock className="w-3 h-3" /> Bound</span>
+                  </div>
+                </div>
+              ) : (
+                <button onClick={openBind} className="w-full p-5 rounded-2xl border-2 border-dashed flex flex-col items-center gap-2 active:scale-[0.99] transition" style={{ borderColor: `${b.main}88`, background: b.soft }}>
+                  <span className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg" style={{ background: b.grad, animation: "dpPulse 1.8s ease-in-out infinite" }}>
+                    <span className="text-white text-[28px] font-black leading-none">+</span>
+                  </span>
+                  <span className="text-[13px] font-black text-white">Add a {pm.label} account</span>
+                  <span className="text-[11px] text-[#9EA2A8]">Bind your account to start withdrawing</span>
+                </button>
+              )}
+
+              {/* Amount */}
+              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <SectionTitle icon={DollarSign} title="Withdrawal amount" color="#FFB300" />
+                <div className="flex items-center gap-2 px-3 h-12 rounded-xl border-2 transition" style={{ backgroundColor: C.card2, borderColor: !amountStr || (amount >= WITHDRAW_MIN && amount <= WITHDRAW_MAX && amount <= balance) ? `${b.main}66` : "#F2554F" }}>
+                  <span className="text-[15px] font-black" style={{ color: accentText }}>Rs</span>
+                  <input
+                    inputMode="numeric"
+                    value={amountStr}
+                    onChange={(e) => setAmountStr(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="Please enter the amount"
+                    className="dp-input flex-1 min-w-0 bg-transparent outline-none font-bold text-white placeholder:text-[#6F7380] placeholder:font-normal"
+                  />
+                  {amountStr && (
+                    <button onClick={() => setAmountStr("")} aria-label="Clear"><X className="w-4 h-4 text-[#6F7380]" /></button>
+                  )}
+                </div>
+                <div className="mt-3 space-y-2 text-[12px]">
+                  <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#3FA2FF]/10">
+                    <span className="text-[#9EA2A8]">Withdrawable balance <b className="text-[#3FA2FF]">Rs {money(balance)}</b></span>
+                    <button onClick={() => setAmountStr(String(Math.min(WITHDRAW_MAX, Math.floor(balance))))} className="px-3 py-1 rounded-full text-[11px] font-black text-white" style={{ background: b.grad }}>All</button>
+                  </div>
+                  <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#2BD06D]/10">
+                    <span className="text-[#9EA2A8]">Withdrawal amount received</span>
+                    <b className="text-[#2BD06D]">Rs {money(amount >= WITHDRAW_MIN && amount <= WITHDRAW_MAX ? amount : 0)}</b>
+                  </div>
+                </div>
+                <button
+                  onClick={submitWithdraw}
+                  className="relative overflow-hidden mt-3.5 w-full py-3.5 rounded-full text-[15px] font-black text-white shadow-lg active:scale-[0.98] transition"
+                  style={{ background: b.grad }}
+                >
+                  <span className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-white/50 to-transparent" style={{ animation: "dpShimmer 2.2s ease-in-out infinite" }} />
+                  <span className="relative">Withdraw</span>
+                </button>
+              </div>
+
+              {/* Instructions */}
+              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <SectionTitle icon={Info} title="Withdrawal instructions" color="#FF6B6B" />
+                <ul className="space-y-2">
+                  {rules.map((r, i) => (
+                    <li key={i} className="flex gap-2.5 p-2.5 rounded-xl border-l-[3px] text-[11.5px] leading-relaxed text-[#C9CDD3]" style={{ background: `${r.color}10`, borderColor: r.color }}>
+                      <span>{r.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* History */}
+              <div>
+                <div className="px-0.5"><SectionTitle icon={History} title="Withdrawal history" color="#A06BFF" /></div>
+                {orders.length === 0 ? (
+                  <div className="py-10 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                    <Receipt className="w-9 h-9 mx-auto text-[#A06BFF]/50" />
+                    <div className="mt-2 text-[12px] text-[#6F7380]">No withdrawal records yet</div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {orders.map((o) => {
+                      const ow = WITHDRAW_METHODS.find((x) => x.id === o.method)!;
+                      const ob = BRAND[ow.logo];
+                      return (
+                        <div key={o.orderNo} className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                          <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: ob.grad }} />
+                          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+                            <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: ob.grad }}>Withdraw</span>
+                            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(o.status), background: `${statusColor(o.status)}1F` }}>
+                              <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(o.status), animation: o.status === "Processing" ? "dpPulse 1s infinite" : undefined }} />
+                              {o.status}
+                            </span>
+                          </div>
+                          <div className="pt-2.5 space-y-2 text-[12px]">
+                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
+                            <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={ow.logo} size={18} />{ow.label}</span></div>
+                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Account</span><span className="text-white font-mono">{mask(o.account)}</span></div>
+                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-[#9EA2A8]">Order number</span>
+                              <button onClick={() => { navigator.clipboard.writeText(o.orderNo); toast("Order number copied"); }} className="flex items-center gap-1 text-white font-mono text-[11px]">
+                                {o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+
+        {screen === "bind" && (
+          <>
+            <TopBar title={`Add ${pm.label}`} onBack={() => setScreen("main")} brand />
+            <div className="p-3 space-y-3.5 pb-10 dp-fade">
+              <BrandBanner id={pm.logo} title={pm.label} sub={`Bind your ${pm.label} account for withdrawals`} withdraw />
+
+              <div className="p-4 rounded-2xl border space-y-3.5" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <div>
+                  <label className="text-[12px] font-bold text-white">Bank name</label>
+                  <div className="mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#282537]" style={{ borderColor: `${b.main}40` }}>
+                    <MethodLogo id={pm.logo} size={24} />
+                    <span className="flex-1 text-[15px] font-bold text-white">{pm.label}</span>
+                    <Lock className="w-4 h-4 text-[#6F7380]" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[12px] font-bold text-white flex items-center gap-1.5">Full name {lockedName && <span className="text-[10px] font-semibold text-[#FFB300] flex items-center gap-0.5"><Lock className="w-3 h-3" /> Locked</span>}</label>
+                  <div className={`mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 ${lockedName ? "bg-[#1B1925]" : "bg-[#282537]"}`} style={{ borderColor: `${b.main}55` }}>
+                    <User className="w-4 h-4 text-[#9EA2A8]" />
+                    <input
+                      value={lockedName || bindName}
+                      disabled={!!lockedName}
+                      onChange={(e) => { setBindName(e.target.value.replace(/[^a-zA-Z\s]/g, "").slice(0, 40)); setBindError(""); }}
+                      placeholder="Please enter your full name"
+                      className="dp-input flex-1 min-w-0 bg-transparent outline-none text-white placeholder:text-[#6F7380] disabled:text-[#9EA2A8]"
+                    />
+                  </div>
+                  <p className="mt-1 text-[10.5px] text-[#9EA2A8]">
+                    {lockedName ? "Your name is locked to the first account you bound and can't be changed." : "Enter the name exactly as on your account. It can't be changed later."}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="text-[12px] font-bold text-white">{pm.label} account number</label>
+                  <div className="mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#282537]" style={{ borderColor: `${b.main}55` }}>
+                    <Smartphone className="w-4 h-4 text-[#9EA2A8]" />
+                    <input
+                      inputMode="numeric"
+                      value={bindAccount}
+                      onChange={(e) => { setBindAccount(e.target.value.replace(/\D/g, "").slice(0, 11)); setBindError(""); }}
+                      placeholder="03XXXXXXXXX"
+                      className="dp-input flex-1 min-w-0 bg-transparent outline-none text-white placeholder:text-[#6F7380]"
+                    />
+                  </div>
+                </div>
+
+                {bindError && (
+                  <div className="p-2.5 rounded-xl bg-[#F2554F]/12 border border-[#F2554F]/40 text-[11.5px] font-semibold text-[#FF8A85] flex gap-2 dp-fade">
+                    <Info className="w-4 h-4 flex-shrink-0 mt-px" /> {bindError}
+                  </div>
+                )}
+
+                <button onClick={saveBind} className="w-full py-3.5 rounded-full text-[15px] font-black text-white shadow-lg active:scale-[0.98] transition" style={{ background: b.grad }}>
+                  Save
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-2xl border space-y-2" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <SectionTitle icon={ShieldCheck} title="Binding rules" color="#21D9CC" />
+                {[
+                  { t: "One payment account can only be bound to one game account.", c: "#FF6B6B" },
+                  { t: "Your full name is locked after your first binding and is used for all methods.", c: "#FFB300" },
+                  { t: "You can bind a different account number for each method.", c: "#2BD06D" },
+                  { t: "To change a bound account, contact customer service.", c: "#3FA2FF" },
+                ].map((r) => (
+                  <div key={r.t} className="p-2.5 rounded-xl border-l-[3px] text-[11.5px] text-[#C9CDD3]" style={{ background: `${r.c}10`, borderColor: r.c }}>{r.t}</div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {screen === "loading" && (
+          <>
+            <TopBar title={pm.label} onBack={() => {}} brand />
+            <DepositLoader
+              id={pm.logo}
+              duration={6000}
+              title="Submitting withdrawal"
+              stages={["Checking balance", "Verifying bound account", "Creating payout order", "Sending to finance"]}
+            />
+          </>
+        )}
+
+        {screen === "done" && lastOrder && (
+          <>
+            <TopBar title={pm.label} onBack={() => setScreen("main")} brand />
+            <div className="flex-1 flex flex-col items-center justify-center px-6 text-center py-16 dp-fade">
+              <div className="relative w-28 h-28 flex items-center justify-center">
+                <span className="absolute inset-0 rounded-full bg-[#2BD06D]/25" style={{ animation: "dpRipple 1.8s ease-out infinite" }} />
+                <div className="relative w-24 h-24 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(43,208,109,0.45)]" style={{ background: "linear-gradient(135deg, #2BD06D, #0E9F4F)", animation: "dpPop .6s ease both" }}>
+                  <Check className="w-12 h-12 text-white" strokeWidth={3} />
+                </div>
+              </div>
+              <h3 className="mt-6 text-[19px] font-black text-white">Withdrawal submitted</h3>
+              <p className="mt-2 text-[12.5px] text-[#9EA2A8] leading-relaxed">Your withdrawal is being processed. It usually takes 5 minutes to 2 hours.</p>
+              <div className="mt-5 w-full p-4 rounded-2xl border text-left space-y-2 text-[12px]" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Method</span><span className="flex items-center gap-1.5 text-white font-bold"><MethodLogo id={pm.logo} size={18} />{pm.label}</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Account</span><span className="text-white font-mono">{mask(lastOrder.account)}</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(lastOrder.amount)}</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Status</span><span className="font-black text-[#FFB300]">Processing</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Order</span><span className="font-mono text-white text-[11px]">{lastOrder.orderNo}</span></div>
+              </div>
+              <button onClick={() => setScreen("main")} className="mt-6 w-full py-3.5 rounded-full text-[15px] font-black text-[#15131E] shadow-[0_8px_22px_rgba(33,217,204,0.35)]" style={{ background: C.grad }}>
+                Back to withdraw
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
 export function WinzoApp() {
   // Navigation Tabs: earn | promo | home | wallet | account
   const [activeTab, setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
@@ -1403,6 +2012,7 @@ export function WinzoApp() {
   
   // Modals
   const [showDepositModal, setShowDepositModal] = useState(false);
+  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [showChestModal, setShowChestModal] = useState(false);
   const [showTurntableModal, setShowTurntableModal] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
@@ -2565,7 +3175,7 @@ export function WinzoApp() {
                     <div className="mt-4 pt-4 grid grid-cols-4 gap-1 border-t border-white/[0.06]">
                       {[
                         { label: "Deposit", icon: ArrowDownCircle, from: "#FFC94A", to: "#F08C00", action: () => { setWalletSubTab("deposit"); setShowDepositModal(true); } },
-                        { label: "Withdraw", icon: ArrowUpCircle, from: "#5BB8FF", to: "#2771E0", action: () => setWalletSubTab("withdraw") },
+                        { label: "Withdraw", icon: ArrowUpCircle, from: "#5BB8FF", to: "#2771E0", action: () => setShowWithdrawModal(true) },
                         { label: "Deposit history", icon: History, from: "#FF7A7A", to: "#D93636", action: goRecords },
                         { label: "Withdrawal history", icon: Clock, from: "#21D9CC", to: "#0E9E94", action: goRecords },
                       ].map((item) => (
@@ -2602,117 +3212,6 @@ export function WinzoApp() {
                 </>
               );
             })()}
-
-            {/* Withdraw Section (if selected) */}
-            {walletSubTab === "withdraw" && (
-              <div className="p-3.5 rounded-2xl border space-y-3" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black uppercase text-[#E6EBF0]">Withdrawal Request</h3>
-                  <button onClick={() => setWalletSubTab("deposit")} className="text-xs text-[#9EA2A8]">Cancel</button>
-                </div>
-
-                {withdrawMsg ? (
-                  <div className="p-3 rounded-xl bg-[#17B15E]/20 text-[#17B15E] text-xs font-bold text-center">
-                    {withdrawMsg}
-                  </div>
-                ) : (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!user || user.balance < withdrawAmount) return alert("Insufficient balance");
-                      if (withdrawAmount < 500) return alert("Minimum withdrawal is Rs 500");
-                      saveUser({ ...user, balance: user.balance - withdrawAmount });
-                      setTransactions((prev) => [
-                        { id: `TX${Math.floor(Math.random() * 900000)}`, type: "Withdraw", amount: withdrawAmount, time: "Just now", status: "Processing" },
-                        ...prev,
-                      ]);
-                      setWithdrawMsg(`Withdrawal of Rs ${withdrawAmount.toLocaleString()} submitted to ${withdrawMethod.toUpperCase()}!`);
-                      setTimeout(() => {
-                        setWithdrawMsg("");
-                        setWalletSubTab("deposit");
-                      }, 2500);
-                    }}
-                    className="space-y-3"
-                  >
-                    <div>
-                      <label className="text-[11px] text-[#9EA2A8] block mb-1">Withdrawal Method</label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setWithdrawMethod("jazzcash")}
-                          className={`p-2.5 rounded-xl border text-xs font-bold ${
-                            withdrawMethod === "jazzcash" ? "border-[#21D9CC] bg-[#21D9CC]/15 text-[#E6EBF0]" : "border-white/5 text-[#9EA2A8]"
-                          }`}
-                        >
-                          JazzCash
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setWithdrawMethod("easypaisa")}
-                          className={`p-2.5 rounded-xl border text-xs font-bold ${
-                            withdrawMethod === "easypaisa" ? "border-[#BED921] bg-[#BED921]/15 text-[#E6EBF0]" : "border-white/5 text-[#9EA2A8]"
-                          }`}
-                        >
-                          EasyPaisa
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-[#9EA2A8] block mb-1">Account Title</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Account Holder Name"
-                        value={withdrawAccountTitle}
-                        onChange={(e) => setWithdrawAccountTitle(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border text-xs text-[#E6EBF0] outline-none"
-                        style={{ backgroundColor: THEME.bgPill, borderColor: THEME.border }}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-[#9EA2A8] block mb-1">Mobile Account Number</label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. 03001234567"
-                        value={withdrawPhone}
-                        onChange={(e) => setWithdrawPhone(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border text-xs text-[#E6EBF0] outline-none"
-                        style={{ backgroundColor: THEME.bgPill, borderColor: THEME.border }}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-[11px] text-[#9EA2A8] block mb-1">Amount (Rs) - Min Rs 500</label>
-                      <div className="grid grid-cols-3 gap-2">
-                        {[500, 1000, 2000, 5000, 10000, 20000].map((amt) => (
-                          <button
-                            type="button"
-                            key={amt}
-                            onClick={() => setWithdrawAmount(amt)}
-                            className={`py-1.5 rounded-xl border text-xs font-mono font-bold ${
-                              withdrawAmount === amt ? "bg-[#BED921] text-[#15131E] border-transparent" : "bg-[#282537] text-[#9EA2A8] border-white/5"
-                            }`}
-                          >
-                            Rs {amt.toLocaleString()}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full py-2.5 rounded-xl font-bold text-xs text-[#15131E]"
-                      style={{ background: THEME.gradient }}
-                    >
-                      Submit Withdrawal (Rs {withdrawAmount.toLocaleString()})
-                    </button>
-                  </form>
-                )}
-              </div>
-            )}
 
             {/* Transaction Records List */}
             <div id="wallet-records" className="p-3.5 rounded-2xl border space-y-2.5" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
@@ -2820,10 +3319,7 @@ export function WinzoApp() {
                     icon: ArrowUpCircle,
                     from: "#5BB8FF",
                     to: "#2771E0",
-                    action: () => {
-                      setWalletSubTab("withdraw");
-                      setActiveTab("wallet");
-                    },
+                    action: () => setShowWithdrawModal(true),
                   },
                   { label: "VIP", icon: Crown, from: "#D4EC4A", to: "#8DAA0F", action: () => triggerToast(`You are VIP ${user?.vip || 0}`) },
                 ].map((item) => (
@@ -3068,6 +3564,23 @@ export function WinzoApp() {
       {/* ============================================================== */}
       {showDepositModal && (
         <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} toast={triggerToast} />
+      )}
+
+      {showWithdrawModal && (
+        <WithdrawFlow
+          balance={user?.balance ?? 0}
+          uid={profile.uid || "guest"}
+          onClose={() => setShowWithdrawModal(false)}
+          toast={triggerToast}
+          onWithdraw={(amt, method) => {
+            if (!user) return;
+            saveUser({ ...user, balance: user.balance - amt });
+            setTransactions((prev) => [
+              { id: `TX${Math.floor(100000 + Math.random() * 900000)}`, type: "Withdraw", amount: amt, time: "Just now", status: `Processing · ${method === "jazzcash" ? "JazzCash" : method === "easypaisa" ? "Easypaisa" : "USDT"}` },
+              ...prev,
+            ]);
+          }}
+        />
       )}
 
       {/* ============================================================== */}
