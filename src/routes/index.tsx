@@ -52,6 +52,9 @@ import {
   History,
   Pencil,
   Gem,
+  UserPlus,
+  FileText,
+  Percent,
 } from "lucide-react";
 
 // Promotion banners: add as many as you like, they stack vertically
@@ -629,6 +632,7 @@ export function WinzoApp() {
     lastLogin: "",
   });
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [earnOpen, setEarnOpen] = useState<string | null>(null);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [language, setLanguage] = useState("English");
 
@@ -1433,109 +1437,163 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {/* TAB: EARN SECTION (agency / invite & earn)                    */}
         {/* ============================================================== */}
-        {activeTab === "earn" && (
-          <div className="space-y-3.5 animate-in fade-in duration-200">
-            {/* Header Banner */}
-            <div className="p-4 rounded-2xl border bg-gradient-to-r from-[#21D9CC]/20 via-[#201D2B] to-[#BED921]/20 space-y-1" style={{ borderColor: THEME.border }}>
-              <span className="text-[10px] font-mono font-bold text-[#21D9CC] uppercase">
-                WinZO Agency Program
-              </span>
-              <h2 className="text-lg font-black text-[#E6EBF0]">Agency Promotion Center</h2>
-              <p className="text-[11px] text-[#9EA2A8]">
-                Invite friends and earn up to 0.7% multi-tier lifetime commission on every bet.
-              </p>
-            </div>
-
-            {/* Dashboard Overview */}
-            <div className="p-3.5 rounded-2xl border grid grid-cols-3 gap-2 text-center" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <div className="p-2 rounded-xl bg-[#282537]">
-                <span className="text-[9px] text-[#9EA2A8] block">Yesterday's Total</span>
-                <span className="text-sm font-black text-[#BED921] font-mono">Rs 4,120.00</span>
-              </div>
-              <div className="p-2 rounded-xl bg-[#282537]">
-                <span className="text-[9px] text-[#9EA2A8] block">Direct Subordinates</span>
-                <span className="text-sm font-black text-[#21D9CC] font-mono">42</span>
-              </div>
-              <div className="p-2 rounded-xl bg-[#282537]">
-                <span className="text-[9px] text-[#9EA2A8] block">Team Members</span>
-                <span className="text-sm font-black text-[#E6EBF0] font-mono">198</span>
-              </div>
-            </div>
-
-            {/* Invite Links & Code Box */}
-            <div className="p-3.5 rounded-2xl border space-y-3" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <h3 className="text-xs font-black uppercase text-[#E6EBF0]">Your Exclusive Invitation</h3>
-              
-              <div className="space-y-2">
-                <div className="flex items-center justify-between p-2.5 rounded-xl border text-xs" style={{ backgroundColor: THEME.bgPill, borderColor: THEME.border }}>
-                  <div>
-                    <span className="text-[9px] text-[#9EA2A8] block">Invitation Code</span>
-                    <span className="font-mono font-black text-[#21D9CC] text-sm tracking-wider">WINZO7788</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText("WINZO7788");
-                      triggerToast("Invitation Code copied to clipboard!");
-                    }}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#15131E]"
-                    style={{ background: THEME.gradient }}
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy Code</span>
-                  </button>
+        {activeTab === "earn" && (() => {
+          const inviteCode = `${profile.uid}${profile.nickname.replace(/[^A-Z0-9]/g, "").slice(0, 4)}`;
+          const inviteLink = `${typeof window !== "undefined" ? window.location.origin : ""}/?invitationCode=${inviteCode}`;
+          const copy = (text: string, msg: string) => {
+            navigator.clipboard.writeText(text);
+            triggerToast(msg);
+          };
+          const subStats = [
+            { label: "Number of register", value: "0", color: "#E6EBF0" },
+            { label: "Deposit number", value: "0", color: "#17B15E" },
+            { label: "Deposit amount", value: "0", color: "#FFB300" },
+            { label: "Number of people making first deposit", value: "0", color: "#E6EBF0" },
+          ];
+          const menu: { key: string; label: string; icon: typeof Gift; color: string; action: () => void; expandable?: boolean }[] = [
+            { key: "partner", label: "Partner rewards", icon: Gift, color: "#F2554F", action: () => triggerToast("Partner rewards coming soon") },
+            { key: "code", label: "Copy invitation code", icon: Copy, color: "#21D9CC", action: () => copy(inviteCode, "Invitation code copied!") },
+            { key: "subdata", label: "Subordinate data", icon: Users, color: "#3FA9F5", action: () => triggerToast("No subordinate data yet") },
+            { key: "commission", label: "Commission detail", icon: Receipt, color: "#FFB300", action: () => triggerToast("No commission records yet") },
+            { key: "rules", label: "Invitation rules", icon: FileText, color: "#BED921", action: () => setEarnOpen(earnOpen === "rules" ? null : "rules"), expandable: true },
+            { key: "agent", label: "Agent line customer service", icon: Headphones, color: "#21D9CC", action: () => setShowSupportModal(true) },
+            { key: "rebate", label: "Rebate ratio", icon: Percent, color: "#B17CFF", action: () => setEarnOpen(earnOpen === "rebate" ? null : "rebate"), expandable: true },
+          ];
+          return (
+          <div className="pb-4 animate-in fade-in duration-200">
+            {/* 1. Yesterday's commission header */}
+            <div className="relative overflow-hidden rounded-3xl px-4 pt-5 pb-16 text-center bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)]">
+              <div className="pointer-events-none absolute -top-12 -left-10 w-40 h-40 rounded-full bg-white/10" />
+              <div className="pointer-events-none absolute -bottom-14 -right-10 w-44 h-44 rounded-full bg-[#BED921]/15" />
+              <div className="relative">
+                <div className="text-[34px] leading-none font-black text-white drop-shadow-sm">
+                  <span className="text-lg mr-1 opacity-90">Rs</span>0.00
                 </div>
-
-                <div className="flex items-center justify-between p-2.5 rounded-xl border text-xs" style={{ backgroundColor: THEME.bgPill, borderColor: THEME.border }}>
-                  <div className="truncate max-w-[200px]">
-                    <span className="text-[9px] text-[#9EA2A8] block">Invitation Link</span>
-                    <span className="font-mono text-[#E6EBF0] text-[11px] truncate">https://pakvip21.com/register?r=WINZO7788</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText("https://pakvip21.com/register?r=WINZO7788");
-                      triggerToast("Invitation Link copied to clipboard!");
-                    }}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#15131E]"
-                    style={{ background: THEME.gradient }}
-                  >
-                    <Share2 className="w-3.5 h-3.5" />
-                    <span>Copy Link</span>
-                  </button>
+                <div className="mt-2 inline-block px-4 py-1 rounded-full bg-black/20 text-[12px] font-semibold text-white">
+                  Yesterday's total commission
                 </div>
+                <p className="mt-2 text-[11px] text-white/80">Upgrade the level to increase commission income</p>
               </div>
             </div>
 
-            {/* 6 Subordinate Levels Commission Table */}
-            <div className="p-3.5 rounded-2xl border space-y-2.5" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <h3 className="text-xs font-black uppercase text-[#E6EBF0]">
-                【Promotion Partner】Commission Tier Rates
-              </h3>
-              <div className="grid grid-cols-2 gap-2 text-xs">
+            {/* 2. Direct vs Team subordinates */}
+            <div
+              className="relative -mt-11 mx-2 rounded-2xl border overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+              style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
+            >
+              <div className="grid grid-cols-2">
                 {[
-                  { tier: "Tier 1 (Direct)", rate: "0.7% Rebate" },
-                  { tier: "Tier 2", rate: "0.4% Rebate" },
-                  { tier: "Tier 3", rate: "0.2% Rebate" },
-                  { tier: "Tier 4", rate: "0.1% Rebate" },
-                  { tier: "Tier 5", rate: "0.05% Rebate" },
-                  { tier: "Tier 6", rate: "0.02% Rebate" },
-                ].map((item, i) => (
-                  <div key={i} className="p-2 rounded-xl bg-[#282537] flex justify-between items-center border border-white/5">
-                    <span className="text-[#9EA2A8] text-[11px]">{item.tier}</span>
-                    <span className="font-mono font-bold text-[#BED921]">{item.rate}</span>
+                  { title: "Direct subordinates", icon: UserPlus, grad: "from-[#21D9CC] to-[#0E9E94]" },
+                  { title: "Team subordinates", icon: Users, grad: "from-[#FFC94A] to-[#F08C00]" },
+                ].map((col, ci) => (
+                  <div key={col.title} className={ci === 0 ? "border-r border-white/[0.06]" : ""}>
+                    <div className={`flex items-center justify-center gap-1.5 py-2.5 bg-gradient-to-r ${col.grad}`}>
+                      <col.icon className="w-4 h-4 text-white" strokeWidth={2.4} />
+                      <span className="text-[12px] font-bold text-white">{col.title}</span>
+                    </div>
+                    <div className="px-2 py-1">
+                      {subStats.map((s, i) => (
+                        <div key={s.label} className={`py-2 text-center ${i > 0 ? "border-t border-white/[0.05]" : ""}`}>
+                          <div className="text-[16px] font-black" style={{ color: s.color }}>{s.value}</div>
+                          <div className="text-[10px] text-[#9EA2A8] leading-tight mt-0.5 px-1">{s.label}</div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Rules (pakvip21 exact) */}
-            <div className="p-3.5 rounded-2xl border space-y-2 text-xs text-[#9EA2A8]" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <h3 className="font-bold text-[#E6EBF0] uppercase text-[11px]">WinZO Promotion Rules</h3>
-              <p><strong>01.</strong> There are 6 subordinate levels in inviting friends. If A invites B, B is level 1 of A. If B invites C, C is level 2 of A.</p>
-              <p><strong>02.</strong> When inviting friends to register, you must send the invitation link provided or enter the invitation code manually.</p>
-              <p><strong>03.</strong> The commission is calculated automatically every night at 00:00 and credited directly to your withdrawable wallet.</p>
+            {/* 3. Invitation link button */}
+            <button
+              onClick={() => copy(inviteLink, "Invitation link copied!")}
+              className="mt-4 w-full py-3.5 rounded-full flex items-center justify-center gap-2 text-[14px] font-black tracking-wider text-[#15131E] shadow-[0_6px_20px_rgba(33,217,204,0.35)] active:scale-[0.98] transition"
+              style={{ background: THEME.gradient }}
+            >
+              <Share2 className="w-4 h-4" strokeWidth={2.6} />
+              INVITATION LINK
+            </button>
+
+            {/* 4. Menu list */}
+            <div className="mt-4 space-y-2">
+              {menu.map((item) => (
+                <div key={item.key} className="rounded-2xl border overflow-hidden" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+                  <button onClick={item.action} className="w-full px-3.5 py-3 flex items-center justify-between hover:bg-[#282537] active:bg-[#282537] transition">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${item.color}1F` }}>
+                        <item.icon className="w-4 h-4" style={{ color: item.color }} strokeWidth={2.2} />
+                      </div>
+                      <span className="text-[13px] font-semibold text-[#E6EBF0]">{item.label}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[#6F7380]">
+                      {item.key === "code" && <span className="text-[11px] font-mono text-[#9EA2A8]">{inviteCode}</span>}
+                      {item.expandable ? (
+                        <ChevronDown className={`w-4 h-4 transition-transform ${earnOpen === item.key ? "rotate-180" : ""}`} />
+                      ) : (
+                        <ChevronRight className="w-4 h-4" />
+                      )}
+                    </div>
+                  </button>
+
+                  {item.key === "rules" && earnOpen === "rules" && (
+                    <div className="px-4 pb-3.5 pt-1 space-y-2 text-[11px] leading-relaxed text-[#9EA2A8] border-t border-white/[0.05]">
+                      <p><span className="font-bold text-[#21D9CC]">01.</span> There are 6 subordinate levels. If A invites B, B is level 1 of A. If B invites C, C is level 2 of A, and so on.</p>
+                      <p><span className="font-bold text-[#21D9CC]">02.</span> Friends must register with your invitation link or enter your invitation code.</p>
+                      <p><span className="font-bold text-[#21D9CC]">03.</span> Commission is calculated every night at 00:00 and credited to your wallet.</p>
+                    </div>
+                  )}
+
+                  {item.key === "rebate" && earnOpen === "rebate" && (
+                    <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.05]">
+                      <div className="grid grid-cols-3 text-[10px] font-bold text-[#9EA2A8] px-2 py-1.5">
+                        <span>Level</span><span className="text-center">Lottery</span><span className="text-right">Casino</span>
+                      </div>
+                      {[
+                        ["Level 1", "0.7%", "0.3%"],
+                        ["Level 2", "0.4%", "0.2%"],
+                        ["Level 3", "0.2%", "0.1%"],
+                        ["Level 4", "0.1%", "0.05%"],
+                        ["Level 5", "0.05%", "0.03%"],
+                        ["Level 6", "0.02%", "0.01%"],
+                      ].map(([lvl, a, b], i) => (
+                        <div key={lvl} className={`grid grid-cols-3 text-[11px] px-2 py-1.5 rounded-lg ${i % 2 === 0 ? "bg-[#282537]" : ""}`}>
+                          <span className="text-[#E6EBF0] font-semibold">{lvl}</span>
+                          <span className="text-center font-mono text-[#BED921]">{a}</span>
+                          <span className="text-right font-mono text-[#21D9CC]">{b}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* 5. Promotion data 2x2 */}
+            <div className="mt-4 p-3.5 rounded-2xl border" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="w-1 h-4 rounded-full" style={{ background: THEME.gradient }} />
+                <h3 className="text-[13px] font-black text-[#E6EBF0]">Promotion data</h3>
+              </div>
+              <div className="grid grid-cols-2 rounded-xl overflow-hidden border border-white/[0.06]">
+                {[
+                  { label: "This Week", value: "0", color: "#21D9CC" },
+                  { label: "Total commission", value: "0", color: "#FFB300" },
+                  { label: "Direct subordinate", value: "0", color: "#3FA9F5" },
+                  { label: "Total number of subordinates in the team", value: "0", color: "#BED921" },
+                ].map((d, i) => (
+                  <div
+                    key={d.label}
+                    className={`py-3.5 px-2 text-center ${i % 2 === 0 ? "border-r border-white/[0.06]" : ""} ${i < 2 ? "border-b border-white/[0.06]" : ""}`}
+                  >
+                    <div className="text-[20px] font-black" style={{ color: d.color }}>{d.value}</div>
+                    <div className="text-[10.5px] text-[#9EA2A8] leading-tight mt-1">{d.label}</div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ============================================================== */}
         {/* TAB: PROMOTION SECTION (horizontal feature banners)           */}
