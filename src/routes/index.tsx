@@ -197,6 +197,9 @@ interface GameItem {
   img: string;
 }
 
+const BET_PRESETS = [10, 50, 100, 200, 500, 1000] as const;
+const AVIATOR_AUTO_CASHOUT_PRESETS = [1.5, 2, 3, 5] as const;
+
 // 1. Recommended Games (pakvip21 exact)
 const RECOMMENDED_GAMES: GameItem[] = [
   {
@@ -581,6 +584,9 @@ export function WinzoApp() {
   const [aviatorMultiplier, setAviatorMultiplier] = useState(1.0);
   const [aviatorCrashed, setAviatorCrashed] = useState(false);
   const [aviatorCashedOut, setAviatorCashedOut] = useState(false);
+  const [aviatorBetAmount, setAviatorBetAmount] = useState(200);
+  const [aviatorAutoCashoutEnabled, setAviatorAutoCashoutEnabled] = useState(false);
+  const [aviatorAutoCashoutMultiplier, setAviatorAutoCashoutMultiplier] = useState(2);
 
   // Turntable State
   const [turntableSpinning, setTurntableSpinning] = useState(false);
@@ -723,24 +729,40 @@ export function WinzoApp() {
     return () => clearInterval(timer);
   }, []);
 
-  // Aviator Loop
+  // Aviator demo round, with optional automatic cash-out.
   useEffect(() => {
-    let anim: any;
-    if (aviatorRunning && !aviatorCrashed && !aviatorCashedOut) {
-      anim = setInterval(() => {
-        setAviatorMultiplier((prev) => {
-          const next = +(prev + 0.06).toFixed(2);
-          if (next > 1.35 && Math.random() < 0.035) {
-            setAviatorCrashed(true);
-            setAviatorRunning(false);
-            return next;
-          }
-          return next;
-        });
-      }, 100);
-    }
-    return () => clearInterval(anim);
-  }, [aviatorRunning, aviatorCrashed, aviatorCashedOut]);
+    if (!aviatorRunning || aviatorCrashed || aviatorCashedOut) return;
+
+    const timer = window.setTimeout(() => {
+      const next = +(aviatorMultiplier + 0.06).toFixed(2);
+      setAviatorMultiplier(next);
+
+      if (next > 1.35 && Math.random() < 0.035) {
+        setAviatorCrashed(true);
+        setAviatorRunning(false);
+        return;
+      }
+
+      if (aviatorAutoCashoutEnabled && next >= aviatorAutoCashoutMultiplier && user) {
+        const win = Math.floor(aviatorBetAmount * next);
+        saveUser({ ...user, balance: user.balance + win });
+        setAviatorCashedOut(true);
+        setAviatorRunning(false);
+      }
+    }, 100);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    aviatorRunning,
+    aviatorMultiplier,
+    aviatorCrashed,
+    aviatorCashedOut,
+    aviatorAutoCashoutEnabled,
+    aviatorAutoCashoutMultiplier,
+    aviatorBetAmount,
+    user,
+    saveUser,
+  ]);
 
   // Lucky Turntable Spin
   const spinTurntable = () => {
@@ -764,6 +786,7 @@ export function WinzoApp() {
     setTimeout(() => {
       setTurntableSpinning(false);
       const won = prizes[pickedIdx];
+        if (!won) return;
       setTurntablePrize(won.label);
       saveUser({ ...user, balance: user.balance + won.amount });
     }, 3800);
@@ -2262,6 +2285,27 @@ export function WinzoApp() {
               </div>
             </div>
 
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#9EA2A8]">Bet amount</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {BET_PRESETS.map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    aria-pressed={wingoAmount === amount}
+                    onClick={() => setWingoAmount(amount)}
+                    className={`py-2 rounded-lg border text-xs font-bold transition ${
+                      wingoAmount === amount
+                        ? "bg-[#21D9CC] text-[#15131E] border-transparent"
+                        : "bg-[#38374B] text-[#E6EBF0] border-white/5"
+                    }`}
+                  >
+                    Rs {amount.toLocaleString()}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="space-y-1">
               <label className="text-xs font-bold text-[#9EA2A8]">Color Bet (x2.0 Payout)</label>
               <div className="grid grid-cols-3 gap-2">
@@ -2368,11 +2412,68 @@ export function WinzoApp() {
             </div>
 
             <div className="space-y-2">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-[#9EA2A8]">Bet amount</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {BET_PRESETS.map((amount) => (
+                    <button
+                      key={amount}
+                      type="button"
+                      aria-pressed={aviatorBetAmount === amount}
+                      disabled={aviatorRunning}
+                      onClick={() => setAviatorBetAmount(amount)}
+                      className={`py-2 rounded-lg border text-xs font-bold transition disabled:opacity-50 ${
+                        aviatorBetAmount === amount
+                          ? "bg-[#21D9CC] text-[#15131E] border-transparent"
+                          : "bg-[#38374B] text-[#E6EBF0] border-white/5"
+                      }`}
+                    >
+                      Rs {amount.toLocaleString()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border p-3 space-y-2" style={{ backgroundColor: THEME.bgL3, borderColor: THEME.border }}>
+                <button
+                  type="button"
+                  aria-pressed={aviatorAutoCashoutEnabled}
+                  disabled={aviatorRunning}
+                  onClick={() => setAviatorAutoCashoutEnabled((enabled) => !enabled)}
+                  className="w-full flex items-center justify-between gap-3 text-xs font-bold text-[#E6EBF0] disabled:opacity-50"
+                >
+                  <span>Auto cash-out</span>
+                  <span className={aviatorAutoCashoutEnabled ? "text-[#21D9CC]" : "text-[#9EA2A8]"}>
+                    {aviatorAutoCashoutEnabled ? "On" : "Off"}
+                  </span>
+                </button>
+                {aviatorAutoCashoutEnabled && (
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {AVIATOR_AUTO_CASHOUT_PRESETS.map((multiplier) => (
+                      <button
+                        key={multiplier}
+                        type="button"
+                        aria-pressed={aviatorAutoCashoutMultiplier === multiplier}
+                        disabled={aviatorRunning}
+                        onClick={() => setAviatorAutoCashoutMultiplier(multiplier)}
+                        className={`py-2 rounded-lg border text-xs font-bold transition disabled:opacity-50 ${
+                          aviatorAutoCashoutMultiplier === multiplier
+                            ? "bg-[#21D9CC] text-[#15131E] border-transparent"
+                            : "bg-[#38374B] text-[#E6EBF0] border-white/5"
+                        }`}
+                      >
+                        {multiplier.toFixed(2)}x
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {!aviatorRunning ? (
                 <button
                   onClick={() => {
-                    if (!user || user.balance < 200) return alert("Insufficient balance");
-                    saveUser({ ...user, balance: user.balance - 200 });
+                    if (!user || user.balance < aviatorBetAmount) return alert("Insufficient balance");
+                    saveUser({ ...user, balance: user.balance - aviatorBetAmount });
                     setAviatorMultiplier(1.0);
                     setAviatorCashedOut(false);
                     setAviatorCrashed(false);
@@ -2381,13 +2482,13 @@ export function WinzoApp() {
                   className="w-full py-3.5 rounded-xl font-black text-sm text-[#15131E] shadow-lg active:scale-95 transition"
                   style={{ background: THEME.gradient }}
                 >
-                  START FLIGHT (Rs 200)
+                  START FLIGHT (Rs {aviatorBetAmount.toLocaleString()})
                 </button>
               ) : (
                 <button
                   onClick={() => {
                     if (!aviatorRunning || aviatorCrashed || !user) return;
-                    const win = Math.floor(200 * aviatorMultiplier);
+                    const win = Math.floor(aviatorBetAmount * aviatorMultiplier);
                     saveUser({ ...user, balance: user.balance + win });
                     setAviatorCashedOut(true);
                     setAviatorRunning(false);
@@ -2395,7 +2496,7 @@ export function WinzoApp() {
                   disabled={aviatorCrashed || aviatorCashedOut}
                   className="w-full py-3.5 rounded-xl font-black text-base text-white bg-[#17B15E] hover:bg-[#159f54] shadow-lg active:scale-95 transition"
                 >
-                  CASH OUT Rs {Math.floor(200 * aviatorMultiplier).toLocaleString()}
+                  CASH OUT Rs {Math.floor(aviatorBetAmount * aviatorMultiplier).toLocaleString()}
                 </button>
               )}
             </div>

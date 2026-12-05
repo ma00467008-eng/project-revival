@@ -2,3 +2,4 @@
 - [ ] Obtain the complete site export, including referenced `/assets` scripts and styles; the supplied archive omits these and the preview is blank. Waiting on the user.
 - [ ] Verify the original page once the missing files are available.
 - [ ] Resolve account, cashier, and existing-data migration; only the compiled frontend was supplied, while the referenced APIs and user records are not. Waiting on the user/provider source.
+- [x] Add bet amount and optional auto cash-out settings to the existing Win Go and Aviator demo screens without adding games.
