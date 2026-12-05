@@ -2001,12 +2001,31 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 
 
 // ============================================================== //
-// HISTORY PAGE (full-screen Deposit / Withdrawal history)         //
+// HISTORY PAGE (PakVIP style: method tabs + status + date filter) //
 // ============================================================== //
 function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; toast: (m: string) => void }) {
-  const C = { card: "#201D2B", border: "rgba(255,255,255,0.08)" };
+  const C = { card: "#201D2B", card2: "#282537", border: "rgba(255,255,255,0.08)" };
+  const isDeposit = type === "deposit";
+  type Tab = "easypaisa" | "jazzcash" | "usdt";
+  type StatusFilter = "All" | "Processing" | "Completed" | "Rejected";
+  const TABS: { id: Tab; label: string; logo: DepositMethodId }[] = [
+    { id: "easypaisa", label: "Easypaisa", logo: "easypaisa" },
+    { id: "jazzcash", label: "JazzCash", logo: "jazzcash" },
+    { id: "usdt", label: "USDT", logo: "trc20" },
+  ];
+  const STATUSES: StatusFilter[] = ["All", "Processing", "Completed", "Rejected"];
+  const WEEK = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
   const [deposits, setDeposits] = useState<DepositOrder[]>([]);
   const [withdraws, setWithdraws] = useState<WithdrawOrder[]>([]);
+  const [tab, setTab] = useState<Tab>("easypaisa");
+  const [status, setStatus] = useState<StatusFilter>("All");
+  const [date, setDate] = useState<string | null>(null); // "YYYY-MM-DD"
+  const [sheet, setSheet] = useState<"status" | "date" | null>(null);
+  const [tempStatus, setTempStatus] = useState<StatusFilter>("All");
+  const [tempDate, setTempDate] = useState<string | null>(null);
+  const [viewMonth, setViewMonth] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
 
   useEffect(() => {
     try { setDeposits(JSON.parse(localStorage.getItem("winzo_deposit_orders") || "[]")); } catch {}
@@ -2019,90 +2038,209 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
     return () => { document.body.style.overflow = prev; };
   }, []);
 
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  const ymd = (y: number, m: number, d: number) => `${y}-${p2(m + 1)}-${p2(d)}`;
+  const todayStr = (() => { const d = new Date(); return ymd(d.getFullYear(), d.getMonth(), d.getDate()); })();
   const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const mask = (acc: string) => (acc.length > 7 ? `${acc.slice(0, 4)}****${acc.slice(-3)}` : acc);
   const statusColor = (s: string) => (s === "Completed" ? "#17B15E" : s === "Rejected" ? "#F2554F" : "#FFB300");
   const copy = (v: string) => { navigator.clipboard?.writeText(v); toast("Order number copied"); };
-  const isDeposit = type === "deposit";
-  const list = isDeposit ? deposits : withdraws;
+  const depTab = (m: DepositMethodId): Tab => (m === "trc20" || m === "bep20" ? "usdt" : m);
+
+  const match = (orderTab: Tab, s: string, time: string) =>
+    orderTab === tab && (status === "All" || s === status) && (!date || time.slice(0, 10) === date);
+  const depList = deposits.filter((o) => match(depTab(o.method), o.status, o.time));
+  const wdList = withdraws.filter((o) => match(o.method as Tab, o.status, o.time));
+  const count = isDeposit ? depList.length : wdList.length;
+
+  // Calendar grid for viewMonth
+  const firstDay = new Date(viewMonth.y, viewMonth.m, 1).getDay();
+  const daysInMonth = new Date(viewMonth.y, viewMonth.m + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(firstDay).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const shiftMonth = (n: number) => setViewMonth(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const ordersOn = (ds: string) => (isDeposit ? deposits.some((o) => o.time.startsWith(ds)) : withdraws.some((o) => o.time.startsWith(ds)));
+
+  const openStatus = () => { setTempStatus(status); setSheet("status"); };
+  const openDate = () => {
+    setTempDate(date);
+    const base = date ? new Date(date + "T00:00:00") : new Date();
+    setViewMonth({ y: base.getFullYear(), m: base.getMonth() });
+    setSheet("date");
+  };
+
+  const CardShell = ({ grad, label, s, children }: { grad: string; label: string; s: string; children: React.ReactNode }) => (
+    <div className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+      <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: grad }} />
+      <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+        <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: grad }}>{label}</span>
+        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(s), background: `${statusColor(s)}1F` }}>
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(s), animation: s === "Processing" ? "dpPulse 1s infinite" : undefined }} />
+          {s}
+        </span>
+      </div>
+      <div className="pt-2.5 space-y-2 text-[12px]">{children}</div>
+    </div>
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
       <style>{DEPOSIT_CSS}</style>
-      <div className="w-full max-w-md h-full flex flex-col bg-[#15131E]">
-        <div className="sticky top-0 z-10 h-12 flex items-center justify-center border-b flex-shrink-0" style={{ background: "linear-gradient(90deg, #1E2A3A 0%, #201D2B 50%, #2A1F35 100%)", borderColor: C.border }}>
+      <div className="relative w-full max-w-md h-full flex flex-col bg-[#15131E]">
+        {/* Top bar */}
+        <div className="h-12 flex items-center justify-center border-b flex-shrink-0" style={{ background: "linear-gradient(90deg, #1E2A3A 0%, #201D2B 50%, #2A1F35 100%)", borderColor: C.border }}>
           <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-white" aria-label="Back">
             <ChevronRight className="w-5 h-5 rotate-180" />
           </button>
           <h2 className="text-[15px] font-black text-white">{isDeposit ? "Deposit history" : "Withdrawal history"}</h2>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-2.5">
-          <div className="flex items-center gap-2 mb-3 px-0.5">
-            <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "#A06BFF22" }}>
-              <History className="w-4 h-4" style={{ color: "#A06BFF" }} />
-            </span>
-            <h3 className="text-[13.5px] font-black text-white">{isDeposit ? "Deposit history" : "Withdrawal history"}</h3>
-          </div>
-          {list.length === 0 ? (
+        {/* Method tabs with logos */}
+        <div className="px-3 pt-3 flex gap-2 overflow-x-auto no-scrollbar flex-shrink-0">
+          {TABS.map((t) => {
+            const active = tab === t.id;
+            const br = BRAND[t.logo];
+            return (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className="flex-1 min-w-[104px] h-11 px-3 rounded-xl flex items-center justify-center gap-2 border transition active:scale-95"
+                style={active ? { background: br.grad, borderColor: "transparent", boxShadow: `0 6px 16px ${br.main}55` } : { backgroundColor: C.card, borderColor: C.border }}
+              >
+                <span className="rounded-lg bg-white p-[2px] flex items-center justify-center"><MethodLogo id={t.logo} size={22} /></span>
+                <span className={`text-[13px] font-black ${active ? "text-white" : "text-[#C9CED6]"}`}>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Filters: status + date */}
+        <div className="px-3 pt-3 grid grid-cols-2 gap-2 flex-shrink-0">
+          <button onClick={openStatus} className="h-11 px-3.5 rounded-xl border flex items-center justify-between" style={{ backgroundColor: C.card, borderColor: C.border }}>
+            <span className="text-[13px] font-semibold text-white">{status}</span>
+            <ChevronDown className="w-4 h-4 text-[#9EA2A8]" />
+          </button>
+          <button onClick={openDate} className="h-11 px-3.5 rounded-xl border flex items-center justify-between" style={{ backgroundColor: C.card, borderColor: C.border }}>
+            <span className={`text-[13px] font-semibold ${date ? "text-white" : "text-[#9EA2A8]"}`}>{date || "Choose a date"}</span>
+            {date ? (
+              <X onClick={(e) => { e.stopPropagation(); setDate(null); }} className="w-4 h-4 text-[#9EA2A8]" />
+            ) : (
+              <Calendar className="w-4 h-4 text-[#9EA2A8]" />
+            )}
+          </button>
+        </div>
+
+        {/* List */}
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+          {count === 0 ? (
             <div className="py-14 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
               <Receipt className="w-10 h-10 mx-auto text-[#A06BFF]/50" />
-              <div className="mt-2 text-[12px] text-[#6F7380]">{isDeposit ? "No deposit records yet" : "No withdrawal records yet"}</div>
+              <div className="mt-2 text-[12px] text-[#6F7380]">No data</div>
             </div>
           ) : isDeposit ? (
-            deposits.map((o) => {
+            depList.map((o) => {
               const ob = BRAND[o.method];
               return (
-                <div key={o.orderNo} className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                  <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: ob.grad }} />
-                  <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
-                    <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: ob.grad }}>Deposit</span>
-                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(o.status), background: `${statusColor(o.status)}1F` }}>
-                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(o.status), animation: o.status === "Processing" ? "dpPulse 1s infinite" : undefined }} />
-                      {o.status}
-                    </span>
+                <CardShell key={o.orderNo} grad={ob.grad} label="Deposit" s={o.status}>
+                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Order amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={o.method} size={18} />{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span></div>
+                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#9EA2A8]">Order number</span>
+                    <button onClick={() => copy(o.orderNo)} className="flex items-center gap-1 text-white font-mono text-[11px]">{o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" /></button>
                   </div>
-                  <div className="pt-2.5 space-y-2 text-[12px]">
-                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Order amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
-                    <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={o.method} size={18} />{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span></div>
-                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[#9EA2A8]">Order number</span>
-                      <button onClick={() => copy(o.orderNo)} className="flex items-center gap-1 text-white font-mono text-[11px]">{o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" /></button>
-                    </div>
-                  </div>
-                </div>
+                </CardShell>
               );
             })
           ) : (
-            withdraws.map((o) => {
+            wdList.map((o) => {
               const ow = WITHDRAW_METHODS.find((x) => x.id === o.method)!;
               const ob = BRAND[ow.logo];
               return (
-                <div key={o.orderNo} className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                  <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: ob.grad }} />
-                  <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
-                    <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: ob.grad }}>Withdraw</span>
-                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(o.status), background: `${statusColor(o.status)}1F` }}>
-                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(o.status), animation: o.status === "Processing" ? "dpPulse 1s infinite" : undefined }} />
-                      {o.status}
-                    </span>
+                <CardShell key={o.orderNo} grad={ob.grad} label="Withdraw" s={o.status}>
+                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
+                  <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={ow.logo} size={18} />{ow.label}</span></div>
+                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Account</span><span className="text-white font-mono">{mask(o.account)}</span></div>
+                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-[#9EA2A8]">Order number</span>
+                    <button onClick={() => copy(o.orderNo)} className="flex items-center gap-1 text-white font-mono text-[11px]">{o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" /></button>
                   </div>
-                  <div className="pt-2.5 space-y-2 text-[12px]">
-                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
-                    <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={ow.logo} size={18} />{ow.label}</span></div>
-                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Account</span><span className="text-white font-mono">{mask(o.account)}</span></div>
-                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[#9EA2A8]">Order number</span>
-                      <button onClick={() => copy(o.orderNo)} className="flex items-center gap-1 text-white font-mono text-[11px]">{o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" /></button>
-                    </div>
-                  </div>
-                </div>
+                </CardShell>
               );
             })
           )}
         </div>
+
+        {/* Bottom sheets */}
+        {sheet && (
+          <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/60" onClick={() => setSheet(null)}>
+            <div className="rounded-t-3xl border-t pb-5" style={{ backgroundColor: C.card, borderColor: C.border }} onClick={(e) => e.stopPropagation()}>
+              <div className="h-12 px-4 flex items-center justify-between border-b border-white/[0.06]">
+                <button onClick={() => setSheet(null)} className="text-[14px] font-semibold text-[#9EA2A8]">Cancel</button>
+                <span className="text-[14px] font-black text-white">{sheet === "status" ? "Select status" : "Choose a date"}</span>
+                <button
+                  onClick={() => { if (sheet === "status") setStatus(tempStatus); else setDate(tempDate); setSheet(null); }}
+                  className="text-[14px] font-black text-[#21D9CC]"
+                >
+                  Confirm
+                </button>
+              </div>
+
+              {sheet === "status" ? (
+                <div className="py-2">
+                  {STATUSES.map((s) => (
+                    <button key={s} onClick={() => setTempStatus(s)} className="w-full h-12 px-5 flex items-center justify-between">
+                      <span className="flex items-center gap-2.5">
+                        {s !== "All" && <span className="w-2 h-2 rounded-full" style={{ background: statusColor(s) }} />}
+                        <span className={`text-[14px] ${tempStatus === s ? "font-black text-white" : "font-medium text-[#9EA2A8]"}`}>{s}</span>
+                      </span>
+                      {tempStatus === s && <Check className="w-4 h-4 text-[#21D9CC]" strokeWidth={3} />}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="px-4 pt-3">
+                  <div className="flex items-center justify-between mb-3">
+                    <button onClick={() => shiftMonth(-1)} className="w-9 h-9 rounded-full bg-[#282537] flex items-center justify-center text-white" aria-label="Previous month">
+                      <ChevronRight className="w-4 h-4 rotate-180" />
+                    </button>
+                    <span className="text-[15px] font-black text-white">{MONTHS[viewMonth.m]} {viewMonth.y}</span>
+                    <button onClick={() => shiftMonth(1)} className="w-9 h-9 rounded-full bg-[#282537] flex items-center justify-center text-white" aria-label="Next month">
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-7 text-center mb-1">
+                    {WEEK.map((w) => <span key={w} className="text-[11px] font-bold text-[#6F7380] py-1">{w}</span>)}
+                  </div>
+                  <div className="grid grid-cols-7 gap-y-1 text-center">
+                    {cells.map((d, i) => {
+                      if (!d) return <span key={i} />;
+                      const ds = ymd(viewMonth.y, viewMonth.m, d);
+                      const sel = tempDate === ds;
+                      const isToday = ds === todayStr;
+                      const has = ordersOn(ds);
+                      return (
+                        <button key={i} onClick={() => setTempDate(ds)} className="relative mx-auto w-10 h-10 rounded-full flex items-center justify-center">
+                          <span
+                            className={`w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold ${sel ? "text-[#15131E]" : isToday ? "text-[#21D9CC] border border-[#21D9CC]/60" : "text-white"}`}
+                            style={sel ? { background: THEME.gradient } : undefined}
+                          >
+                            {d}
+                          </span>
+                          {has && !sel && <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[#FFB300]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button onClick={() => setTempDate(null)} className="mt-3 w-full h-10 rounded-xl border text-[13px] font-semibold text-[#9EA2A8]" style={{ borderColor: C.border }}>
+                    Show all dates
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
