@@ -43,7 +43,7 @@ import {
   Check
 } from "lucide-react";
 
-// Promotion banners: add as many as you like, they scroll horizontally
+// Promotion banners: add as many as you like, they stack vertically
 const PROMO_BANNERS: {
   id: string;
   tag: string;
@@ -1458,7 +1458,7 @@ export function WinzoApp() {
         {activeTab === "promo" && (
           <div className="space-y-3.5 animate-in fade-in duration-200">
             <h2 className="text-sm font-black uppercase text-[#E6EBF0] px-1">Promotions</h2>
-            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-2.5 px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex flex-col gap-3 pb-2">
               {PROMO_BANNERS.map((b) => (
                 <button
                   key={b.id}
@@ -1471,7 +1471,7 @@ export function WinzoApp() {
                     const g = all.find((x) => x.id === b.gameId);
                     if (g) setActiveGame(g);
                   }}
-                  className="relative flex-shrink-0 snap-start w-[85%] h-36 rounded-2xl overflow-hidden border text-left active:scale-[0.98] transition-transform"
+                  className="relative w-full h-36 rounded-2xl overflow-hidden border text-left active:scale-[0.98] transition-transform"
                   style={{ borderColor: THEME.border, background: b.gradient }}
                 >
                   <img src={b.img} alt={b.title} className="absolute right-0 top-0 h-full w-1/2 object-cover opacity-90" />
