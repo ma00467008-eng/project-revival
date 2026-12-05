@@ -55,6 +55,7 @@ import {
   UserPlus,
   FileText,
   Percent,
+  Plus,
 } from "lucide-react";
 
 // Promotion banners: add as many as you like, they stack vertically
@@ -2000,6 +2001,124 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 }
 
 
+// ============================================================== //
+// HISTORY PAGE (full-screen Deposit / Withdrawal history)         //
+// ============================================================== //
+function HistoryPage({ type, uid, onClose, onSwitch, toast }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; onSwitch: (t: "deposit" | "withdraw") => void; toast: (m: string) => void }) {
+  const C = { card: "#201D2B", border: "rgba(255,255,255,0.08)" };
+  const [deposits, setDeposits] = useState<DepositOrder[]>([]);
+  const [withdraws, setWithdraws] = useState<WithdrawOrder[]>([]);
+
+  useEffect(() => {
+    try { setDeposits(JSON.parse(localStorage.getItem("winzo_deposit_orders") || "[]")); } catch {}
+    try { setWithdraws(JSON.parse(localStorage.getItem(`winzo_withdraw_orders_${uid}`) || "[]")); } catch {}
+  }, [uid, type]);
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const mask = (acc: string) => (acc.length > 7 ? `${acc.slice(0, 4)}****${acc.slice(-3)}` : acc);
+  const statusColor = (s: string) => (s === "Completed" ? "#17B15E" : s === "Rejected" ? "#F2554F" : "#FFB300");
+  const copy = (v: string) => { navigator.clipboard?.writeText(v); toast("Order number copied"); };
+  const isDeposit = type === "deposit";
+  const list = isDeposit ? deposits : withdraws;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
+      <style>{DEPOSIT_CSS}</style>
+      <div className="w-full max-w-md h-full flex flex-col bg-[#15131E]">
+        <div className="sticky top-0 z-10 h-12 flex items-center justify-center border-b flex-shrink-0" style={{ background: "linear-gradient(90deg, #1E2A3A 0%, #201D2B 50%, #2A1F35 100%)", borderColor: C.border }}>
+          <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-white" aria-label="Back">
+            <ChevronRight className="w-5 h-5 rotate-180" />
+          </button>
+          <h2 className="text-[15px] font-black text-white">{isDeposit ? "Deposit history" : "Withdrawal history"}</h2>
+        </div>
+
+        {/* Deposit / Withdraw switch */}
+        <div className="px-3 pt-3">
+          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#201D2B] border border-white/[0.06]">
+            {(["deposit", "withdraw"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => onSwitch(t)}
+                className={`py-2 rounded-lg text-[12.5px] font-black transition ${type === t ? "text-[#15131E]" : "text-[#9EA2A8]"}`}
+                style={type === t ? { background: THEME.gradient } : undefined}
+              >
+                {t === "deposit" ? "Deposit" : "Withdraw"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+          {list.length === 0 ? (
+            <div className="py-14 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
+              <Receipt className="w-10 h-10 mx-auto text-[#A06BFF]/50" />
+              <div className="mt-2 text-[12px] text-[#6F7380]">{isDeposit ? "No deposit records yet" : "No withdrawal records yet"}</div>
+            </div>
+          ) : isDeposit ? (
+            deposits.map((o) => {
+              const ob = BRAND[o.method];
+              return (
+                <div key={o.orderNo} className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                  <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: ob.grad }} />
+                  <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+                    <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: ob.grad }}>Deposit</span>
+                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(o.status), background: `${statusColor(o.status)}1F` }}>
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(o.status), animation: o.status === "Processing" ? "dpPulse 1s infinite" : undefined }} />
+                      {o.status}
+                    </span>
+                  </div>
+                  <div className="pt-2.5 space-y-2 text-[12px]">
+                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Order amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={o.method} size={18} />{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span></div>
+                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-[#9EA2A8]">Order number</span>
+                      <button onClick={() => copy(o.orderNo)} className="flex items-center gap-1 text-white font-mono text-[11px]">{o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" /></button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            withdraws.map((o) => {
+              const ow = WITHDRAW_METHODS.find((x) => x.id === o.method)!;
+              const ob = BRAND[ow.logo];
+              return (
+                <div key={o.orderNo} className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                  <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: ob.grad }} />
+                  <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+                    <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: ob.grad }}>Withdraw</span>
+                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(o.status), background: `${statusColor(o.status)}1F` }}>
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(o.status), animation: o.status === "Processing" ? "dpPulse 1s infinite" : undefined }} />
+                      {o.status}
+                    </span>
+                  </div>
+                  <div className="pt-2.5 space-y-2 text-[12px]">
+                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
+                    <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={ow.logo} size={18} />{ow.label}</span></div>
+                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Account</span><span className="text-white font-mono">{mask(o.account)}</span></div>
+                    <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-[#9EA2A8]">Order number</span>
+                      <button onClick={() => copy(o.orderNo)} className="flex items-center gap-1 text-white font-mono text-[11px]">{o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" /></button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function WinzoApp() {
   // Navigation Tabs: earn | promo | home | wallet | account
   const [activeTab, setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
@@ -2013,6 +2132,7 @@ export function WinzoApp() {
   // Modals
   const [showDepositModal, setShowDepositModal] = useState(false);
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
+  const [historyView, setHistoryView] = useState<"deposit" | "withdraw" | null>(null);
   const [showChestModal, setShowChestModal] = useState(false);
   const [showTurntableModal, setShowTurntableModal] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
@@ -2356,14 +2476,14 @@ export function WinzoApp() {
       {/* ============================================================== */}
       {activeTab === "home" && (
       <header
-        className="sticky top-0 z-40 px-3 py-2 flex items-center justify-between backdrop-blur-md border-b"
-        style={{ backgroundColor: `${THEME.bgL2}F5`, borderColor: THEME.border }}
+        className="sticky top-0 z-40 h-14 px-3 flex items-center justify-between gap-2 backdrop-blur-md border-b shadow-[0_4px_18px_rgba(0,0,0,0.35)]"
+        style={{ background: "linear-gradient(90deg, rgba(30,42,58,0.96) 0%, rgba(32,29,43,0.96) 50%, rgba(42,31,53,0.96) 100%)", borderColor: THEME.border }}
       >
-        <div className="flex items-center gap-2">
-          {/* WinZO Official Gaming Logo */}
-          <div className="relative w-8 h-8 rounded-lg flex items-center justify-center p-0.5 bg-gradient-to-br from-[#FFDE30] via-[#21D9CC] to-[#BED921] shadow-[0_0_12px_rgba(255,222,48,0.35)]">
-            <div className="w-full h-full rounded-[6px] bg-[#161420] flex items-center justify-center overflow-hidden p-1">
-              <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow">
+        {/* Left: logo + name */}
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="relative w-9 h-9 flex-shrink-0 rounded-xl p-[2px] bg-gradient-to-br from-[#FFDE30] via-[#21D9CC] to-[#BED921] shadow-[0_0_14px_rgba(33,217,204,0.35)]">
+            <div className="w-full h-full rounded-[10px] bg-[#161420] flex items-center justify-center p-1.5">
+              <svg viewBox="0 0 100 100" className="w-full h-full">
                 <defs>
                   <linearGradient id="winzoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#FFDE30" />
@@ -2375,103 +2495,82 @@ export function WinzoApp() {
                     <stop offset="100%" stopColor="#FFA500" />
                   </linearGradient>
                 </defs>
-                {/* Stylized geometric WinZO 'W' */}
-                <path
-                  d="M14 26 L28 76 L44 38 L52 56 L62 26"
-                  fill="none"
-                  stroke="url(#winzoGrad)"
-                  strokeWidth="11"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                {/* Integrated dynamic Play triangle in the ZO spark */}
-                <polygon
-                  points="62,42 86,56 62,70"
-                  fill="url(#winzoPlay)"
-                />
-                {/* Accent jewel */}
+                <path d="M14 26 L28 76 L44 38 L52 56 L62 26" fill="none" stroke="url(#winzoGrad)" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+                <polygon points="62,42 86,56 62,70" fill="url(#winzoPlay)" />
                 <circle cx="86" cy="30" r="4.5" fill="#BED921" />
               </svg>
             </div>
           </div>
-          <div>
-            <div className="flex items-center gap-1.5 leading-none">
-              <span className="font-black text-sm tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-[#FFDE30] via-[#21D9CC] to-[#BED921]">
+          <div className="flex flex-col justify-center min-w-0 leading-none">
+            <div className="flex items-center gap-1">
+              <span className="font-black text-[15px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#FFDE30] via-[#21D9CC] to-[#BED921]">
                 WinZO
               </span>
-              <span className="text-[8px] px-1 py-0.2 rounded font-black bg-gradient-to-r from-[#FFDE30] to-[#BED921] text-[#15131E]">
+              <span className="text-[8px] leading-none px-1 py-[2px] rounded font-black bg-gradient-to-r from-[#FFDE30] to-[#BED921] text-[#15131E]">
                 VIP
               </span>
             </div>
-            <span className="text-[9px] text-[#9EA2A8] font-medium">Official Gaming Platform</span>
+            <span className="mt-1 text-[9px] text-[#9EA2A8] font-medium truncate">Official Gaming Platform</span>
           </div>
         </div>
 
-        {/* Right Section: Header Controls & Balance & Deposit */}
-        <div className="flex items-center gap-1.5">
-          {/* Quick CS Icon */}
-          <button
-            onClick={() => setShowSupportModal(true)}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-[#21D9CC] border border-white/5 bg-[#282537] hover:bg-[#38374B] transition"
-            title="24/7 Customer Support"
-          >
-            <Headphones className="w-3.5 h-3.5" />
-          </button>
-
-          {/* Quick Notice Bell */}
-          <button
-            onClick={() => setShowNoticeModal(true)}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-[#BED921] border border-white/5 bg-[#282537] hover:bg-[#38374B] transition"
-            title="Official Announcements"
-          >
-            <Bell className="w-3.5 h-3.5" />
-          </button>
-
+        {/* Right: balance + deposit (one joined pill) + icons */}
+        <div className="flex items-center gap-1.5 flex-shrink-0">
           {user ? (
-            <>
-              <div
-                onClick={() => setShowDepositModal(true)}
-                className="cursor-pointer px-2 py-1 rounded-lg border flex items-center gap-1.5 hover:border-[#21D9CC]/50 transition"
-                style={{ backgroundColor: THEME.bgPill, borderColor: THEME.border }}
+            <div className="h-9 flex items-center rounded-full border overflow-hidden" style={{ backgroundColor: THEME.bgL3, borderColor: "rgba(33,217,204,0.35)" }}>
+              <button
+                onClick={(e) => { e.stopPropagation(); triggerToast("Balance refreshed!"); }}
+                className="h-full pl-2.5 pr-2 flex items-center gap-1.5"
+                aria-label="Refresh balance"
               >
-                <div className="w-1.5 h-1.5 rounded-full bg-[#17B15E] animate-pulse" />
-                <span className="text-xs font-bold text-[#E6EBF0] font-mono">
-                  Rs {user.balance.toLocaleString()}
+                <span className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black text-[#15131E]" style={{ background: THEME.gradient }}>Rs</span>
+                <span className="text-[12.5px] font-black text-white tabular-nums">
+                  {user.balance.toLocaleString()}
                 </span>
-                <RefreshCw
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    triggerToast("Balance refreshed!");
-                  }}
-                  className="w-2.5 h-2.5 text-[#9EA2A8] hover:text-[#21D9CC]"
-                />
-              </div>
+                <RefreshCw className="w-3 h-3 text-[#9EA2A8]" />
+              </button>
               <button
                 onClick={() => setShowDepositModal(true)}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-black text-[#15131E] shadow-sm hover:brightness-110 active:scale-95 transition"
+                className="h-full px-3 flex items-center gap-1 text-[12px] font-black text-[#15131E] hover:brightness-110 active:scale-95 transition"
                 style={{ background: THEME.gradient }}
               >
+                <Plus className="w-3.5 h-3.5" strokeWidth={3} />
                 Deposit
               </button>
-            </>
+            </div>
           ) : (
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setShowDepositModal(true)}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#E6EBF0] border"
-                style={{ backgroundColor: THEME.bgPill, borderColor: THEME.border }}
+                className="h-8 px-3 rounded-full text-xs font-semibold text-[#E6EBF0] border"
+                style={{ backgroundColor: THEME.bgL3, borderColor: THEME.border }}
               >
                 Log in
               </button>
               <button
                 onClick={() => setShowDepositModal(true)}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold text-[#15131E]"
+                className="h-8 px-3 rounded-full text-xs font-black text-[#15131E]"
                 style={{ background: THEME.gradient }}
               >
                 Register
               </button>
             </div>
           )}
+
+          <button
+            onClick={() => setShowNoticeModal(true)}
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[#BED921] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
+            aria-label="Announcements"
+          >
+            <Bell className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => setShowSupportModal(true)}
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[#21D9CC] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
+            aria-label="Customer support"
+          >
+            <Headphones className="w-4 h-4" />
+          </button>
         </div>
       </header>
       )}
@@ -3176,8 +3275,8 @@ export function WinzoApp() {
                       {[
                         { label: "Deposit", icon: ArrowDownCircle, from: "#FFC94A", to: "#F08C00", action: () => { setWalletSubTab("deposit"); setShowDepositModal(true); } },
                         { label: "Withdraw", icon: ArrowUpCircle, from: "#5BB8FF", to: "#2771E0", action: () => setShowWithdrawModal(true) },
-                        { label: "Deposit history", icon: History, from: "#FF7A7A", to: "#D93636", action: goRecords },
-                        { label: "Withdrawal history", icon: Clock, from: "#21D9CC", to: "#0E9E94", action: goRecords },
+                        { label: "Deposit history", icon: History, from: "#FF7A7A", to: "#D93636", action: () => setHistoryView("deposit") },
+                        { label: "Withdrawal history", icon: Clock, from: "#21D9CC", to: "#0E9E94", action: () => setHistoryView("withdraw") },
                       ].map((item) => (
                         <button key={item.label} onClick={item.action} className="flex flex-col items-center gap-1.5 active:scale-95 transition">
                           <div className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-md" style={{ background: `linear-gradient(135deg, ${item.from}, ${item.to})` }}>
@@ -3347,6 +3446,8 @@ export function WinzoApp() {
                 <button
                   key={item.label}
                   onClick={() => {
+                    if (item.label === "Deposit") return setHistoryView("deposit");
+                    if (item.label === "Withdraw") return setHistoryView("withdraw");
                     setWalletSubTab("records");
                     setActiveTab("wallet");
                   }}
@@ -3564,6 +3665,16 @@ export function WinzoApp() {
       {/* ============================================================== */}
       {showDepositModal && (
         <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} toast={triggerToast} />
+      )}
+
+      {historyView && (
+        <HistoryPage
+          type={historyView}
+          uid={profile.uid || "guest"}
+          onClose={() => setHistoryView(null)}
+          onSwitch={setHistoryView}
+          toast={triggerToast}
+        />
       )}
 
       {showWithdrawModal && (
