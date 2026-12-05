@@ -41,6 +41,8 @@ import {
   Crown,
   ChevronDown,
   Check,
+  Eye,
+  EyeOff,
   Settings,
   MessageSquare,
   Megaphone,
@@ -2298,6 +2300,390 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
   );
 }
 
+// ============================================================== //
+// AUTH: Login / Register (PakVIP style) + slide puzzle captcha    //
+// ============================================================== //
+type AuthAccount = { password: string; invite: string; balance: number; vip: number; createdAt: string };
+const ACCOUNTS_KEY = "winzo_accounts";
+const REMEMBER_KEY = "winzo_remember";
+
+function readAccounts(): Record<string, AuthAccount> {
+  try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}"); } catch { return {}; }
+}
+function writeAccounts(a: Record<string, AuthAccount>) {
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(a));
+}
+// Accepts 3XXXXXXXXX, 03XXXXXXXXX or 923XXXXXXXXX and returns 03XXXXXXXXX
+function normalizePhone(raw: string): string | null {
+  const d = raw.replace(/\D/g, "");
+  if (/^3\d{9}$/.test(d)) return "0" + d;
+  if (/^03\d{9}$/.test(d)) return d;
+  if (/^923\d{9}$/.test(d)) return "0" + d.slice(2);
+  return null;
+}
+
+const PUZZLE_W = 280;
+const PUZZLE_H = 160;
+const PIECE = 44;
+const PIECE_PATH = "path('M0 8 H12 A6 6 0 0 1 24 8 H36 V20 A6 6 0 0 1 36 32 V44 H0 Z')";
+
+function makePuzzleScene(seed: number) {
+  const hue = Math.floor(seed * 360);
+  const h2 = (hue + 40) % 360;
+  const h3 = (hue + 200) % 360;
+  const stars = Array.from({ length: 18 }, (_, i) => {
+    const x = (Math.sin(seed * 99 + i * 12.9) * 0.5 + 0.5) * PUZZLE_W;
+    const y = (Math.cos(seed * 77 + i * 7.3) * 0.5 + 0.5) * 70;
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1 + (i % 3) * 0.6).toFixed(1)}" fill="white" opacity="0.8"/>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PUZZLE_W}" height="${PUZZLE_H}" viewBox="0 0 ${PUZZLE_W} ${PUZZLE_H}">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue},70%,35%)"/><stop offset="1" stop-color="hsl(${h2},80%,60%)"/></linearGradient>
+<radialGradient id="g" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFDE30"/><stop offset="1" stop-color="#FFA500" stop-opacity="0"/></radialGradient></defs>
+<rect width="100%" height="100%" fill="url(#s)"/>${stars}
+<circle cx="${(60 + seed * 160).toFixed(0)}" cy="48" r="34" fill="url(#g)"/><circle cx="${(60 + seed * 160).toFixed(0)}" cy="48" r="16" fill="#FFE680"/>
+<path d="M0 120 L50 70 L95 110 L150 55 L210 115 L250 80 L280 100 L280 160 L0 160 Z" fill="hsl(${h3},45%,28%)"/>
+<path d="M0 140 L40 105 L90 135 L140 95 L200 140 L240 110 L280 130 L280 160 L0 160 Z" fill="hsl(${h3},50%,18%)"/>
+<rect x="0" y="148" width="280" height="12" fill="#21D9CC" opacity="0.35"/>
+</svg>`;
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+}
+
+function SlideCaptcha({ onSuccess, onClose }: { onSuccess: () => void; onClose: () => void }) {
+  const newPuzzle = () => ({
+    seed: Math.random(),
+    tx: Math.floor(90 + Math.random() * (PUZZLE_W - PIECE - 100)),
+    ty: Math.floor(12 + Math.random() * (PUZZLE_H - PIECE - 24)),
+  });
+  const [p, setP] = useState(newPuzzle);
+  const [x, setX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [state, setState] = useState<"idle" | "ok" | "fail">("idle");
+  const startRef = useRef<{ clientX: number; x: number } | null>(null);
+  const bg = makePuzzleScene(p.seed);
+  const max = PUZZLE_W - PIECE;
+
+  const refresh = () => { setP(newPuzzle()); setX(0); setState("idle"); };
+
+  const onDown = (e: React.PointerEvent) => {
+    if (state !== "idle") return;
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    startRef.current = { clientX: e.clientX, x };
+    setDragging(true);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (!dragging || !startRef.current) return;
+    const nx = Math.max(0, Math.min(max, startRef.current.x + (e.clientX - startRef.current.clientX)));
+    setX(nx);
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    setDragging(false);
+    startRef.current = null;
+    if (Math.abs(x - p.tx) <= 5) {
+      setState("ok");
+      setTimeout(onSuccess, 600);
+    } else {
+      setState("fail");
+      setTimeout(refresh, 900);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
+      <style>{`@keyframes wzShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
+      <div className="w-full max-w-[320px] rounded-2xl bg-[#201D2B] border border-white/10 shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+          <span className="text-[14px] font-black text-white">Security verification</span>
+          <button onClick={onClose} className="w-7 h-7 rounded-full bg-white/5 flex items-center justify-center text-[#9EA2A8] hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-4">
+          <p className="text-[12px] text-[#9EA2A8] mb-3">Drag the slider to complete the puzzle</p>
+          <div className="relative mx-auto rounded-lg overflow-hidden" style={{ width: PUZZLE_W, height: PUZZLE_H, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px` }}>
+            {/* hole */}
+            <div className="absolute" style={{ left: p.tx, top: p.ty, width: PIECE, height: PIECE, clipPath: PIECE_PATH, background: "rgba(0,0,0,0.55)", boxShadow: "inset 0 0 6px rgba(255,255,255,0.6)" }} />
+            {/* piece */}
+            <div className="absolute" style={{ left: x, top: p.ty, width: PIECE, height: PIECE, filter: "drop-shadow(0 0 3px rgba(255,255,255,0.9)) drop-shadow(0 2px 4px rgba(0,0,0,0.6))", transition: dragging ? "none" : "left .25s" }}>
+              <div style={{ width: PIECE, height: PIECE, clipPath: PIECE_PATH, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px`, backgroundPosition: `-${p.tx}px -${p.ty}px` }} />
+            </div>
+            <button onClick={refresh} className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 flex items-center justify-center text-white" aria-label="Refresh puzzle">
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+            {state !== "idle" && (
+              <div className={`absolute bottom-0 inset-x-0 py-1.5 text-center text-[12px] font-bold text-white ${state === "ok" ? "bg-[#17B15E]/90" : "bg-[#D23838]/90"}`}>
+                {state === "ok" ? "Verification passed" : "Verification failed, please try again"}
+              </div>
+            )}
+          </div>
+
+          {/* slider track */}
+          <div className="relative mx-auto mt-4 h-11 rounded-full bg-[#15131E] border border-white/10 select-none touch-none" style={{ width: PUZZLE_W, animation: state === "fail" ? "wzShake .35s" : undefined }}>
+            <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: x + PIECE, background: state === "fail" ? "rgba(210,56,56,0.35)" : "rgba(33,217,204,0.25)", transition: dragging ? "none" : "width .25s" }} />
+            {x === 0 && state === "idle" && (
+              <span className="absolute inset-0 flex items-center justify-center text-[12px] text-[#9EA2A8] pl-10">Slide to fill the puzzle</span>
+            )}
+            <div
+              onPointerDown={onDown}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={onUp}
+              className="absolute top-0 h-11 w-11 rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing shadow-lg"
+              style={{ left: x, background: state === "fail" ? "#D23838" : state === "ok" ? "#17B15E" : "linear-gradient(135deg,#21D9CC,#BED921)", transition: dragging ? "none" : "left .25s" }}
+            >
+              {state === "ok" ? <CheckCircle2 className="w-5 h-5 text-white" /> : state === "fail" ? <X className="w-5 h-5 text-white" /> : <ChevronRight className="w-5 h-5 text-[#15131E]" strokeWidth={3} />}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AuthField({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 text-[13px] font-semibold text-[#E6EBF0]">
+        <span className="text-[#21D9CC]">{icon}</span>
+        {label}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function PasswordInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="flex items-center h-12 rounded-xl bg-[#282537] border border-white/5 focus-within:border-[#21D9CC]/60 px-3">
+      <input
+        type={show ? "text" : "password"}
+        value={value}
+        onChange={(e) => onChange(e.target.value.slice(0, 16))}
+        placeholder={placeholder}
+        className="flex-1 bg-transparent outline-none text-[14px] text-white placeholder:text-[#6F7381]"
+      />
+      <button type="button" onClick={() => setShow((s) => !s)} className="text-[#9EA2A8] hover:text-white" aria-label={show ? "Hide password" : "Show password"}>
+        {show ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+      </button>
+    </div>
+  );
+}
+
+function PhoneInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-12 px-3 rounded-xl bg-[#282537] border border-white/5 flex items-center gap-1 text-[14px] font-bold text-white">
+        +92
+      </div>
+      <input
+        type="tel"
+        inputMode="numeric"
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 11))}
+        placeholder="Please enter the phone number"
+        className="flex-1 min-w-0 h-12 px-3 rounded-xl bg-[#282537] border border-white/5 focus:border-[#21D9CC]/60 outline-none text-[14px] text-white placeholder:text-[#6F7381]"
+      />
+    </div>
+  );
+}
+
+function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; vip: number; isNew?: boolean }) => void }) {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [invite, setInvite] = useState("");
+  const [remember, setRemember] = useState(true);
+  const [agree, setAgree] = useState(true);
+  const [error, setError] = useState("");
+  const [showCaptcha, setShowCaptcha] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      const r = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
+      if (r?.phone) { setPhone(r.phone); setPassword(r.password || ""); setRemember(true); }
+    } catch {}
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("invitationCode") || params.get("invite") || params.get("code");
+    if (code) { setInvite(code); setMode("register"); }
+  }, []);
+
+  const switchMode = (m: "login" | "register") => {
+    setMode(m); setError(""); setConfirm("");
+    if (m === "register") setPassword("");
+  };
+
+  const validate = (): string | null => {
+    if (!normalizePhone(phone)) return "Please enter a valid phone number (e.g. 3001234567)";
+    if (password.length < 6 || password.length > 16) return "Password must be 6 to 16 characters";
+    if (mode === "register") {
+      if (password !== confirm) return "The two passwords do not match";
+      if (!agree) return "Please agree to the Privacy Agreement";
+      if (readAccounts()[normalizePhone(phone)!]) return "This phone number is already registered";
+    }
+    return null;
+  };
+
+  const submit = () => {
+    const err = validate();
+    setError(err || "");
+    if (!err) setShowCaptcha(true);
+  };
+
+  const finish = () => {
+    setShowCaptcha(false);
+    setLoading(true);
+    const wait = 2000 + Math.floor(Math.random() * 3000);
+    setTimeout(() => {
+      setLoading(false);
+      const ph = normalizePhone(phone)!;
+      const accounts = readAccounts();
+      if (mode === "register") {
+        const now = new Date().toISOString();
+        accounts[ph] = { password, invite: invite.trim(), balance: 0, vip: 0, createdAt: now };
+        writeAccounts(accounts);
+        if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone, password }));
+        onAuth({ phone: ph, balance: 0, vip: 0, isNew: true });
+        return;
+      }
+      const acc = accounts[ph];
+      if (!acc || acc.password !== password) {
+        setError("Incorrect phone number or password");
+        return;
+      }
+      if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone, password }));
+      else localStorage.removeItem(REMEMBER_KEY);
+      onAuth({ phone: ph, balance: acc.balance, vip: acc.vip });
+    }, wait);
+  };
+
+  const isLogin = mode === "login";
+
+  return (
+    <div className="min-h-screen w-full bg-[#0B0A10]">
+      <div className="relative mx-auto w-full max-w-md min-h-screen text-[#E6EBF0] font-sans antialiased md:border-x md:border-white/10" style={{ backgroundColor: "#15131E" }}>
+        {loading && <PageLoader />}
+        {showCaptcha && <SlideCaptcha onSuccess={finish} onClose={() => setShowCaptcha(false)} />}
+
+        {/* Top bar with brand */}
+        <div className="h-14 px-4 flex items-center justify-center border-b border-white/10" style={{ background: "linear-gradient(90deg, rgba(30,42,58,0.96) 0%, rgba(32,29,43,0.96) 50%, rgba(42,31,53,0.96) 100%)" }}>
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl p-[2px] bg-gradient-to-br from-[#FFDE30] via-[#21D9CC] to-[#BED921]">
+              <div className="w-full h-full rounded-[10px] bg-[#161420] flex items-center justify-center p-1">
+                <svg viewBox="0 0 100 100" className="w-full h-full">
+                  <defs>
+                    <linearGradient id="authGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#FFDE30" /><stop offset="50%" stopColor="#21D9CC" /><stop offset="100%" stopColor="#BED921" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M14 26 L28 76 L44 38 L52 56 L62 26" fill="none" stroke="url(#authGrad)" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+                  <polygon points="62,42 86,56 62,70" fill="#FFB300" />
+                </svg>
+              </div>
+            </div>
+            <span className="font-black text-[17px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#FFDE30] via-[#21D9CC] to-[#BED921]">WinZO</span>
+          </div>
+        </div>
+
+        {/* Heading banner */}
+        <div className="px-5 pt-6 pb-5" style={{ background: "linear-gradient(180deg, rgba(33,217,204,0.18) 0%, rgba(21,19,30,0) 100%)" }}>
+          <h1 className="text-[22px] font-black text-white">{isLogin ? "Log in" : "Register"}</h1>
+          <p className="mt-1 text-[12px] text-[#9EA2A8]">
+            {isLogin ? "Please log in with your phone number. If you forget your password, please contact customer service." : "Please register by phone number"}
+          </p>
+        </div>
+
+        {/* Tab */}
+        <div className="px-5">
+          <div className="flex flex-col items-center pb-2 border-b-2 border-[#21D9CC]">
+            <Smartphone className="w-6 h-6 text-[#21D9CC]" />
+            <span className="mt-1 text-[14px] font-bold text-[#21D9CC]">{isLogin ? "Phone number" : "Register your phone"}</span>
+          </div>
+        </div>
+
+        <div className="px-5 pt-5 space-y-5 pb-10">
+          <AuthField icon={<Smartphone className="w-4 h-4" />} label="Phone number">
+            <PhoneInput value={phone} onChange={setPhone} />
+          </AuthField>
+
+          <AuthField icon={<Lock className="w-4 h-4" />} label={isLogin ? "Password" : "Set password"}>
+            <PasswordInput value={password} onChange={setPassword} placeholder={isLogin ? "Password" : "Set password (6-16 characters)"} />
+          </AuthField>
+
+          {!isLogin && (
+            <>
+              <AuthField icon={<Lock className="w-4 h-4" />} label="Confirm password">
+                <PasswordInput value={confirm} onChange={setConfirm} placeholder="Confirm password" />
+              </AuthField>
+              <AuthField icon={<Gift className="w-4 h-4" />} label="Invite code">
+                <input
+                  value={invite}
+                  onChange={(e) => setInvite(e.target.value.slice(0, 20))}
+                  placeholder="Please enter the invitation code"
+                  className="w-full h-12 px-3 rounded-xl bg-[#282537] border border-white/5 focus:border-[#21D9CC]/60 outline-none text-[14px] text-white placeholder:text-[#6F7381]"
+                />
+              </AuthField>
+            </>
+          )}
+
+          {/* Remember / agree */}
+          {isLogin ? (
+            <div className="flex items-center justify-between">
+              <button type="button" onClick={() => setRemember((r) => !r)} className="flex items-center gap-2 text-[13px] text-[#C9CED6]">
+                <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${remember ? "border-[#21D9CC] bg-[#21D9CC]" : "border-[#6F7381]"}`}>
+                  {remember && <Check className="w-3 h-3 text-[#15131E]" strokeWidth={4} />}
+                </span>
+                Remember password
+              </button>
+              <button type="button" onClick={() => setError("Please contact customer service to reset your password")} className="text-[12px] text-[#21D9CC] font-semibold">
+                Forgot password?
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setAgree((a) => !a)} className="flex items-center gap-2 text-[12px] text-[#C9CED6]">
+              <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${agree ? "border-[#21D9CC] bg-[#21D9CC]" : "border-[#6F7381]"}`}>
+                {agree && <Check className="w-3 h-3 text-[#15131E]" strokeWidth={4} />}
+              </span>
+              I have read and agree <span className="text-[#21D9CC] font-semibold">【Privacy Agreement】</span>
+            </button>
+          )}
+
+          {error && (
+            <div className="px-3 py-2 rounded-lg bg-[#D23838]/15 border border-[#D23838]/40 text-[12px] text-[#FF8A80] font-semibold">{error}</div>
+          )}
+
+          <div className="space-y-3 pt-1">
+            <button
+              onClick={submit}
+              className="w-full h-12 rounded-full text-[16px] font-black text-[#15131E] shadow-[0_6px_18px_rgba(33,217,204,0.35)] active:scale-[0.98] transition"
+              style={{ background: "linear-gradient(90deg,#21D9CC,#BED921)" }}
+            >
+              {isLogin ? "Log in" : "Register"}
+            </button>
+            <button
+              onClick={() => switchMode(isLogin ? "register" : "login")}
+              className="w-full h-12 rounded-full text-[15px] font-bold text-[#21D9CC] border border-[#21D9CC] active:scale-[0.98] transition"
+            >
+              {isLogin ? "Register" : <>I have an account <span className="text-white ml-1">Log in</span></>}
+            </button>
+          </div>
+
+          <div className="pt-4 flex items-center justify-center gap-10 text-[12px] text-[#9EA2A8]">
+            <button type="button" onClick={() => setError("Please contact customer service to reset your password")} className="flex flex-col items-center gap-1">
+              <Lock className="w-6 h-6 text-[#21D9CC]" />Forgot password
+            </button>
+            <button type="button" onClick={() => setError("Customer service: available 24/7 inside the app after login")} className="flex flex-col items-center gap-1">
+              <Headphones className="w-6 h-6 text-[#21D9CC]" />Customer Service
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function WinzoApp() {
   // Navigation Tabs: earn | promo | home | wallet | account
   const [activeTab, _setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
@@ -2307,6 +2693,7 @@ export function WinzoApp() {
 
   // User Local Storage Wallet (with pakvip_user key & migration from winzo_play_user)
   const [user, setUser] = useState<{ phone: string; balance: number; vip: number } | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   
   // Modals
   const [showDepositModal, _setShowDepositModal] = useState(false);
@@ -2463,23 +2850,36 @@ export function WinzoApp() {
 
   useEffect(() => {
     // Check pakvip_user first, fallback to winzo_play_user
-    const saved = localStorage.getItem("winzo_user") || localStorage.getItem("pakvip_user") || localStorage.getItem("winzo_play_user");
+    // Only restore a session that belongs to a registered account
+    const saved = localStorage.getItem("winzo_user");
+    let restored = false;
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        setUser(parsed);
-        localStorage.setItem("winzo_user", JSON.stringify(parsed));
+        if (parsed?.phone && readAccounts()[parsed.phone]) {
+          setUser(parsed);
+          restored = true;
+        }
       } catch (e) {}
-    } else {
-      const defaultUser = { phone: "03001234567", balance: 5000, vip: 1 };
-      setUser(defaultUser);
-      localStorage.setItem("winzo_user", JSON.stringify(defaultUser));
     }
+    if (!restored) {
+      localStorage.removeItem("winzo_user");
+      localStorage.removeItem("pakvip_user");
+      localStorage.removeItem("winzo_play_user");
+      setUser(null);
+    }
+    setAuthChecked(true);
   }, []);
 
   const saveUser = (updated: { phone: string; balance: number; vip: number }) => {
     setUser(updated);
     localStorage.setItem("winzo_user", JSON.stringify(updated));
+    const accounts = readAccounts();
+    const acc = accounts[updated.phone];
+    if (acc) {
+      accounts[updated.phone] = { ...acc, balance: updated.balance, vip: updated.vip };
+      writeAccounts(accounts);
+    }
   };
 
   // Carousel timer
@@ -2661,6 +3061,24 @@ export function WinzoApp() {
       </div>
     </div>
   );
+
+  if (!authChecked) return <PageLoader />;
+  if (!user) {
+    return (
+      <AuthScreen
+        onAuth={(u) => {
+          saveUser({ phone: u.phone, balance: u.balance, vip: u.vip });
+          if (u.isNew) {
+            const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+            const r = (n: number, set: string) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
+            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: String(Math.floor(100000 + Math.random() * 900000)) });
+          }
+          _setActiveTab("home");
+          triggerToast(u.isNew ? "Registration successful!" : "Login successful!");
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen w-full bg-[#0B0A10]">
