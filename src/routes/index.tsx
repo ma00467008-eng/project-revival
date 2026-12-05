@@ -40,7 +40,18 @@ import {
   Search,
   Crown,
   ChevronDown,
-  Check
+  Check,
+  Settings,
+  MessageSquare,
+  Megaphone,
+  BookOpen,
+  Info,
+  Ticket,
+  BarChart3,
+  Receipt,
+  History,
+  Pencil,
+  Gem,
 } from "lucide-react";
 
 // Promotion banners: add as many as you like, they stack vertically
@@ -597,6 +608,57 @@ export function WinzoApp() {
   const [withdrawMsg, setWithdrawMsg] = useState("");
 
   // Toast / Copy notification
+  // Account profile (random nickname, UID, avatar, last login)
+  const AVATARS = [
+    { bg: "linear-gradient(135deg,#21D9CC,#1565C0)", emoji: "🦁" },
+    { bg: "linear-gradient(135deg,#BED921,#2E7D32)", emoji: "🐯" },
+    { bg: "linear-gradient(135deg,#FFDE30,#E65100)", emoji: "🦅" },
+    { bg: "linear-gradient(135deg,#E53935,#6A1B9A)", emoji: "🐺" },
+    { bg: "linear-gradient(135deg,#AB47BC,#283593)", emoji: "🐉" },
+  ];
+  const [profile, setProfile] = useState<{ nickname: string; uid: string; avatar: number; lastLogin: string }>({
+    nickname: "",
+    uid: "",
+    avatar: 0,
+    lastLogin: "",
+  });
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [language, setLanguage] = useState("English");
+
+  useEffect(() => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const digits = "0123456789";
+    const rnd = (set: string, n: number) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
+    let saved: { nickname: string; uid: string; avatar: number; lastLogin: string } | null = null;
+    try {
+      saved = JSON.parse(localStorage.getItem("winzo_profile") || "null");
+    } catch {
+      saved = null;
+    }
+    const now = new Date();
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+    const next = {
+      nickname: saved?.nickname || `MEMBER${rnd(chars, 3)}${rnd(digits, 2)}${rnd(chars, 2)}`,
+      uid: saved?.uid || String(Math.floor(100000 + Math.random() * 900000)),
+      avatar: saved?.avatar ?? Math.floor(Math.random() * 5),
+      lastLogin: fmt(now),
+    };
+    setProfile(next);
+    localStorage.setItem("winzo_profile", JSON.stringify(next));
+    const savedLang = localStorage.getItem("winzo_lang");
+    if (savedLang) setLanguage(savedLang);
+  }, []);
+
+  const updateProfile = (patch: Partial<{ nickname: string; uid: string; avatar: number; lastLogin: string }>) => {
+    setProfile((prev) => {
+      const next = { ...prev, ...patch };
+      localStorage.setItem("winzo_profile", JSON.stringify(next));
+      return next;
+    });
+  };
+
   const [copyToast, setCopyToast] = useState("");
 
   // Transactions Log
@@ -1697,64 +1759,154 @@ export function WinzoApp() {
         {/* TAB 5: ACCOUNT SECTION (pakvip21.com/#/main)                   */}
         {/* ============================================================== */}
         {activeTab === "account" && (
-          <div className="space-y-3.5 animate-in fade-in duration-200">
-            {/* User Profile Card */}
-            <div className="p-4 rounded-2xl border bg-gradient-to-br from-[#201D2B] via-[#282537] to-[#15131E] space-y-3" style={{ borderColor: THEME.border }}>
+          <div className="space-y-3 animate-in fade-in duration-200">
+            {/* 1. Profile header: avatar, nickname, UID, last login */}
+            <div className="p-4 rounded-2xl border bg-gradient-to-br from-[#21D9CC]/25 via-[#201D2B] to-[#BED921]/20" style={{ borderColor: THEME.border }}>
               <div className="flex items-center gap-3">
-                <div className="w-13 h-13 rounded-full flex items-center justify-center p-0.5 bg-gradient-to-tr from-[#21D9CC] to-[#BED921]">
-                  <div className="w-full h-full rounded-full bg-[#15131E] flex items-center justify-center text-[#21D9CC]">
-                    <User className="w-7 h-7" />
+                <button onClick={() => setShowAvatarPicker(true)} className="relative flex-shrink-0" aria-label="Change avatar">
+                  <div
+                    className="w-16 h-16 rounded-full flex items-center justify-center text-3xl border-2 border-[#21D9CC] shadow-[0_0_14px_rgba(33,217,204,0.5)]"
+                    style={{ background: AVATARS[profile.avatar]?.bg }}
+                  >
+                    {AVATARS[profile.avatar]?.emoji}
                   </div>
-                </div>
-                <div className="space-y-0.5">
+                  <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#15131E] border border-[#21D9CC] flex items-center justify-center">
+                    <Pencil className="w-2.5 h-2.5 text-[#21D9CC]" />
+                  </span>
+                </button>
+                <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-black text-sm text-[#E6EBF0]">{user?.phone || "03001234567"}</span>
-                    <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-[#BED921] text-[#15131E]">
-                      VIP {user?.vip || 1}
+                    <span className="font-black text-base tracking-wide bg-gradient-to-r from-[#FFDE30] via-[#21D9CC] to-[#BED921] bg-clip-text text-transparent truncate">
+                      {profile.nickname}
                     </span>
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-[#BED921] text-[#15131E] flex-shrink-0">VIP {user?.vip || 0}</span>
                   </div>
-                  <div className="text-[10px] font-mono text-[#9EA2A8]">UID: PAK954821</div>
-                </div>
-              </div>
-
-              {/* VIP Progress Bar */}
-              <div className="p-2.5 rounded-xl bg-[#15131E]/60 border border-white/5 space-y-1.5">
-                <div className="flex justify-between text-[10px]">
-                  <span className="text-[#9EA2A8]">VIP 1 Privilege Level</span>
-                  <span className="font-mono text-[#21D9CC] font-bold">VIP 2 (65%)</span>
-                </div>
-                <div className="w-full h-1.5 bg-[#282537] rounded-full overflow-hidden">
-                  <div className="h-full rounded-full w-[65%]" style={{ background: THEME.gradient }} />
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(profile.uid);
+                      triggerToast("UID copied!");
+                    }}
+                    className="flex items-center gap-1 text-[11px] font-mono text-[#E6EBF0] px-2 py-0.5 rounded-full bg-[#15131E]/70 border border-white/10"
+                  >
+                    <span>UID | {profile.uid}</span>
+                    <Copy className="w-3 h-3 text-[#9EA2A8]" />
+                  </button>
+                  <div className="text-[10px] text-[#9EA2A8]">Last login: {profile.lastLogin}</div>
                 </div>
               </div>
             </div>
 
-            {/* Feature Menu List (pakvip21 exact) */}
-            <div className="p-2 rounded-2xl border space-y-1" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+            {/* 2. Total balance + Wallet / Deposit / Withdrawal / VIP */}
+            <div className="p-4 rounded-2xl border space-y-3" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+              <div>
+                <span className="text-[11px] text-[#9EA2A8]">Total balance</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl font-black font-mono text-[#E6EBF0]">Rs {(user?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <button onClick={() => triggerToast("Balance refreshed")} aria-label="Refresh balance">
+                    <RefreshCw className="w-4 h-4 text-[#21D9CC]" />
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-4 gap-2 pt-2 border-t border-white/5">
+                {[
+                  { label: "Wallet", icon: Wallet, color: "#21D9CC", action: () => setActiveTab("wallet") },
+                  { label: "Deposit", icon: ArrowDownCircle, color: "#FFB300", action: () => setShowDepositModal(true) },
+                  {
+                    label: "Withdrawal",
+                    icon: ArrowUpCircle,
+                    color: "#3FA9F5",
+                    action: () => {
+                      setWalletSubTab("withdraw");
+                      setActiveTab("wallet");
+                    },
+                  },
+                  { label: "VIP", icon: Crown, color: "#BED921", action: () => triggerToast(`You are VIP ${user?.vip || 0}`) },
+                ].map((item) => (
+                  <button key={item.label} onClick={item.action} className="flex flex-col items-center gap-1 py-1 active:scale-95 transition">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${item.color}22` }}>
+                      <item.icon className="w-5 h-5" style={{ color: item.color }} />
+                    </div>
+                    <span className="text-[11px] font-semibold text-[#E6EBF0]">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. Records 2x2 */}
+            <div className="grid grid-cols-2 gap-2.5">
               {[
-                { label: "VIP Center", icon: Trophy, color: "#BED921", action: () => alert("VIP Center: Level-up bonus Rs 1,000 available at VIP 2!") },
-                { label: "Safe Center (Security)", icon: Lock, color: "#21D9CC", action: () => alert("Safe Center: 2FA & Withdrawal PIN active.") },
-                { label: "Bank Card / E-Wallet Binding", icon: CreditCard, color: "#17B15E", action: () => alert("Bound: JazzCash (0300***1234) & EasyPaisa.") },
-                { label: "Transaction Records", icon: Clock, color: "#9EA2A8", action: () => setActiveTab("wallet") },
-                { label: "Notifications & Messages", icon: Bell, color: "#BED921", action: () => setShowNoticeModal(true) },
-                { label: "24/7 VIP Customer Service", icon: Headphones, color: "#21D9CC", action: () => setShowSupportModal(true) },
-                { label: "About WinZO", icon: HelpCircle, color: "#9EA2A8", action: () => alert("WinZO v3.8.2 Official Pakistani Gaming Platform") },
+                { label: "Game History", sub: "My game history", icon: Gamepad2, color: "#3FA9F5" },
+                { label: "Transactions", sub: "My transaction history", icon: Receipt, color: "#17B15E" },
+                { label: "Deposit History", sub: "My deposit history", icon: History, color: "#E53935" },
+                { label: "Withdrawal History", sub: "My withdrawal history", icon: Clock, color: "#FFB300" },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  onClick={() => {
+                    setWalletSubTab("records");
+                    setActiveTab("wallet");
+                  }}
+                  className="p-3 rounded-2xl border flex items-center gap-2.5 text-left active:scale-[0.98] transition"
+                  style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
+                >
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${item.color}22` }}>
+                    <item.icon className="w-5 h-5" style={{ color: item.color }} />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-xs font-bold text-[#E6EBF0] truncate">{item.label}</span>
+                    <span className="block text-[10px] text-[#9EA2A8] truncate">{item.sub}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {/* 4. Vertical list */}
+            <div className="rounded-2xl border overflow-hidden" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+              {[
+                { label: "Notification", icon: Bell, color: "#21D9CC", action: () => setShowNoticeModal(true) },
+                { label: "Gifts", icon: Gift, color: "#E53935", action: () => setShowChestModal(true) },
+                { label: "My Top-up Coupons", icon: Ticket, color: "#FFB300", action: () => triggerToast("No coupons available yet") },
+                { label: "Game Statistics", icon: BarChart3, color: "#3FA9F5", action: () => triggerToast("Game statistics coming soon") },
+                { label: "Language", icon: Globe, color: "#BED921", value: language, action: () => setShowLanguagePicker(true) },
               ].map((item, i) => (
                 <button
-                  key={i}
+                  key={item.label}
                   onClick={item.action}
-                  className="w-full p-3 rounded-xl flex items-center justify-between text-xs text-[#E6EBF0] hover:bg-[#282537] transition"
+                  className={`w-full px-3.5 py-3 flex items-center justify-between text-xs text-[#E6EBF0] hover:bg-[#282537] transition ${i > 0 ? "border-t border-white/5" : ""}`}
                 >
                   <div className="flex items-center gap-2.5">
                     <item.icon className="w-4 h-4" style={{ color: item.color }} />
                     <span className="font-semibold">{item.label}</span>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#9EA2A8]" />
+                  <div className="flex items-center gap-1 text-[#9EA2A8]">
+                    {"value" in item && item.value && <span className="text-[11px]">{item.value}</span>}
+                    <ChevronRight className="w-4 h-4" />
+                  </div>
                 </button>
               ))}
             </div>
 
-            {/* Log Out Button */}
+            {/* 5. Service center 3x2 */}
+            <div className="p-3 rounded-2xl border" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+              <h3 className="text-xs font-black text-[#E6EBF0] mb-2.5 px-0.5">Service center</h3>
+              <div className="grid grid-cols-3 gap-y-3">
+                {[
+                  { label: "Settings", icon: Settings, action: () => triggerToast("Settings coming soon") },
+                  { label: "Feedback", icon: MessageSquare, action: () => setShowSupportModal(true) },
+                  { label: "Announcement", icon: Megaphone, action: () => setShowNoticeModal(true) },
+                  { label: "Customer Service", icon: Headphones, action: () => setShowSupportModal(true) },
+                  { label: "Beginner's Guide", icon: BookOpen, action: () => triggerToast("Beginner's guide coming soon") },
+                  { label: "About Us", icon: Info, action: () => triggerToast("WinZO - Pakistan's gaming platform") },
+                ].map((item) => (
+                  <button key={item.label} onClick={item.action} className="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                    <item.icon className="w-6 h-6 text-[#21D9CC]" />
+                    <span className="text-[10px] font-semibold text-[#E6EBF0] text-center leading-tight">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Log Out */}
             <button
               onClick={() => {
                 if (confirm("Are you sure you want to log out?")) {
@@ -1875,6 +2027,61 @@ export function WinzoApp() {
           </button>
         </div>
       </nav>
+
+      {/* Avatar picker */}
+      {showAvatarPicker && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={() => setShowAvatarPicker(false)}>
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl border p-5 space-y-4" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-[#E6EBF0]">Choose avatar</h3>
+              <button onClick={() => setShowAvatarPicker(false)} aria-label="Close"><X className="w-5 h-5 text-[#9EA2A8]" /></button>
+            </div>
+            <div className="grid grid-cols-5 gap-3">
+              {AVATARS.map((av, i) => (
+                <button
+                  key={i}
+                  onClick={() => {
+                    updateProfile({ avatar: i });
+                    setShowAvatarPicker(false);
+                    triggerToast("Avatar updated");
+                  }}
+                  className={`aspect-square rounded-full flex items-center justify-center text-2xl border-2 ${profile.avatar === i ? "border-[#21D9CC]" : "border-transparent"}`}
+                  style={{ background: av.bg }}
+                >
+                  {av.emoji}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Language picker */}
+      {showLanguagePicker && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center" onClick={() => setShowLanguagePicker(false)}>
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl border p-5 space-y-3" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-[#E6EBF0]">Language</h3>
+              <button onClick={() => setShowLanguagePicker(false)} aria-label="Close"><X className="w-5 h-5 text-[#9EA2A8]" /></button>
+            </div>
+            {["English", "اردو (Urdu)"].map((l) => (
+              <button
+                key={l}
+                onClick={() => {
+                  setLanguage(l);
+                  localStorage.setItem("winzo_lang", l);
+                  setShowLanguagePicker(false);
+                }}
+                className="w-full p-3 rounded-xl border flex items-center justify-between text-sm text-[#E6EBF0]"
+                style={{ backgroundColor: THEME.bgPill, borderColor: language === l ? "#21D9CC" : THEME.border }}
+              >
+                <span>{l}</span>
+                {language === l && <Check className="w-4 h-4 text-[#21D9CC]" />}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ============================================================== */}
       {/* 5. DEPOSIT MODAL (JazzCash & EasyPaisa & Bank & USDT)           */}
