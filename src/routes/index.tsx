@@ -43,6 +43,58 @@ import {
   Check
 } from "lucide-react";
 
+// Promotion banners: add as many as you like, they scroll horizontally
+const PROMO_BANNERS: {
+  id: string;
+  tag: string;
+  title: string;
+  subtitle: string;
+  img: string;
+  gradient: string;
+  action: "game" | "deposit";
+  gameId?: string;
+}[] = [
+  {
+    id: "first-deposit",
+    tag: "Bonus",
+    title: "First Deposit Bonus",
+    subtitle: "Get extra on your first deposit",
+    img: "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823172133g2ho.png",
+    gradient: "linear-gradient(135deg,#21D9CC,#201D2B)",
+    action: "deposit",
+  },
+  {
+    id: "aviator",
+    tag: "Hot",
+    title: "Aviator",
+    subtitle: "Cash out before the plane flies away",
+    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/SPRIBE/aviator_20260812174827906.png",
+    gradient: "linear-gradient(135deg,#E53935,#201D2B)",
+    action: "game",
+    gameId: "aviator-spribe",
+  },
+  {
+    id: "wingo",
+    tag: "Lottery",
+    title: "Win Go",
+    subtitle: "New round every 30 seconds",
+    img: "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823173234k1c5.png",
+    gradient: "linear-gradient(135deg,#BED921,#201D2B)",
+    action: "game",
+    gameId: "wingo-30s",
+  },
+  {
+    id: "chicken",
+    tag: "New",
+    title: "Chicken Road",
+    subtitle: "Cross the road, grow your multiplier",
+    img: "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823173234k1c5.png",
+    gradient: "linear-gradient(135deg,#FFB300,#201D2B)",
+    action: "game",
+    gameId: "chicken-road-original",
+  },
+];
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -482,8 +534,8 @@ const LIVE_WINNERS = [
 
 
 export function WinzoApp() {
-  // Navigation Tabs: home | activity | promo | wallet | account
-  const [activeTab, setActiveTab] = useState<"home" | "activity" | "promo" | "wallet" | "account">("home");
+  // Navigation Tabs: earn | promo | home | wallet | account
+  const [activeTab, setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
   const [activeBanner, setActiveBanner] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState("popular");
   const [slotVendor, setSlotVendor] = useState("ALL");
@@ -1293,190 +1345,9 @@ export function WinzoApp() {
         )}
 
         {/* ============================================================== */}
-        {/* TAB 2: ACTIVITY SECTION (pakvip21.com/#/activity)              */}
+        {/* TAB: EARN SECTION (agency / invite & earn)                    */}
         {/* ============================================================== */}
-        {activeTab === "activity" && (
-          <div className="space-y-3.5 animate-in fade-in duration-200">
-            {/* Top Activity Header */}
-            <div className="p-4 rounded-2xl border bg-gradient-to-r from-[#21D9CC]/20 via-[#201D2B] to-[#BED921]/20 flex items-center justify-between" style={{ borderColor: THEME.border }}>
-              <div>
-                <span className="text-[10px] font-mono font-bold text-[#21D9CC] uppercase tracking-wider">
-                  WinZO Activity Center
-                </span>
-                <h2 className="text-lg font-black text-[#E6EBF0]">Super Jackpot & Rewards</h2>
-                <p className="text-[11px] text-[#9EA2A8]">Complete daily missions and claim instant PKR cash</p>
-              </div>
-              <Trophy className="w-10 h-10 text-[#BED921] flex-shrink-0" />
-            </div>
-
-            {/* Lucky Turntable Wheel Quick Launch Card */}
-            <div
-              onClick={() => setShowTurntableModal(true)}
-              className="p-3.5 rounded-2xl border cursor-pointer bg-gradient-to-r from-[#BED921]/20 via-[#282537] to-[#21D9CC]/20 flex items-center justify-between hover:border-[#21D9CC]/50 transition"
-              style={{ borderColor: THEME.border }}
-            >
-              <div className="space-y-0.5">
-                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-[#BED921] text-[#15131E] uppercase">
-                  Daily Free Spin
-                </span>
-                <h3 className="text-sm font-black text-[#E6EBF0]">WinZO Lucky Turntable</h3>
-                <p className="text-[10px] text-[#9EA2A8]">Spin the wheel to win up to Rs 5,000 cash rewards!</p>
-              </div>
-              <button
-                className="px-3 py-1.5 rounded-xl text-xs font-black text-[#15131E] shadow-md flex items-center gap-1"
-                style={{ background: THEME.gradient }}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Spin Now</span>
-              </button>
-            </div>
-
-            {/* Gift Redemption Code Box */}
-            <div className="p-3.5 rounded-2xl border space-y-2.5" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <div className="flex items-center gap-2">
-                <Gift className="w-4 h-4 text-[#21D9CC]" />
-                <h3 className="text-xs font-black uppercase text-[#E6EBF0]">Gifts / Redemption Code</h3>
-              </div>
-              <p className="text-[10px] text-[#9EA2A8]">
-                Enter your redemption code (e.g. WINZO2026 or WINZO888) to receive instant gift balance.
-              </p>
-              {giftClaimMsg ? (
-                <div className="p-2 rounded-xl bg-[#17B15E]/20 text-[#17B15E] text-xs font-bold text-center">
-                  {giftClaimMsg}
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Enter Redemption Code (e.g. WINZO2026)"
-                    value={giftCode}
-                    onChange={(e) => setGiftCode(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-xl border text-xs text-[#E6EBF0] outline-none"
-                    style={{ backgroundColor: THEME.bgPill, borderColor: THEME.border }}
-                  />
-                  <button
-                    onClick={() => {
-                      if (!giftCode.trim()) return alert("Please enter a redemption code");
-                      const clean = giftCode.trim().toUpperCase();
-                      if (user) {
-                        if (clean.includes("WINZO") || clean.includes("PAKVIP") || clean.includes("VIP")) {
-                          saveUser({ ...user, balance: user.balance + 500 });
-                          setGiftClaimMsg("Success! Rs 500 WinZO Gift Reward added to your balance!");
-                          setGiftCode("");
-                          setTimeout(() => setGiftClaimMsg(""), 3000);
-                        } else {
-                          alert("Invalid code. Try WINZO2026 or WINZO888");
-                        }
-                      }
-                    }}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-[#15131E]"
-                    style={{ background: THEME.gradient }}
-                  >
-                    Receive
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Attendance Bonus Check-in */}
-            <div className="p-3.5 rounded-2xl border space-y-3" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-xs font-black uppercase text-[#E6EBF0]">Attendance Bonus</h3>
-                  <p className="text-[10px] text-[#9EA2A8]">
-                    Sign in consecutively for 7 days to claim higher rewards.
-                  </p>
-                </div>
-                <Calendar className="w-5 h-5 text-[#BED921]" />
-              </div>
-
-              {/* 7-Day Matrix */}
-              <div className="grid grid-cols-7 gap-1 text-center">
-                {[1, 2, 3, 4, 5, 6, 7].map((day) => {
-                  const isChecked = day <= attendanceDay;
-                  return (
-                    <div
-                      key={day}
-                      className={`p-1.5 rounded-xl border text-[10px] ${
-                        isChecked
-                          ? "bg-[#21D9CC]/20 border-[#21D9CC] text-[#21D9CC]"
-                          : "bg-[#282537] border-white/5 text-[#9EA2A8]"
-                      }`}
-                    >
-                      <span className="block font-bold">Day {day}</span>
-                      <span className="block font-mono font-black mt-0.5">
-                        +{day * 100}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <button
-                disabled={attendanceClaimed}
-                onClick={() => {
-                  if (attendanceClaimed || !user) return;
-                  const rew = attendanceDay * 100;
-                  saveUser({ ...user, balance: user.balance + rew });
-                  setAttendanceClaimed(true);
-                  triggerToast(`Checked in! Rs ${rew} credited to your wallet!`);
-                }}
-                className={`w-full py-2.5 rounded-xl text-xs font-bold transition ${
-                  attendanceClaimed
-                    ? "bg-[#38374B] text-[#9EA2A8]"
-                    : "text-[#15131E] shadow-lg active:scale-95"
-                }`}
-                style={{ background: attendanceClaimed ? undefined : THEME.gradient }}
-              >
-                {attendanceClaimed ? "Already Signed In Today" : "Sign In & Claim Reward"}
-              </button>
-            </div>
-
-            {/* Activity Reward Promotions List (pakvip21 exact) */}
-            <div className="space-y-2">
-              <h3 className="text-xs font-black uppercase tracking-wider text-[#E6EBF0] px-1">
-                WinZO Official Promotions
-              </h3>
-              {[
-                { title: "FIRST DEPOSIT BIG REWARDS", desc: "Double your first deposit with 100% matching bonus up to Rs 20,000.", tag: "DEPOSIT" },
-                { title: "AVIATOR ADDITIONAL REWARDS", desc: "Get an extra 5% cash rebate on every cashout above x50.00.", tag: "SPRIBE" },
-                { title: "WINGO WIN STREAK BONUS", desc: "Win 5 rounds consecutively in Win Go 30s to claim Rs 5,000 cash.", tag: "LOTTERY" },
-                { title: "LUCKY 10 DAYS OF INTEREST", desc: "Keep balance in your wallet to receive 0.8% daily compounded interest.", tag: "PASSIVE" },
-                { title: "CREATIVE VIDEO CONTENT REWARDS", desc: "Upload gameplay video on TikTok / YouTube and claim Rs 2,000 bounty.", tag: "BOUNTY" },
-                { title: "DAILY SLOTS TREASURE CHEST CHALLENGE", desc: "Bet 100 times in JILI Slots to unlock the Golden Mystery Chest.", tag: "CHEST" },
-                { title: "INVITE & EARN REWARDS", desc: "Receive Rs 500 instantly for every friend who registers and deposits.", tag: "REFERRAL" },
-              ].map((act, i) => (
-                <div
-                  key={i}
-                  className="p-3 rounded-2xl border flex items-center justify-between transition hover:border-white/20"
-                  style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
-                >
-                  <div className="space-y-1 max-w-[280px]">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-[#21D9CC]/15 text-[#21D9CC]">
-                        {act.tag}
-                      </span>
-                      <h4 className="text-xs font-bold text-[#E6EBF0] truncate">{act.title}</h4>
-                    </div>
-                    <p className="text-[10px] text-[#9EA2A8] leading-tight">{act.desc}</p>
-                  </div>
-                  <button
-                    onClick={() => setShowDepositModal(true)}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold text-[#15131E]"
-                    style={{ background: THEME.gradient }}
-                  >
-                    Join
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ============================================================== */}
-        {/* TAB 3: PROMOTION SECTION (pakvip21.com/#/promotion)            */}
-        {/* ============================================================== */}
-        {activeTab === "promo" && (
+        {activeTab === "earn" && (
           <div className="space-y-3.5 animate-in fade-in duration-200">
             {/* Header Banner */}
             <div className="p-4 rounded-2xl border bg-gradient-to-r from-[#21D9CC]/20 via-[#201D2B] to-[#BED921]/20 space-y-1" style={{ borderColor: THEME.border }}>
@@ -1576,6 +1447,45 @@ export function WinzoApp() {
               <p><strong>01.</strong> There are 6 subordinate levels in inviting friends. If A invites B, B is level 1 of A. If B invites C, C is level 2 of A.</p>
               <p><strong>02.</strong> When inviting friends to register, you must send the invitation link provided or enter the invitation code manually.</p>
               <p><strong>03.</strong> The commission is calculated automatically every night at 00:00 and credited directly to your withdrawable wallet.</p>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================== */}
+        {/* TAB: PROMOTION SECTION (horizontal feature banners)           */}
+        {/* ============================================================== */}
+        {activeTab === "promo" && (
+          <div className="space-y-3.5 animate-in fade-in duration-200">
+            <h2 className="text-sm font-black uppercase text-[#E6EBF0] px-1">Promotions</h2>
+            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-2.5 px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {PROMO_BANNERS.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => {
+                    if (b.action === "deposit") {
+                      setShowDepositModal(true);
+                      return;
+                    }
+                    const all = [...RECOMMENDED_GAMES, ...TOP_GAMES, ...LOTTERY_GAMES, ...ORIGINAL_GAMES, ...SLOT_GAMES, ...FISHING_GAMES, ...CASINO_GAMES, ...PVC_GAMES];
+                    const g = all.find((x) => x.id === b.gameId);
+                    if (g) setActiveGame(g);
+                  }}
+                  className="relative flex-shrink-0 snap-start w-[85%] h-36 rounded-2xl overflow-hidden border text-left active:scale-[0.98] transition-transform"
+                  style={{ borderColor: THEME.border, background: b.gradient }}
+                >
+                  <img src={b.img} alt={b.title} className="absolute right-0 top-0 h-full w-1/2 object-cover opacity-90" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/30 to-transparent" />
+                  <div className="relative z-10 h-full p-4 flex flex-col justify-between max-w-[60%]">
+                    <span className="self-start text-[9px] font-black px-2 py-0.5 rounded-full bg-[#21D9CC] text-[#15131E] uppercase">
+                      {b.tag}
+                    </span>
+                    <div>
+                      <h3 className="text-base font-black text-white leading-tight">{b.title}</h3>
+                      <p className="text-[11px] text-white/80 mt-0.5">{b.subtitle}</p>
+                    </div>
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -1905,67 +1815,46 @@ export function WinzoApp() {
         className="fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-lg"
         style={{ backgroundColor: `${THEME.bgL2}F8`, borderColor: THEME.border }}
       >
-        <div className="max-w-md mx-auto px-4 py-1.5 flex items-center justify-between relative">
-          {/* Tab 1: Home */}
+        <div className="max-w-md mx-auto px-3 py-1.5 flex items-end justify-between relative">
           <button
-            onClick={() => {
-              setActiveTab("home");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className={`flex flex-col items-center gap-0.5 transition ${
-              activeTab === "home" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
+            onClick={() => setActiveTab("earn")}
+            className={`flex flex-col items-center gap-0.5 transition w-14 ${
+              activeTab === "earn" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
             }`}
           >
-            <Gamepad2 className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Home</span>
-            {activeTab === "home" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
+            <DollarSign className="w-5 h-5" />
+            <span className="text-[10px] font-semibold">Earn</span>
+            {activeTab === "earn" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
           </button>
-
-          {/* Tab 2: Activity */}
-          <button
-            onClick={() => setActiveTab("activity")}
-            className={`flex flex-col items-center gap-0.5 transition ${
-              activeTab === "activity" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
-            }`}
-          >
-            <Gift className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Activity</span>
-            {activeTab === "activity" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
-          </button>
-
-          {/* Center Elevated Win Go Gamepad */}
-          <div className="relative -top-4">
-            <button
-              onClick={() => {
-                const wg = LOTTERY_GAMES.find((g) => g.id === "wingo-30s");
-                if (wg) setActiveGame(wg);
-              }}
-              className="w-12 h-12 rounded-full flex items-center justify-center text-[#15131E] shadow-[0_0_20px_rgba(33,217,204,0.6)] border-4 border-[#15131E] active:scale-95 transition-transform"
-              style={{ background: THEME.gradient }}
-            >
-              <Zap className="w-6 h-6 fill-current" />
-            </button>
-            <span className="block text-center text-[9px] font-black text-[#21D9CC] mt-0.5">
-              WIN GO
-            </span>
-          </div>
-
-          {/* Tab 3: Promotion */}
           <button
             onClick={() => setActiveTab("promo")}
-            className={`flex flex-col items-center gap-0.5 transition ${
+            className={`flex flex-col items-center gap-0.5 transition w-14 ${
               activeTab === "promo" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
             }`}
           >
-            <Users className="w-5 h-5" />
+            <Gift className="w-5 h-5" />
             <span className="text-[10px] font-semibold">Promotion</span>
             {activeTab === "promo" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
           </button>
-
-          {/* Tab 4: Wallet */}
+          {/* Center Elevated Home (console controller) */}
+          <div className="relative -top-4 w-14 flex justify-center">
+            <button
+              onClick={() => {
+                setActiveTab("home");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              aria-label="Home"
+              className={`w-14 h-14 rounded-full flex items-center justify-center text-[#15131E] border-4 border-[#15131E] active:scale-95 transition-transform ${
+                activeTab === "home" ? "shadow-[0_0_24px_rgba(33,217,204,0.8)]" : "shadow-[0_0_12px_rgba(33,217,204,0.4)]"
+              }`}
+              style={{ background: THEME.gradient }}
+            >
+              <Gamepad2 className="w-7 h-7" />
+            </button>
+          </div>
           <button
             onClick={() => setActiveTab("wallet")}
-            className={`flex flex-col items-center gap-0.5 transition ${
+            className={`flex flex-col items-center gap-0.5 transition w-14 ${
               activeTab === "wallet" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
             }`}
           >
@@ -1973,11 +1862,9 @@ export function WinzoApp() {
             <span className="text-[10px] font-semibold">Wallet</span>
             {activeTab === "wallet" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
           </button>
-
-          {/* Tab 5: Account */}
           <button
             onClick={() => setActiveTab("account")}
-            className={`flex flex-col items-center gap-0.5 transition ${
+            className={`flex flex-col items-center gap-0.5 transition w-14 ${
               activeTab === "account" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
             }`}
           >
