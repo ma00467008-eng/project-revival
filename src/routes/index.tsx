@@ -2001,6 +2001,50 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 
 
 // ============================================================== //
+// PAGE LOADER (shown 2-5s whenever the user switches tab/section) //
+// ============================================================== //
+const randomLoadMs = () => 2000 + Math.floor(Math.random() * 3001);
+
+function PageLoader() {
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#15131E]/90 backdrop-blur-sm">
+      <style>{`
+        @keyframes wzSpin { to { transform: rotate(360deg); } }
+        @keyframes wzBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+        @keyframes wzDot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+      `}</style>
+      <div className="flex flex-col items-center">
+        <div className="relative w-20 h-20">
+          <div className="absolute inset-0 rounded-full" style={{ background: "conic-gradient(from 0deg, #21D9CC, #BED921, #FFDE30, transparent 75%)", animation: "wzSpin 0.9s linear infinite" }} />
+          <div className="absolute inset-[4px] rounded-full bg-[#15131E] flex items-center justify-center">
+            <svg viewBox="0 0 100 100" className="w-10 h-10">
+              <defs>
+                <linearGradient id="wzLoadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#FFDE30" />
+                  <stop offset="50%" stopColor="#21D9CC" />
+                  <stop offset="100%" stopColor="#BED921" />
+                </linearGradient>
+              </defs>
+              <path d="M14 26 L28 76 L44 38 L52 56 L62 26" fill="none" stroke="url(#wzLoadGrad)" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+              <polygon points="62,42 86,56 62,70" fill="#FFB300" />
+            </svg>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center gap-1 text-[13px] font-black text-white tracking-wide">
+          Loading
+          {[0, 1, 2].map((i) => (
+            <span key={i} style={{ animation: `wzDot 1.2s ${i * 0.2}s infinite` }}>.</span>
+          ))}
+        </div>
+        <div className="mt-3 w-36 h-1 rounded-full bg-white/10 overflow-hidden">
+          <div className="h-full w-1/2 rounded-full" style={{ background: "linear-gradient(90deg, #21D9CC, #BED921)", animation: "wzBar 1s ease-in-out infinite" }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================== //
 // HISTORY PAGE (PakVIP style: method tabs + status + date filter) //
 // ============================================================== //
 function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; toast: (m: string) => void }) {
@@ -2026,6 +2070,12 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
   const [tempStatus, setTempStatus] = useState<StatusFilter>("All");
   const [tempDate, setTempDate] = useState<string | null>(null);
   const [viewMonth, setViewMonth] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const [busy, setBusy] = useState(false);
+  const busyLoad = (fn: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    setTimeout(() => { fn(); setBusy(false); }, randomLoadMs());
+  };
 
   useEffect(() => {
     try { setDeposits(JSON.parse(localStorage.getItem("winzo_deposit_orders") || "[]")); } catch {}
@@ -2103,7 +2153,7 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
             return (
               <button
                 key={t.id}
-                onClick={() => setTab(t.id)}
+                onClick={() => { if (t.id !== tab) busyLoad(() => setTab(t.id)); }}
                 className="flex-1 min-w-[104px] h-11 px-3 rounded-xl flex items-center justify-center gap-2 border transition active:scale-95"
                 style={active ? { background: br.grad, borderColor: "transparent", boxShadow: `0 6px 16px ${br.main}55` } : { backgroundColor: C.card, borderColor: C.border }}
               >
@@ -2123,7 +2173,7 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
           <button onClick={openDate} className="h-11 px-3.5 rounded-xl border flex items-center justify-between" style={{ backgroundColor: C.card, borderColor: C.border }}>
             <span className={`text-[13px] font-semibold ${date ? "text-white" : "text-[#9EA2A8]"}`}>{date || "Choose a date"}</span>
             {date ? (
-              <X onClick={(e) => { e.stopPropagation(); setDate(null); }} className="w-4 h-4 text-[#9EA2A8]" />
+              <X onClick={(e) => { e.stopPropagation(); busyLoad(() => setDate(null)); }} className="w-4 h-4 text-[#9EA2A8]" />
             ) : (
               <Calendar className="w-4 h-4 text-[#9EA2A8]" />
             )}
@@ -2172,6 +2222,8 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
           )}
         </div>
 
+        {busy && <PageLoader />}
+
         {/* Bottom sheets */}
         {sheet && (
           <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/60" onClick={() => setSheet(null)}>
@@ -2180,7 +2232,7 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
                 <button onClick={() => setSheet(null)} className="text-[14px] font-semibold text-[#9EA2A8]">Cancel</button>
                 <span className="text-[14px] font-black text-white">{sheet === "status" ? "Select status" : "Choose a date"}</span>
                 <button
-                  onClick={() => { if (sheet === "status") setStatus(tempStatus); else setDate(tempDate); setSheet(null); }}
+                  onClick={() => { const isStatus = sheet === "status"; setSheet(null); busyLoad(() => { if (isStatus) setStatus(tempStatus); else setDate(tempDate); }); }}
                   className="text-[14px] font-black text-[#21D9CC]"
                 >
                   Confirm
@@ -2248,27 +2300,54 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
 
 export function WinzoApp() {
   // Navigation Tabs: earn | promo | home | wallet | account
-  const [activeTab, setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
+  const [activeTab, _setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
   const [activeBanner, setActiveBanner] = useState(0);
-  const [selectedCategory, setSelectedCategory] = useState("popular");
-  const [slotVendor, setSlotVendor] = useState("ALL");
+  const [selectedCategory, _setSelectedCategory] = useState("popular");
+  const [slotVendor, _setSlotVendor] = useState("ALL");
 
   // User Local Storage Wallet (with pakvip_user key & migration from winzo_play_user)
   const [user, setUser] = useState<{ phone: string; balance: number; vip: number } | null>(null);
   
   // Modals
-  const [showDepositModal, setShowDepositModal] = useState(false);
-  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
-  const [historyView, setHistoryView] = useState<"deposit" | "withdraw" | null>(null);
+  const [showDepositModal, _setShowDepositModal] = useState(false);
+  const [showWithdrawModal, _setShowWithdrawModal] = useState(false);
+  const [historyView, _setHistoryView] = useState<"deposit" | "withdraw" | null>(null);
   const [showChestModal, setShowChestModal] = useState(false);
   const [showTurntableModal, setShowTurntableModal] = useState(false);
-  const [showSupportModal, setShowSupportModal] = useState(false);
-  const [showNoticeModal, setShowNoticeModal] = useState(false);
+  const [showSupportModal, _setShowSupportModal] = useState(false);
+  const [showNoticeModal, _setShowNoticeModal] = useState(false);
   const [chestOpened, setChestOpened] = useState(false);
   const [chestReward, setChestReward] = useState(0);
 
   // Active Playable Game Modal
-  const [activeGame, setActiveGame] = useState<GameItem | null>(null);
+  const [activeGame, _setActiveGame] = useState<GameItem | null>(null);
+
+  // Loading gap (2-5s) on every tab / section switch
+  const [pageLoading, setPageLoading] = useState(false);
+  const loadingRef = useRef(false);
+  const withLoader = (fn: () => void) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setPageLoading(true);
+    setTimeout(() => {
+      fn();
+      setPageLoading(false);
+      loadingRef.current = false;
+    }, randomLoadMs());
+  };
+  const setActiveTab = (t: "earn" | "promo" | "home" | "wallet" | "account") => {
+    if (t === activeTab) return;
+    withLoader(() => { _setActiveTab(t); window.scrollTo({ top: 0 }); });
+  };
+  const setSelectedCategory = (c: string) => { if (c !== selectedCategory) withLoader(() => _setSelectedCategory(c)); };
+  const setSlotVendor = (v: string) => { if (v !== slotVendor) withLoader(() => _setSlotVendor(v)); };
+  const openWith = (setter: (v: boolean) => void) => (v: boolean) => (v ? withLoader(() => setter(true)) : setter(false));
+  const setShowDepositModal = openWith(_setShowDepositModal);
+  const setShowWithdrawModal = openWith(_setShowWithdrawModal);
+  const setShowSupportModal = openWith(_setShowSupportModal);
+  const setShowNoticeModal = openWith(_setShowNoticeModal);
+  const setHistoryView = (v: "deposit" | "withdraw" | null) => (v ? withLoader(() => _setHistoryView(v)) : _setHistoryView(null));
+  const setActiveGame = (g: GameItem | null) => (g ? withLoader(() => _setActiveGame(g)) : _setActiveGame(null));
 
   // Progressive Jackpot live ticker
   const [jackpot, setJackpot] = useState(88492150.8);
@@ -3754,6 +3833,8 @@ export function WinzoApp() {
       {showDepositModal && (
         <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} toast={triggerToast} />
       )}
+
+      {pageLoading && <PageLoader />}
 
       {historyView && (
         <HistoryPage
