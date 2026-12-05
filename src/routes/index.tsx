@@ -55,7 +55,6 @@ import {
   UserPlus,
   FileText,
   Percent,
-  Plus,
 } from "lucide-react";
 
 // Promotion banners: add as many as you like, they stack vertically
@@ -2004,7 +2003,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 // ============================================================== //
 // HISTORY PAGE (full-screen Deposit / Withdrawal history)         //
 // ============================================================== //
-function HistoryPage({ type, uid, onClose, onSwitch, toast }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; onSwitch: (t: "deposit" | "withdraw") => void; toast: (m: string) => void }) {
+function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; toast: (m: string) => void }) {
   const C = { card: "#201D2B", border: "rgba(255,255,255,0.08)" };
   const [deposits, setDeposits] = useState<DepositOrder[]>([]);
   const [withdraws, setWithdraws] = useState<WithdrawOrder[]>([]);
@@ -2038,23 +2037,13 @@ function HistoryPage({ type, uid, onClose, onSwitch, toast }: { type: "deposit" 
           <h2 className="text-[15px] font-black text-white">{isDeposit ? "Deposit history" : "Withdrawal history"}</h2>
         </div>
 
-        {/* Deposit / Withdraw switch */}
-        <div className="px-3 pt-3">
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-[#201D2B] border border-white/[0.06]">
-            {(["deposit", "withdraw"] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => onSwitch(t)}
-                className={`py-2 rounded-lg text-[12.5px] font-black transition ${type === t ? "text-[#15131E]" : "text-[#9EA2A8]"}`}
-                style={type === t ? { background: THEME.gradient } : undefined}
-              >
-                {t === "deposit" ? "Deposit" : "Withdraw"}
-              </button>
-            ))}
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-2.5">
+          <div className="flex items-center gap-2 mb-3 px-0.5">
+            <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "#A06BFF22" }}>
+              <History className="w-4 h-4" style={{ color: "#A06BFF" }} />
+            </span>
+            <h3 className="text-[13.5px] font-black text-white">{isDeposit ? "Deposit history" : "Withdrawal history"}</h3>
           </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
           {list.length === 0 ? (
             <div className="py-14 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
               <Receipt className="w-10 h-10 mx-auto text-[#A06BFF]/50" />
@@ -2514,63 +2503,24 @@ export function WinzoApp() {
           </div>
         </div>
 
-        {/* Right: balance + deposit (one joined pill) + icons */}
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          {user ? (
-            <div className="h-9 flex items-center rounded-full border overflow-hidden" style={{ backgroundColor: THEME.bgL3, borderColor: "rgba(33,217,204,0.35)" }}>
-              <button
-                onClick={(e) => { e.stopPropagation(); triggerToast("Balance refreshed!"); }}
-                className="h-full pl-2.5 pr-2 flex items-center gap-1.5"
-                aria-label="Refresh balance"
-              >
-                <span className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-black text-[#15131E]" style={{ background: THEME.gradient }}>Rs</span>
-                <span className="text-[12.5px] font-black text-white tabular-nums">
-                  {user.balance.toLocaleString()}
-                </span>
-                <RefreshCw className="w-3 h-3 text-[#9EA2A8]" />
-              </button>
-              <button
-                onClick={() => setShowDepositModal(true)}
-                className="h-full px-3 flex items-center gap-1 text-[12px] font-black text-[#15131E] hover:brightness-110 active:scale-95 transition"
-                style={{ background: THEME.gradient }}
-              >
-                <Plus className="w-3.5 h-3.5" strokeWidth={3} />
-                Deposit
-              </button>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setShowDepositModal(true)}
-                className="h-8 px-3 rounded-full text-xs font-semibold text-[#E6EBF0] border"
-                style={{ backgroundColor: THEME.bgL3, borderColor: THEME.border }}
-              >
-                Log in
-              </button>
-              <button
-                onClick={() => setShowDepositModal(true)}
-                className="h-8 px-3 rounded-full text-xs font-black text-[#15131E]"
-                style={{ background: THEME.gradient }}
-              >
-                Register
-              </button>
-            </div>
-          )}
-
+        {/* Right: notification + balance */}
+        <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={() => setShowNoticeModal(true)}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-[#BED921] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
-            aria-label="Announcements"
+            className="relative w-9 h-9 rounded-full flex items-center justify-center text-[#BED921] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
+            aria-label="Notifications"
           >
             <Bell className="w-4 h-4" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F2554F] ring-2 ring-[#282537]" />
           </button>
-          <button
-            onClick={() => setShowSupportModal(true)}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-[#21D9CC] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
-            aria-label="Customer support"
+          <div
+            className="h-9 px-3.5 flex items-center rounded-full border"
+            style={{ backgroundColor: THEME.bgL3, borderColor: "rgba(33,217,204,0.35)" }}
           >
-            <Headphones className="w-4 h-4" />
-          </button>
+            <span className="text-[13px] font-black text-white tabular-nums whitespace-nowrap">
+              Rs {(user?.balance ?? 0).toLocaleString()}
+            </span>
+          </div>
         </div>
       </header>
       )}
@@ -3672,7 +3622,6 @@ export function WinzoApp() {
           type={historyView}
           uid={profile.uid || "guest"}
           onClose={() => setHistoryView(null)}
-          onSwitch={setHistoryView}
           toast={triggerToast}
         />
       )}
