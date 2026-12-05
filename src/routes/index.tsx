@@ -2684,6 +2684,655 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
   );
 }
 
+// ============================================================== //
+// ACCOUNT PAGES: shared storage helpers                           //
+// ============================================================== //
+type LedgerEntry = { id: string; type: string; amount: number; time: string; detail: string };
+type BetRecord = { id: string; gameId: string; game: string; category: string; amount: number; win: number; status: "Pending" | "Won" | "Lost"; time: string };
+type UserMsg = { id: string; title: string; content: string; time: string; read: boolean };
+type Coupon = { id: string; bonus: number; minDeposit: number; expires: string; usedAt?: string };
+type GiftClaim = { code: string; amount: number; time: string };
+
+// Gift codes users can redeem once per account. Edit these to add your own codes.
+const GIFT_CODES: Record<string, number> = {
+  WINZO100: 100,
+  WELCOME500: 500,
+  LUCKY88: 88,
+  VIP2026: 2026,
+};
+
+const nowStamp = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+const genId = (prefix: string) => `${prefix}${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
+const curPhone = (): string => {
+  try { return JSON.parse(localStorage.getItem("winzo_user") || "null")?.phone || "guest"; } catch { return "guest"; }
+};
+function readList<T>(key: string): T[] {
+  try { return JSON.parse(localStorage.getItem(`${key}_${curPhone()}`) || "[]"); } catch { return []; }
+}
+function writeList<T>(key: string, list: T[]) {
+  localStorage.setItem(`${key}_${curPhone()}`, JSON.stringify(list));
+}
+function addLedger(type: string, amount: number, detail: string) {
+  writeList<LedgerEntry>("winzo_ledger", [{ id: genId("TR"), type, amount, time: nowStamp(), detail }, ...readList<LedgerEntry>("winzo_ledger")]);
+}
+function addMsg(title: string, content: string) {
+  writeList<UserMsg>("winzo_msgs", [{ id: genId("M"), title, content, time: nowStamp(), read: false }, ...readList<UserMsg>("winzo_msgs")]);
+}
+const ALL_GAME_LISTS: Record<string, GameItem[]> = {
+  lottery: LOTTERY_GAMES,
+  original: ORIGINAL_GAMES,
+  slots: SLOT_GAMES,
+  fishing: FISHING_GAMES,
+  casino: CASINO_GAMES,
+  pvc: PVC_GAMES,
+  sports: [],
+};
+const STAT_CATEGORIES = CATEGORIES.filter((c) => c.id !== "popular");
+function categoryOf(game: GameItem): string {
+  if (/wingo|win go|lottery|k3|5d/i.test(game.id + game.title)) return "lottery";
+  for (const [cat, list] of Object.entries(ALL_GAME_LISTS)) if (list.some((g) => g.id === game.id)) return cat;
+  for (const [cat, list] of Object.entries(ALL_GAME_LISTS)) if (list.some((g) => g.title === game.title)) return cat;
+  return "original";
+}
+function addBet(game: GameItem, amount: number): string {
+  const id = genId("BT");
+  const rec: BetRecord = { id, gameId: game.id, game: game.title, category: categoryOf(game), amount, win: 0, status: "Pending", time: nowStamp() };
+  writeList<BetRecord>("winzo_bets", [rec, ...readList<BetRecord>("winzo_bets")]);
+  addLedger("Bet", -amount, `${game.title} bet`);
+  return id;
+}
+function settleBet(id: string, won: boolean, win: number) {
+  const list = readList<BetRecord>("winzo_bets");
+  const b = list.find((x) => x.id === id);
+  if (!b || b.status !== "Pending") return;
+  b.status = won ? "Won" : "Lost";
+  b.win = won ? win : 0;
+  writeList("winzo_bets", list);
+  if (won) addLedger("Win", win, `${b.game} win`);
+}
+function ensureSeeded() {
+  if (readList<UserMsg>("winzo_msgs").length === 0) {
+    writeList<UserMsg>("winzo_msgs", [{ id: genId("M"), title: "Welcome to WinZO", content: "Your account is ready. Make your first deposit to get a 100% first recharge bonus, and check My Top-up Coupons for extra rewards.", time: nowStamp(), read: false }]);
+  }
+  if (!localStorage.getItem(`winzo_coupons_${curPhone()}`)) {
+    const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+    writeList<Coupon>("winzo_coupons", [
+      { id: genId("C"), bonus: 50, minDeposit: 500, expires: day(7) },
+      { id: genId("C"), bonus: 200, minDeposit: 2000, expires: day(15) },
+      { id: genId("C"), bonus: 30, minDeposit: 300, expires: day(-1) },
+    ]);
+  }
+}
+
+// ============================================================== //
+// ACCOUNT PAGES: shared UI                                        //
+// ============================================================== //
+const AC = { card: "#201D2B", card2: "#282537", border: "rgba(255,255,255,0.08)" };
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const p2 = (n: number) => String(n).padStart(2, "0");
+const ymdOf = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const fmtMoney = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function useBusyLoader() {
+  const [busy, setBusy] = useState(false);
+  const run = (fn: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    setTimeout(() => { fn(); setBusy(false); }, randomLoadMs());
+  };
+  return [busy, run] as const;
+}
+
+function SubPage({ title, onClose, busy, children }: { title: string; onClose: () => void; busy?: boolean; children: React.ReactNode }) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
+      <div className="relative w-full max-w-md h-full flex flex-col bg-[#15131E] text-[#E6EBF0]">
+        <div className="h-12 flex items-center justify-center border-b flex-shrink-0" style={{ background: "linear-gradient(90deg, #1E2A3A 0%, #201D2B 50%, #2A1F35 100%)", borderColor: AC.border }}>
+          <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-white" aria-label="Back">
+            <ChevronRight className="w-5 h-5 rotate-180" />
+          </button>
+          <h2 className="text-[15px] font-black text-white">{title}</h2>
+        </div>
+        {children}
+        {busy && <PageLoader />}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ text = "No data" }: { text?: string }) {
+  return (
+    <div className="py-14 rounded-2xl border text-center" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+      <Receipt className="w-10 h-10 mx-auto text-[#A06BFF]/50" />
+      <div className="mt-2 text-[12px] text-[#6F7380]">{text}</div>
+    </div>
+  );
+}
+
+function SheetFrame({ title, onCancel, onConfirm, children }: { title: string; onCancel: () => void; onConfirm: () => void; children: React.ReactNode }) {
+  return (
+    <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/60" onClick={onCancel}>
+      <div className="rounded-t-3xl border-t pb-5 max-h-[75%] flex flex-col" style={{ backgroundColor: AC.card, borderColor: AC.border }} onClick={(e) => e.stopPropagation()}>
+        <div className="h-12 px-4 flex items-center justify-between border-b border-white/[0.06] flex-shrink-0">
+          <button onClick={onCancel} className="text-[14px] font-semibold text-[#9EA2A8]">Cancel</button>
+          <span className="text-[14px] font-black text-white">{title}</span>
+          <button onClick={onConfirm} className="text-[14px] font-black text-[#21D9CC]">Confirm</button>
+        </div>
+        <div className="overflow-y-auto">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function OptionSheet({ title, options, value, onConfirm, onCancel }: { title: string; options: string[]; value: string; onConfirm: (v: string) => void; onCancel: () => void }) {
+  const [temp, setTemp] = useState(value);
+  return (
+    <SheetFrame title={title} onCancel={onCancel} onConfirm={() => onConfirm(temp)}>
+      <div className="py-2">
+        {options.map((o) => (
+          <button key={o} onClick={() => setTemp(o)} className="w-full h-12 px-5 flex items-center justify-between">
+            <span className={`text-[14px] ${temp === o ? "font-black text-white" : "font-medium text-[#9EA2A8]"}`}>{o}</span>
+            {temp === o && <Check className="w-4 h-4 text-[#21D9CC]" strokeWidth={3} />}
+          </button>
+        ))}
+      </div>
+    </SheetFrame>
+  );
+}
+
+function DateSheet({ value, onConfirm, onCancel, hasData }: { value: string | null; onConfirm: (v: string | null) => void; onCancel: () => void; hasData?: (ds: string) => boolean }) {
+  const [temp, setTemp] = useState<string | null>(value);
+  const [vm, setVm] = useState(() => { const d = value ? new Date(value + "T00:00:00") : new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const firstDay = new Date(vm.y, vm.m, 1).getDay();
+  const days = new Date(vm.y, vm.m + 1, 0).getDate();
+  const cells: (number | null)[] = [...Array(firstDay).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  while (cells.length % 7) cells.push(null);
+  const shift = (n: number) => setVm(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const today = ymdOf(new Date());
+  return (
+    <SheetFrame title="Choose a date" onCancel={onCancel} onConfirm={() => onConfirm(temp)}>
+      <div className="px-4 pt-3">
+        <div className="flex items-center justify-between mb-3">
+          <button onClick={() => shift(-1)} className="w-9 h-9 rounded-full bg-[#282537] flex items-center justify-center text-white" aria-label="Previous month"><ChevronRight className="w-4 h-4 rotate-180" /></button>
+          <span className="text-[15px] font-black text-white">{MONTH_NAMES[vm.m]} {vm.y}</span>
+          <button onClick={() => shift(1)} className="w-9 h-9 rounded-full bg-[#282537] flex items-center justify-center text-white" aria-label="Next month"><ChevronRight className="w-4 h-4" /></button>
+        </div>
+        <div className="grid grid-cols-7 text-center mb-1">
+          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((w) => <span key={w} className="text-[11px] font-bold text-[#6F7380] py-1">{w}</span>)}
+        </div>
+        <div className="grid grid-cols-7 gap-y-1 text-center">
+          {cells.map((d, i) => {
+            if (!d) return <span key={i} />;
+            const ds = `${vm.y}-${p2(vm.m + 1)}-${p2(d)}`;
+            const sel = temp === ds;
+            return (
+              <button key={i} onClick={() => setTemp(ds)} className="relative mx-auto w-10 h-10 rounded-full flex items-center justify-center">
+                <span className={`w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold ${sel ? "text-[#15131E]" : ds === today ? "text-[#21D9CC] border border-[#21D9CC]/60" : "text-white"}`} style={sel ? { background: THEME.gradient } : undefined}>{d}</span>
+                {hasData?.(ds) && !sel && <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[#FFB300]" />}
+              </button>
+            );
+          })}
+        </div>
+        <button onClick={() => setTemp(null)} className="mt-3 w-full h-10 rounded-xl border text-[13px] font-semibold text-[#9EA2A8]" style={{ borderColor: AC.border }}>Show all dates</button>
+      </div>
+    </SheetFrame>
+  );
+}
+
+function FilterBar({ left, onLeft, date, onDate, onClearDate }: { left: string; onLeft: () => void; date: string | null; onDate: () => void; onClearDate: () => void }) {
+  return (
+    <div className="px-3 pt-3 grid grid-cols-2 gap-2 flex-shrink-0">
+      <button onClick={onLeft} className="h-11 px-3.5 rounded-xl border flex items-center justify-between gap-2 min-w-0" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+        <span className="text-[13px] font-semibold text-white truncate">{left}</span>
+        <ChevronDown className="w-4 h-4 text-[#9EA2A8] flex-shrink-0" />
+      </button>
+      <button onClick={onDate} className="h-11 px-3.5 rounded-xl border flex items-center justify-between" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+        <span className={`text-[13px] font-semibold ${date ? "text-white" : "text-[#9EA2A8]"}`}>{date || "Choose a date"}</span>
+        {date ? <X onClick={(e) => { e.stopPropagation(); onClearDate(); }} className="w-4 h-4 text-[#9EA2A8]" /> : <Calendar className="w-4 h-4 text-[#9EA2A8]" />}
+      </button>
+    </div>
+  );
+}
+
+function RecordCard({ color, label, right, children }: { color: string; label: string; right?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+      <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: color }} />
+      <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+        <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: color }}>{label}</span>
+        {right}
+      </div>
+      <div className="pt-2.5 space-y-2 text-[12px]">{children}</div>
+    </div>
+  );
+}
+const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
+  <div className="flex justify-between items-center gap-3"><span className="text-[#9EA2A8]">{k}</span><span className="text-white text-right">{v}</span></div>
+);
+
+// ============================================================== //
+// TRANSACTIONS                                                    //
+// ============================================================== //
+const TX_TYPES = ["All", "Deposit", "Withdraw", "Bet", "Win", "Gift", "Coupon bonus", "Turntable bonus"];
+const txColor = (t: string) =>
+  t === "Deposit" ? "linear-gradient(90deg,#17B15E,#0E8F49)" : t === "Withdraw" ? "linear-gradient(90deg,#3FA9F5,#2771E0)" : t === "Bet" ? "linear-gradient(90deg,#F2554F,#C62828)" : t === "Win" ? "linear-gradient(90deg,#FFC94A,#F08C00)" : "linear-gradient(90deg,#AB47BC,#7B1FA2)";
+
+function TransactionsPage({ uid, onClose }: { uid: string; onClose: () => void }) {
+  const [busy, load] = useBusyLoader();
+  const [type, setType] = useState("All");
+  const [date, setDate] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<"type" | "date" | null>(null);
+  const [all, setAll] = useState<LedgerEntry[]>([]);
+
+  useEffect(() => {
+    const ledger = readList<LedgerEntry>("winzo_ledger");
+    let deps: DepositOrder[] = [];
+    let wds: WithdrawOrder[] = [];
+    try { deps = JSON.parse(localStorage.getItem("winzo_deposit_orders") || "[]"); } catch {}
+    try { wds = JSON.parse(localStorage.getItem(`winzo_withdraw_orders_${uid}`) || "[]"); } catch {}
+    const fromDeps: LedgerEntry[] = deps.filter((o) => o.status === "Completed").map((o) => ({ id: o.orderNo, type: "Deposit", amount: o.amount, time: o.time, detail: `${DEPOSIT_METHODS.find((m) => m.id === o.method)?.label ?? "Deposit"} deposit` }));
+    const fromWds: LedgerEntry[] = wds.filter((o) => o.status !== "Rejected").map((o) => ({ id: o.orderNo, type: "Withdraw", amount: -o.amount, time: o.time, detail: `${WITHDRAW_METHODS.find((m) => m.id === o.method)?.label ?? ""} withdrawal (${o.status})` }));
+    setAll([...ledger, ...fromDeps, ...fromWds].sort((a, b) => (a.time < b.time ? 1 : -1)));
+  }, [uid]);
+
+  const list = all.filter((t) => (type === "All" || t.type === type) && (!date || t.time.startsWith(date)));
+
+  return (
+    <SubPage title="Transaction" onClose={onClose} busy={busy}>
+      <FilterBar left={type} onLeft={() => setSheet("type")} date={date} onDate={() => setSheet("date")} onClearDate={() => load(() => setDate(null))} />
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+        {list.length === 0 ? <EmptyState /> : list.map((t) => (
+          <RecordCard key={t.id + t.time} color={txColor(t.type)} label={t.type} right={<span className={`text-[14px] font-black ${t.amount >= 0 ? "text-[#17B15E]" : "text-[#F2554F]"}`}>{t.amount >= 0 ? "+" : "-"}Rs {fmtMoney(Math.abs(t.amount))}</span>}>
+            <Row k="Detail" v={t.detail} />
+            <Row k="Time" v={t.time} />
+            <Row k="Order number" v={<span className="font-mono text-[11px]">{t.id}</span>} />
+          </RecordCard>
+        ))}
+      </div>
+      {sheet === "type" && <OptionSheet title="Select type" options={TX_TYPES} value={type} onCancel={() => setSheet(null)} onConfirm={(v) => { setSheet(null); load(() => setType(v)); }} />}
+      {sheet === "date" && <DateSheet value={date} hasData={(ds) => all.some((t) => t.time.startsWith(ds))} onCancel={() => setSheet(null)} onConfirm={(v) => { setSheet(null); load(() => setDate(v)); }} />}
+    </SubPage>
+  );
+}
+
+// ============================================================== //
+// BET HISTORY (Game History)                                      //
+// ============================================================== //
+function CategoryTabs({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return (
+    <div className="px-3 pt-3 flex gap-2 overflow-x-auto no-scrollbar flex-shrink-0">
+      {STAT_CATEGORIES.map((c) => {
+        const active = value === c.id;
+        return (
+          <button key={c.id} onClick={() => onChange(c.id)} className="flex-shrink-0 w-[72px] h-[72px] rounded-xl flex flex-col items-center justify-center gap-1 border transition active:scale-95"
+            style={active ? { background: THEME.gradient, borderColor: "transparent", boxShadow: "0 6px 16px rgba(33,217,204,0.35)" } : { backgroundColor: AC.card, borderColor: AC.border }}>
+            <img src={c.img} alt="" className="w-9 h-9 object-contain" />
+            <span className={`text-[11px] font-black ${active ? "text-[#15131E]" : "text-[#C9CED6]"}`}>{c.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function BetHistoryPage({ onClose }: { onClose: () => void }) {
+  const [busy, load] = useBusyLoader();
+  const [cat, setCat] = useState("lottery");
+  const [game, setGame] = useState("All");
+  const [date, setDate] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<"game" | "date" | null>(null);
+  const [bets, setBets] = useState<BetRecord[]>([]);
+  useEffect(() => { setBets(readList<BetRecord>("winzo_bets")); }, []);
+
+  const gameNames = ["All", ...Array.from(new Set([...(ALL_GAME_LISTS[cat] || []).map((g) => g.title), ...bets.filter((b) => b.category === cat).map((b) => b.game)]))];
+  const list = bets.filter((b) => b.category === cat && (game === "All" || b.game === game) && (!date || b.time.startsWith(date)));
+  const sColor = (s: string) => (s === "Won" ? "#17B15E" : s === "Lost" ? "#F2554F" : "#FFB300");
+
+  return (
+    <SubPage title="Bet history" onClose={onClose} busy={busy}>
+      <CategoryTabs value={cat} onChange={(id) => { if (id !== cat) load(() => { setCat(id); setGame("All"); }); }} />
+      <FilterBar left={game} onLeft={() => setSheet("game")} date={date} onDate={() => setSheet("date")} onClearDate={() => load(() => setDate(null))} />
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+        {list.length === 0 ? <EmptyState /> : list.map((b) => (
+          <RecordCard key={b.id} color="linear-gradient(90deg,#21D9CC,#0E9E94)" label={b.game}
+            right={<span className="px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: sColor(b.status), background: `${sColor(b.status)}1F` }}>{b.status === "Won" ? "Succeed" : b.status === "Lost" ? "Failed" : "Pending"}</span>}>
+            <Row k="Bet amount" v={<span className="font-black text-[#FFB300]">Rs {fmtMoney(b.amount)}</span>} />
+            <Row k="Winning amount" v={<span className={b.win > 0 ? "font-black text-[#17B15E]" : ""}>Rs {fmtMoney(b.win)}</span>} />
+            <Row k="Time" v={b.time} />
+            <Row k="Order number" v={<span className="font-mono text-[11px]">{b.id}</span>} />
+          </RecordCard>
+        ))}
+      </div>
+      {sheet === "game" && <OptionSheet title="Select game" options={gameNames} value={game} onCancel={() => setSheet(null)} onConfirm={(v) => { setSheet(null); load(() => setGame(v)); }} />}
+      {sheet === "date" && <DateSheet value={date} hasData={(ds) => bets.some((b) => b.category === cat && b.time.startsWith(ds))} onCancel={() => setSheet(null)} onConfirm={(v) => { setSheet(null); load(() => setDate(v)); }} />}
+    </SubPage>
+  );
+}
+
+// ============================================================== //
+// GAME STATISTICS                                                 //
+// ============================================================== //
+function GameStatsPage({ onClose }: { onClose: () => void }) {
+  const [busy, load] = useBusyLoader();
+  const RANGES = ["Today", "Yesterday", "This week", "This month"] as const;
+  const [range, setRange] = useState<(typeof RANGES)[number]>("Today");
+  const [bets, setBets] = useState<BetRecord[]>([]);
+  useEffect(() => { setBets(readList<BetRecord>("winzo_bets")); }, []);
+
+  const inRange = (time: string) => {
+    const d = new Date(time.replace(" ", "T"));
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (range === "Today") return d >= start;
+    if (range === "Yesterday") { const y = new Date(start); y.setDate(y.getDate() - 1); return d >= y && d < start; }
+    if (range === "This week") { const w = new Date(start); w.setDate(w.getDate() - w.getDay()); return d >= w; }
+    return d >= new Date(now.getFullYear(), now.getMonth(), 1);
+  };
+  const filtered = bets.filter((b) => inRange(b.time));
+  const total = filtered.reduce((a, b) => a + b.amount, 0);
+
+  return (
+    <SubPage title="Game statistics" onClose={onClose} busy={busy}>
+      <div className="px-3 pt-3 grid grid-cols-4 gap-2 flex-shrink-0">
+        {RANGES.map((r) => (
+          <button key={r} onClick={() => { if (r !== range) load(() => setRange(r)); }} className="h-10 rounded-full text-[12px] font-bold border transition"
+            style={range === r ? { background: THEME.gradient, color: "#15131E", borderColor: "transparent" } : { backgroundColor: AC.card, color: "#C9CED6", borderColor: AC.border }}>
+            {r}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+        <div className="rounded-2xl p-5 text-center border" style={{ background: "linear-gradient(135deg, rgba(33,217,204,0.18), rgba(190,217,33,0.12))", borderColor: AC.border }}>
+          <div className="text-[26px] font-black text-[#FFDE30]">Rs {fmtMoney(total)}</div>
+          <div className="mt-1 text-[12px] text-[#9EA2A8]">Total bet</div>
+        </div>
+        {STAT_CATEGORIES.map((c) => {
+          const cb = filtered.filter((b) => b.category === c.id);
+          const tb = cb.reduce((a, b) => a + b.amount, 0);
+          const win = cb.reduce((a, b) => a + b.win, 0);
+          return (
+            <div key={c.id} className="rounded-2xl border p-3.5" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+              <div className="flex items-center gap-2 pb-2.5 border-b border-white/[0.06]">
+                <img src={c.img} alt="" className="w-7 h-7 object-contain" />
+                <span className="text-[14px] font-black text-white">{c.label}</span>
+              </div>
+              <div className="pt-2.5 space-y-2 text-[12px]">
+                <div className="flex justify-between"><span className="flex items-center gap-2 text-[#9EA2A8]"><span className="w-1.5 h-1.5 rounded-full bg-[#21D9CC]" />Total bet</span><span className="text-white font-bold">Rs {fmtMoney(tb)}</span></div>
+                <div className="flex justify-between"><span className="flex items-center gap-2 text-[#9EA2A8]"><span className="w-1.5 h-1.5 rounded-full bg-[#21D9CC]" />Number of bets</span><span className="text-white font-bold">{cb.length}</span></div>
+                <div className="flex justify-between"><span className="flex items-center gap-2 text-[#9EA2A8]"><span className="w-1.5 h-1.5 rounded-full bg-[#21D9CC]" />Winning amount</span><span className="text-[#FFB300] font-bold">Rs {fmtMoney(win)}</span></div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </SubPage>
+  );
+}
+
+// ============================================================== //
+// NOTIFICATIONS                                                   //
+// ============================================================== //
+const SITE_INFO: { title: string; content: string; time: string }[] = [
+  { title: "Fast JazzCash & Easypaisa payments", content: "JazzCash and Easypaisa deposit and withdrawal channels are running 24/7 with 0% fee.", time: "2026-12-01 10:00:00" },
+  { title: "First recharge bonus", content: "First-time depositors receive an instant 100% matching cash bonus up to Rs 20,000.", time: "2026-11-28 12:00:00" },
+  { title: "Beware of fraud", content: "WinZO staff will never ask for your password or OTP. Only use the official deposit page for payments.", time: "2026-11-20 09:30:00" },
+];
+
+function NotificationsPage({ onClose }: { onClose: () => void }) {
+  const [busy, load] = useBusyLoader();
+  const [tab, setTab] = useState<"notification" | "information">("notification");
+  const [msgs, setMsgs] = useState<UserMsg[]>([]);
+  useEffect(() => { ensureSeeded(); setMsgs(readList<UserMsg>("winzo_msgs")); }, []);
+  const markRead = (id?: string) => {
+    const next = msgs.map((m) => (!id || m.id === id ? { ...m, read: true } : m));
+    setMsgs(next); writeList("winzo_msgs", next);
+  };
+  const remove = (id: string) => { const next = msgs.filter((m) => m.id !== id); setMsgs(next); writeList("winzo_msgs", next); };
+  const unread = msgs.filter((m) => !m.read).length;
+
+  return (
+    <SubPage title="Notification" onClose={onClose} busy={busy}>
+      <div className="px-3 pt-3 grid grid-cols-2 gap-2 flex-shrink-0">
+        {(["notification", "information"] as const).map((t) => (
+          <button key={t} onClick={() => { if (t !== tab) load(() => setTab(t)); }} className="relative h-11 rounded-xl text-[13px] font-black border transition"
+            style={tab === t ? { background: THEME.gradient, color: "#15131E", borderColor: "transparent" } : { backgroundColor: AC.card, color: "#C9CED6", borderColor: AC.border }}>
+            {t === "notification" ? "Notification" : "Information"}
+            {t === "notification" && unread > 0 && <span className="absolute top-1.5 right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-[#F2554F] text-white text-[10px] flex items-center justify-center">{unread}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+        {tab === "notification" && msgs.length > 0 && unread > 0 && (
+          <button onClick={() => markRead()} className="ml-auto block text-[12px] font-semibold text-[#21D9CC]">Mark all as read</button>
+        )}
+        {tab === "notification" ? (
+          msgs.length === 0 ? <EmptyState /> : msgs.map((m) => (
+            <div key={m.id} onClick={() => markRead(m.id)} className="p-3.5 rounded-2xl border" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="relative w-8 h-8 rounded-full bg-[#21D9CC]/15 flex items-center justify-center flex-shrink-0">
+                    <Bell className="w-4 h-4 text-[#21D9CC]" />
+                    {!m.read && <span className="absolute top-0 right-0 w-2 h-2 rounded-full bg-[#F2554F]" />}
+                  </span>
+                  <span className="text-[13px] font-black text-white truncate">{m.title}</span>
+                </span>
+                <button onClick={(e) => { e.stopPropagation(); remove(m.id); }} aria-label="Delete" className="text-[#6F7380] hover:text-[#F2554F]"><X className="w-4 h-4" /></button>
+              </div>
+              <div className="mt-1.5 text-[11px] text-[#6F7380]">{m.time}</div>
+              <p className="mt-1.5 text-[12px] text-[#C9CED6] leading-relaxed">{m.content}</p>
+            </div>
+          ))
+        ) : (
+          SITE_INFO.map((m) => (
+            <div key={m.title} className="p-3.5 rounded-2xl border" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+              <div className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-full bg-[#FFB300]/15 flex items-center justify-center flex-shrink-0"><Volume2 className="w-4 h-4 text-[#FFB300]" /></span>
+                <span className="text-[13px] font-black text-white">{m.title}</span>
+              </div>
+              <div className="mt-1.5 text-[11px] text-[#6F7380]">{m.time}</div>
+              <p className="mt-1.5 text-[12px] text-[#C9CED6] leading-relaxed">{m.content}</p>
+            </div>
+          ))
+        )}
+      </div>
+    </SubPage>
+  );
+}
+
+// ============================================================== //
+// GIFTS (redeem code)                                             //
+// ============================================================== //
+function GiftPage({ onClose, onCredit, toast }: { onClose: () => void; onCredit: (amount: number, code: string) => void; toast: (m: string) => void }) {
+  const [busy, load] = useBusyLoader();
+  const [code, setCode] = useState("");
+  const [claims, setClaims] = useState<GiftClaim[]>([]);
+  useEffect(() => { setClaims(readList<GiftClaim>("winzo_gifts")); }, []);
+
+  const receive = () => {
+    const c = code.trim().toUpperCase();
+    if (!c) return toast("Please enter the gift code");
+    load(() => {
+      const amount = GIFT_CODES[c];
+      if (!amount) return toast("Invalid gift code");
+      if (claims.some((x) => x.code === c)) return toast("This gift code has already been used");
+      const next = [{ code: c, amount, time: nowStamp() }, ...claims];
+      setClaims(next); writeList("winzo_gifts", next);
+      setCode("");
+      onCredit(amount, c);
+      toast(`Received Rs ${amount}!`);
+    });
+  };
+
+  return (
+    <SubPage title="Gift" onClose={onClose} busy={busy}>
+      <div className="flex-1 overflow-y-auto pb-6">
+        <div className="relative h-44 overflow-hidden" style={{ background: "linear-gradient(135deg,#F2554F 0%,#AB47BC 55%,#3F51B5 100%)" }}>
+          <div className="absolute -right-6 -bottom-6 w-44 h-44 rounded-full bg-white/10" />
+          <div className="absolute right-6 top-8 w-24 h-24 rounded-3xl bg-gradient-to-br from-[#FFE57F] to-[#FFB300] flex items-center justify-center shadow-2xl rotate-6">
+            <Gift className="w-14 h-14 text-[#8A1C1C]" strokeWidth={2.2} />
+          </div>
+          <div className="relative p-5 pt-10">
+            <div className="text-[22px] font-black text-white">Hi</div>
+            <div className="text-[15px] font-bold text-white/90">We have a gift for you</div>
+          </div>
+        </div>
+        <div className="mx-3 -mt-6 relative rounded-2xl border p-4 space-y-3" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+          <div className="text-[13px] text-[#C9CED6]">Please enter the gift code below</div>
+          <input value={code} onChange={(e) => setCode(e.target.value.slice(0, 24))} placeholder="Please enter gift code"
+            className="w-full h-12 px-4 rounded-full bg-[#282537] border border-white/5 focus:border-[#21D9CC]/60 outline-none text-[14px] text-white placeholder:text-[#6F7381] placeholder:normal-case uppercase" />
+          <button onClick={receive} className="w-full h-12 rounded-full text-[15px] font-black text-[#15131E] active:scale-[0.98] transition" style={{ background: THEME.gradient }}>Receive</button>
+        </div>
+        <div className="mx-3 mt-3 rounded-2xl border p-4" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+          <div className="flex items-center gap-2 text-[14px] font-black text-white pb-2.5 border-b border-white/[0.06]"><History className="w-4 h-4 text-[#21D9CC]" />History</div>
+          {claims.length === 0 ? <div className="py-8 text-center text-[12px] text-[#6F7380]">No data</div> : claims.map((c) => (
+            <div key={c.code} className="py-2.5 border-b border-white/[0.04] last:border-0 text-[12px] space-y-1">
+              <div className="flex justify-between"><span className="text-[#17B15E] font-bold">Successfully received</span><span className="text-[#6F7380]">{c.time}</span></div>
+              <div className="flex justify-between"><span className="text-[#9EA2A8] font-mono">{c.code}</span><span className="text-[#FFB300] font-black">+Rs {fmtMoney(c.amount)}</span></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </SubPage>
+  );
+}
+
+// ============================================================== //
+// MY TOP-UP COUPONS                                               //
+// ============================================================== //
+function CouponsPage({ onClose, onUse, toast }: { onClose: () => void; onUse: () => void; toast: (m: string) => void }) {
+  const [busy, load] = useBusyLoader();
+  const [tab, setTab] = useState<"unused" | "used" | "expired">("unused");
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  useEffect(() => { ensureSeeded(); setCoupons(readList<Coupon>("winzo_coupons")); }, []);
+  const today = ymdOf(new Date());
+  const stateOf = (c: Coupon) => (c.usedAt ? "used" : c.expires < today ? "expired" : "unused");
+  const list = coupons.filter((c) => stateOf(c) === tab);
+
+  const use = (id: string) => {
+    const next = coupons.map((c) => (c.id === id ? { ...c, usedAt: nowStamp() } : c));
+    setCoupons(next); writeList("winzo_coupons", next);
+    toast("Coupon applied to your next deposit");
+    onUse();
+  };
+
+  return (
+    <SubPage title="My Top-up Coupons" onClose={onClose} busy={busy}>
+      <div className="px-3 pt-3 grid grid-cols-3 gap-2 flex-shrink-0">
+        {(["unused", "used", "expired"] as const).map((t) => (
+          <button key={t} onClick={() => { if (t !== tab) load(() => setTab(t)); }} className="h-11 rounded-xl text-[13px] font-black border capitalize transition"
+            style={tab === t ? { background: THEME.gradient, color: "#15131E", borderColor: "transparent" } : { backgroundColor: AC.card, color: "#C9CED6", borderColor: AC.border }}>
+            {t === "unused" ? "Unused" : t === "used" ? "Used" : "Expired"}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+        {list.length === 0 ? <EmptyState /> : list.map((c) => {
+          const dim = tab !== "unused";
+          return (
+            <div key={c.id} className={`flex rounded-2xl overflow-hidden border ${dim ? "opacity-60" : ""}`} style={{ borderColor: AC.border }}>
+              <div className="w-28 flex-shrink-0 flex flex-col items-center justify-center py-4 relative" style={{ background: dim ? "#38374B" : "linear-gradient(135deg,#FFC94A,#F08C00)" }}>
+                <span className="text-[11px] font-bold text-white/90">Rs</span>
+                <span className="text-[28px] leading-none font-black text-white">{c.bonus}</span>
+                <span className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#15131E]" />
+              </div>
+              <div className="flex-1 p-3 flex flex-col justify-between" style={{ backgroundColor: AC.card }}>
+                <div>
+                  <div className="text-[13px] font-black text-white">Top-up coupon</div>
+                  <div className="text-[11px] text-[#9EA2A8] mt-0.5">Deposit at least Rs {c.minDeposit.toLocaleString()} to get Rs {c.bonus}</div>
+                  <div className="text-[11px] text-[#6F7380] mt-1">{c.usedAt ? `Used: ${c.usedAt}` : `Valid until: ${c.expires}`}</div>
+                </div>
+                {tab === "unused" ? (
+                  <button onClick={() => use(c.id)} className="self-end mt-2 px-5 h-8 rounded-full text-[12px] font-black text-[#15131E]" style={{ background: THEME.gradient }}>Use</button>
+                ) : (
+                  <span className="self-end mt-2 px-3 h-7 rounded-full text-[11px] font-bold text-[#9EA2A8] border border-white/10 flex items-center">{tab === "used" ? "Used" : "Expired"}</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </SubPage>
+  );
+}
+
+// ============================================================== //
+// URDU TRANSLATION (translates visible text across the app)       //
+// ============================================================== //
+const UR: Record<string, string> = {
+  "Home": "ہوم", "Earn": "کمائیں", "Promotion": "پروموشن", "Promotions": "پروموشنز", "Wallet": "والیٹ", "Account": "اکاؤنٹ",
+  "Deposit": "جمع کریں", "Withdraw": "رقم نکالیں", "VIP": "وی آئی پی", "Total balance": "کل بیلنس", "Last login:": "آخری لاگ ان:",
+  "Game History": "گیم ہسٹری", "My game history": "میری گیم ہسٹری", "Transactions": "لین دین", "My transactions": "میرے لین دین",
+  "My deposit history": "میری جمع کی تاریخ", "My withdraw history": "میری نکالنے کی تاریخ",
+  "Notification": "اطلاع", "Gifts": "تحائف", "Gift": "تحفہ", "My Top-up Coupons": "میرے ٹاپ اپ کوپن", "Game Statistics": "گیم کے اعداد و شمار", "Game statistics": "گیم کے اعداد و شمار",
+  "Language": "زبان", "Settings": "ترتیبات", "Feedback": "رائے", "Announcement": "اعلان", "Customer Service": "کسٹمر سروس", "Beginner's Guide": "ابتدائی رہنما", "About Us": "ہمارے بارے میں",
+  "Log out": "لاگ آؤٹ", "Log in": "لاگ ان", "Register": "رجسٹر", "Phone number": "فون نمبر", "Password": "پاس ورڈ", "Set password": "پاس ورڈ بنائیں", "Confirm password": "پاس ورڈ کی تصدیق",
+  "Invite code": "دعوتی کوڈ", "Remember password": "پاس ورڈ یاد رکھیں", "Forgot password?": "پاس ورڈ بھول گئے؟", "Forgot password": "پاس ورڈ بھول گئے", "Register your phone": "اپنا فون رجسٹر کریں",
+  "Security verification": "سیکیورٹی تصدیق", "Drag the slider to complete the puzzle": "پزل مکمل کرنے کے لیے سلائیڈر کھینچیں", "Slide to fill the puzzle": "پزل بھرنے کے لیے سلائیڈ کریں",
+  "Deposit history": "جمع کی تاریخ", "Withdrawal history": "نکالنے کی تاریخ", "Transaction": "لین دین", "Bet history": "شرط کی تاریخ", "Choose a date": "تاریخ منتخب کریں",
+  "All": "تمام", "Processing": "زیر عمل", "Completed": "مکمل", "Rejected": "مسترد", "Pending": "زیر التواء", "Succeed": "کامیاب", "Failed": "ناکام",
+  "No data": "کوئی ڈیٹا نہیں", "Cancel": "منسوخ", "Confirm": "تصدیق", "Show all dates": "تمام تاریخیں دکھائیں", "Select type": "قسم منتخب کریں", "Select game": "گیم منتخب کریں", "Select status": "حالت منتخب کریں",
+  "Detail": "تفصیل", "Time": "وقت", "Order number": "آرڈر نمبر", "Order amount": "آرڈر کی رقم", "Amount": "رقم", "Type": "قسم", "Bet amount": "شرط کی رقم", "Winning amount": "جیتی ہوئی رقم",
+  "Today": "آج", "Yesterday": "کل", "This week": "یہ ہفتہ", "This Week": "یہ ہفتہ", "This month": "یہ مہینہ", "Total bet": "کل شرط", "Number of bets": "شرطوں کی تعداد",
+  "Information": "معلومات", "Mark all as read": "سب کو پڑھا ہوا نشان زد کریں", "Hi": "سلام", "We have a gift for you": "ہمارے پاس آپ کے لیے ایک تحفہ ہے",
+  "Please enter the gift code below": "براہ کرم نیچے گفٹ کوڈ درج کریں", "Receive": "وصول کریں", "History": "تاریخ", "Successfully received": "کامیابی سے وصول ہوا",
+  "Unused": "غیر استعمال شدہ", "Used": "استعمال شدہ", "Expired": "میعاد ختم", "Use": "استعمال کریں", "Top-up coupon": "ٹاپ اپ کوپن",
+  "Lottery": "لاٹری", "Original": "اوریجنل", "Slots": "سلاٹس", "Fishing": "فشنگ", "Casino": "کیسینو", "Sports": "کھیل", "Hot Slots": "مقبول سلاٹس", "Arcade": "آرکیڈ",
+  "Bet": "شرط", "Win": "جیت", "Coupon bonus": "کوپن بونس", "Turntable bonus": "اسپن بونس",
+  "Loading": "لوڈ ہو رہا ہے", "Detail ": "تفصیل", "RECOMMENDED GAMES": "تجویز کردہ گیمز", "SUPER PROGRESSIVE JACKPOT": "سپر پروگریسو جیک پاٹ", "LIVE POOL": "لائیو پول",
+  "Official Gaming Platform": "آفیشل گیمنگ پلیٹ فارم", "Partner rewards": "پارٹنر انعامات", "Invitation rules": "دعوت کے قوانین", "Copy invitation code": "دعوتی کوڈ کاپی کریں",
+  "Subordinate data": "ماتحت ڈیٹا", "Commission detail": "کمیشن کی تفصیل", "Total commission": "کل کمیشن", "Rebate ratio": "ریبیٹ تناسب", "Direct subordinate": "براہ راست ماتحت",
+  "Number of register": "رجسٹریشن کی تعداد", "Deposit number": "جمع کی تعداد", "Deposit amount": "جمع کی رقم", "I Understand": "میں سمجھ گیا",
+  "Please enter the phone number": "براہ کرم فون نمبر درج کریں", "Please enter the invitation code": "براہ کرم دعوتی کوڈ درج کریں", "Please enter gift code": "براہ کرم گفٹ کوڈ درج کریں",
+};
+
+function applyUrdu(root: HTMLElement, on: boolean, store: WeakMap<Node, { en: string; ur: string }>) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let n: Node | null;
+  while ((n = walker.nextNode())) {
+    const v = n.nodeValue || "";
+    const rec = store.get(n);
+    if (on) {
+      if (rec && v === rec.ur) continue;
+      const key = v.trim();
+      const t = UR[key];
+      if (t) { const ur = v.replace(key, t); store.set(n, { en: v, ur }); n.nodeValue = ur; }
+    } else if (rec && v === rec.ur) {
+      n.nodeValue = rec.en;
+      store.delete(n);
+    }
+  }
+  root.querySelectorAll<HTMLInputElement>("input[placeholder]").forEach((el) => {
+    const en = el.dataset["enPh"] || el.placeholder;
+    if (on && UR[en]) { el.dataset["enPh"] = en; el.placeholder = UR[en]; }
+    if (!on && el.dataset["enPh"]) { el.placeholder = el.dataset["enPh"]; delete el.dataset["enPh"]; }
+  });
+}
+
+function useUrdu(enabled: boolean) {
+  useEffect(() => {
+    const store = new WeakMap<Node, { en: string; ur: string }>();
+    const root = document.body;
+    applyUrdu(root, enabled, store);
+    if (!enabled) return;
+    let raf = 0;
+    const obs = new MutationObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => applyUrdu(root, true, store));
+    });
+    obs.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => { obs.disconnect(); cancelAnimationFrame(raf); applyUrdu(root, false, store); };
+  }, [enabled]);
+}
+
 export function WinzoApp() {
   // Navigation Tabs: earn | promo | home | wallet | account
   const [activeTab, _setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
@@ -2734,6 +3383,7 @@ export function WinzoApp() {
   const setShowSupportModal = openWith(_setShowSupportModal);
   const setShowNoticeModal = openWith(_setShowNoticeModal);
   const setHistoryView = (v: "deposit" | "withdraw" | null) => (v ? withLoader(() => _setHistoryView(v)) : _setHistoryView(null));
+  const setAccountPage = (v: AccountPage | null) => (v ? withLoader(() => _setAccountPage(v)) : _setAccountPage(null));
   const setActiveGame = (g: GameItem | null) => (g ? withLoader(() => _setActiveGame(g)) : _setActiveGame(null));
 
   // Progressive Jackpot live ticker
@@ -2799,6 +3449,10 @@ export function WinzoApp() {
   const [earnOpen, setEarnOpen] = useState<string | null>(null);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [language, setLanguage] = useState("English");
+  useUrdu(language.includes("Urdu"));
+  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats";
+  const [accountPage, _setAccountPage] = useState<AccountPage | null>(null);
+  const aviatorBetId = useRef<string | null>(null);
 
   useEffect(() => {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -2919,6 +3573,7 @@ export function WinzoApp() {
       setAviatorMultiplier(next);
 
       if (next > 1.35 && Math.random() < 0.035) {
+        if (aviatorBetId.current) { settleBet(aviatorBetId.current, false, 0); aviatorBetId.current = null; }
         setAviatorCrashed(true);
         setAviatorRunning(false);
         return;
@@ -2927,6 +3582,7 @@ export function WinzoApp() {
       if (aviatorAutoCashoutEnabled && next >= aviatorAutoCashoutMultiplier && user) {
         const win = Math.floor(aviatorBetAmount * next);
         saveUser({ ...user, balance: user.balance + win });
+        if (aviatorBetId.current) { settleBet(aviatorBetId.current, true, win); aviatorBetId.current = null; }
         setAviatorCashedOut(true);
         setAviatorRunning(false);
       }
@@ -2970,6 +3626,7 @@ export function WinzoApp() {
         if (!won) return;
       setTurntablePrize(won.label);
       saveUser({ ...user, balance: user.balance + won.amount });
+      addLedger("Turntable bonus", won.amount, "Lucky turntable prize");
     }, 3800);
   };
 
@@ -3068,6 +3725,7 @@ export function WinzoApp() {
       <AuthScreen
         onAuth={(u) => {
           saveUser({ phone: u.phone, balance: u.balance, vip: u.vip });
+          ensureSeeded();
           if (u.isNew) {
             const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
             const r = (n: number, set: string) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
@@ -3141,7 +3799,7 @@ export function WinzoApp() {
         {/* Right: notification + balance */}
         <div className="flex items-center gap-2 flex-shrink-0">
           <button
-            onClick={() => setShowNoticeModal(true)}
+            onClick={() => setAccountPage("notify")}
             className="relative w-9 h-9 rounded-full flex items-center justify-center text-[#BED921] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
             aria-label="Notifications"
           >
@@ -4033,8 +4691,8 @@ export function WinzoApp() {
                   onClick={() => {
                     if (item.label === "Deposit") return setHistoryView("deposit");
                     if (item.label === "Withdraw") return setHistoryView("withdraw");
-                    setWalletSubTab("records");
-                    setActiveTab("wallet");
+                    if (item.label === "Game History") return setAccountPage("bets");
+                    setAccountPage("tx");
                   }}
                   className="p-3 rounded-2xl border flex items-center gap-2.5 text-left hover:bg-[#282537] active:scale-[0.98] transition"
                   style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
@@ -4053,10 +4711,10 @@ export function WinzoApp() {
             {/* 4. Vertical list */}
             <div className="mt-3.5 rounded-2xl border overflow-hidden" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
               {[
-                { label: "Notification", icon: Bell, color: "#21D9CC", action: () => setShowNoticeModal(true) },
-                { label: "Gifts", icon: Gift, color: "#F2554F", action: () => triggerToast("No gifts available yet") },
-                { label: "My Top-up Coupons", icon: Ticket, color: "#FFB300", action: () => triggerToast("No coupons available yet") },
-                { label: "Game Statistics", icon: BarChart3, color: "#3FA9F5", action: () => triggerToast("Game statistics coming soon") },
+                { label: "Notification", icon: Bell, color: "#21D9CC", action: () => setAccountPage("notify") },
+                { label: "Gifts", icon: Gift, color: "#F2554F", action: () => setAccountPage("gift") },
+                { label: "My Top-up Coupons", icon: Ticket, color: "#FFB300", action: () => setAccountPage("coupons") },
+                { label: "Game Statistics", icon: BarChart3, color: "#3FA9F5", action: () => setAccountPage("stats") },
                 { label: "Language", icon: Globe, color: "#BED921", value: language, action: () => setShowLanguagePicker(true) },
               ].map((item, i) => (
                 <button
@@ -4263,6 +4921,30 @@ export function WinzoApp() {
         />
       )}
 
+      {accountPage === "tx" && <TransactionsPage uid={profile.uid || "guest"} onClose={() => setAccountPage(null)} />}
+      {accountPage === "bets" && <BetHistoryPage onClose={() => setAccountPage(null)} />}
+      {accountPage === "stats" && <GameStatsPage onClose={() => setAccountPage(null)} />}
+      {accountPage === "notify" && <NotificationsPage onClose={() => setAccountPage(null)} />}
+      {accountPage === "gift" && (
+        <GiftPage
+          onClose={() => setAccountPage(null)}
+          toast={triggerToast}
+          onCredit={(amount, code) => {
+            if (!user) return;
+            saveUser({ ...user, balance: user.balance + amount });
+            addLedger("Gift", amount, `Gift code ${code}`);
+            addMsg("Gift received", `You redeemed gift code ${code} and received Rs ${amount}.`);
+          }}
+        />
+      )}
+      {accountPage === "coupons" && (
+        <CouponsPage
+          onClose={() => setAccountPage(null)}
+          toast={triggerToast}
+          onUse={() => { _setAccountPage(null); setShowDepositModal(true); }}
+        />
+      )}
+
       {showWithdrawModal && (
         <WithdrawFlow
           balance={user?.balance ?? 0}
@@ -4393,6 +5075,7 @@ export function WinzoApp() {
               onClick={() => {
                 if (!user || user.balance < wingoAmount) return alert("Insufficient balance");
                 saveUser({ ...user, balance: user.balance - wingoAmount });
+                if (activeGame) addBet(activeGame, wingoAmount);
                 alert(`Bet of Rs ${wingoAmount} placed on Round #${wingoPeriod}! Good luck!`);
               }}
               className="w-full py-3 rounded-xl font-bold text-sm text-[#15131E] shadow-lg active:scale-95 transition"
@@ -4498,6 +5181,7 @@ export function WinzoApp() {
                   onClick={() => {
                     if (!user || user.balance < aviatorBetAmount) return alert("Insufficient balance");
                     saveUser({ ...user, balance: user.balance - aviatorBetAmount });
+                    if (activeGame) aviatorBetId.current = addBet(activeGame, aviatorBetAmount);
                     setAviatorMultiplier(1.0);
                     setAviatorCashedOut(false);
                     setAviatorCrashed(false);
@@ -4514,6 +5198,7 @@ export function WinzoApp() {
                     if (!aviatorRunning || aviatorCrashed || !user) return;
                     const win = Math.floor(aviatorBetAmount * aviatorMultiplier);
                     saveUser({ ...user, balance: user.balance + win });
+                    if (aviatorBetId.current) { settleBet(aviatorBetId.current, true, win); aviatorBetId.current = null; }
                     setAviatorCashedOut(true);
                     setAviatorRunning(false);
                   }}
