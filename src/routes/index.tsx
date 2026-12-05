@@ -1638,65 +1638,127 @@ export function WinzoApp() {
         {/* TAB 4: WALLET SECTION (pakvip21.com/#/wallet)                  */}
         {/* ============================================================== */}
         {activeTab === "wallet" && (
-          <div className="space-y-3.5 animate-in fade-in duration-200">
-            {/* Balance Overview Card */}
-            <div className="p-4 rounded-2xl border bg-gradient-to-br from-[#201D2B] via-[#282537] to-[#15131E] space-y-3" style={{ borderColor: THEME.border }}>
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-[#9EA2A8] font-semibold">Total Balance</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#17B15E]/20 text-[#17B15E] font-bold">
-                  ACTIVE
-                </span>
-              </div>
-              <div className="text-3xl font-black text-[#E6EBF0] font-mono">
-                Rs {user?.balance.toLocaleString() || "0.00"}
-              </div>
+          <div className="space-y-3.5 pb-2 animate-in fade-in duration-200">
+            {(() => {
+              const bal = user?.balance ?? 0;
+              const thirdParty = 0;
+              const total = bal + thirdParty;
+              const mainPct = total > 0 ? Math.round((bal / total) * 100) : 0;
+              const thirdPct = total > 0 ? 100 - mainPct : 0;
+              const totalDeposit = transactions.filter((t) => t.type === "Deposit").reduce((a, t) => a + t.amount, 0);
+              const totalWithdraw = transactions.filter((t) => t.type === "Withdraw").reduce((a, t) => a + t.amount, 0);
+              const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              const goRecords = () => {
+                setWalletSubTab("records");
+                setTimeout(() => document.getElementById("wallet-records")?.scrollIntoView({ behavior: "smooth" }), 50);
+              };
+              const Ring = ({ pct, color, amount, label }: { pct: number; color: string; amount: number; label: string }) => {
+                const r = 38;
+                const c = 2 * Math.PI * r;
+                return (
+                  <div className="flex flex-col items-center">
+                    <div className="relative w-[96px] h-[96px]">
+                      <svg viewBox="0 0 96 96" className="w-full h-full -rotate-90">
+                        <circle cx="48" cy="48" r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="8" />
+                        <circle
+                          cx="48" cy="48" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round"
+                          strokeDasharray={c} strokeDashoffset={c - (c * pct) / 100}
+                          style={{ transition: "stroke-dashoffset 0.8s ease", filter: `drop-shadow(0 0 6px ${color}88)` }}
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <span className="text-[18px] font-black text-white">{pct}%</span>
+                      </div>
+                    </div>
+                    <span className="mt-2 text-[13px] font-black text-white">Rs {money(amount)}</span>
+                    <span className="text-[11px] text-[#9EA2A8]">{label}</span>
+                  </div>
+                );
+              };
+              return (
+                <>
+                  {/* 1. Header: title, logo, available balance, totals */}
+                  <div className="relative overflow-hidden rounded-3xl px-4 pt-4 pb-5 text-center bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)]">
+                    <div className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-white/10" />
+                    <div className="pointer-events-none absolute -bottom-14 -left-10 w-44 h-44 rounded-full bg-[#BED921]/15" />
+                    <div className="relative">
+                      <h2 className="text-[17px] font-black text-white tracking-wide">Wallet</h2>
+                      <div className="mx-auto mt-3 w-14 h-14 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shadow-inner">
+                        <Wallet className="w-7 h-7 text-white" strokeWidth={2.2} />
+                      </div>
+                      <div className="mt-3 text-[30px] leading-none font-black text-white drop-shadow-sm">
+                        <span className="text-base mr-1 opacity-90">Rs</span>{money(total)}
+                      </div>
+                      <div className="mt-1.5 text-[12px] text-white/80">Available balance</div>
+                      <div className="mt-4 grid grid-cols-2 rounded-2xl bg-black/20 py-2.5">
+                        <div className="border-r border-white/15">
+                          <div className="text-[15px] font-black text-white">{money(totalDeposit)}</div>
+                          <div className="text-[10.5px] text-white/75 mt-0.5">Total deposit amount</div>
+                        </div>
+                        <div>
+                          <div className="text-[15px] font-black text-white">{money(totalWithdraw)}</div>
+                          <div className="text-[10.5px] text-white/75 mt-0.5">Total withdrawal amount</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
-              {/* Main Wallet vs 3rd Party Wallet */}
-              <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
-                <div className="p-2.5 rounded-xl bg-[#15131E]/60 border border-white/5">
-                  <span className="text-[10px] text-[#9EA2A8] block">Main Wallet (100%)</span>
-                  <span className="font-mono font-bold text-[#21D9CC]">
-                    Rs {user?.balance.toLocaleString() || "0.00"}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[#15131E]/60 border border-white/5">
-                  <span className="text-[10px] text-[#9EA2A8] block">3rd Party Wallet (0%)</span>
-                  <span className="font-mono font-bold text-[#9EA2A8]">Rs 0.00</span>
-                </div>
-              </div>
+                  {/* 2. Wallet split circles + transfer */}
+                  <div className="p-4 rounded-2xl border" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+                    <div className="grid grid-cols-2">
+                      <Ring pct={mainPct} color="#21D9CC" amount={bal} label="Main wallet" />
+                      <Ring pct={thirdPct} color="#FFB300" amount={thirdParty} label="3rd party wallet" />
+                    </div>
+                    <button
+                      onClick={() => triggerToast("All 3rd party balances moved to your Main wallet")}
+                      className="mt-4 w-full py-3 rounded-full flex items-center justify-center gap-2 text-[14px] font-black text-[#15131E] shadow-[0_6px_20px_rgba(33,217,204,0.3)] active:scale-[0.98] transition"
+                      style={{ background: THEME.gradient }}
+                    >
+                      <RefreshCw className="w-4 h-4" strokeWidth={2.6} />
+                      Main wallet transfer
+                    </button>
 
-              {/* Main Wallet Transfer Button */}
-              <button
-                onClick={() => triggerToast("All 3rd party game balances have been recycled to your Main Wallet!")}
-                className="w-full py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 text-[#21D9CC] border-[#21D9CC]/30 hover:bg-[#21D9CC]/10 transition"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Main Wallet Transfer (Recycle)</span>
-              </button>
-            </div>
+                    {/* 3. Quick actions */}
+                    <div className="mt-4 pt-4 grid grid-cols-4 gap-1 border-t border-white/[0.06]">
+                      {[
+                        { label: "Deposit", icon: ArrowDownCircle, from: "#FFC94A", to: "#F08C00", action: () => { setWalletSubTab("deposit"); setShowDepositModal(true); } },
+                        { label: "Withdraw", icon: ArrowUpCircle, from: "#5BB8FF", to: "#2771E0", action: () => setWalletSubTab("withdraw") },
+                        { label: "Deposit history", icon: History, from: "#FF7A7A", to: "#D93636", action: goRecords },
+                        { label: "Withdrawal history", icon: Clock, from: "#21D9CC", to: "#0E9E94", action: goRecords },
+                      ].map((item) => (
+                        <button key={item.label} onClick={item.action} className="flex flex-col items-center gap-1.5 active:scale-95 transition">
+                          <div className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-md" style={{ background: `linear-gradient(135deg, ${item.from}, ${item.to})` }}>
+                            <item.icon className="w-5 h-5 text-white" strokeWidth={2.4} />
+                          </div>
+                          <span className="text-[10.5px] font-semibold text-[#E6EBF0] text-center leading-tight">{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
 
-            {/* Quick Actions (Deposit & Withdraw) */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => {
-                  setWalletSubTab("deposit");
-                  setShowDepositModal(true);
-                }}
-                className="p-3 rounded-2xl font-black text-sm text-[#15131E] flex items-center justify-center gap-2 shadow-lg active:scale-95 transition"
-                style={{ background: THEME.gradient }}
-              >
-                <ArrowDownCircle className="w-5 h-5" />
-                <span>Deposit</span>
-              </button>
-              <button
-                onClick={() => setWalletSubTab("withdraw")}
-                className="p-3 rounded-2xl font-black text-sm text-[#E6EBF0] border flex items-center justify-center gap-2 active:scale-95 transition"
-                style={{ backgroundColor: THEME.bgPill, borderColor: THEME.border }}
-              >
-                <ArrowUpCircle className="w-5 h-5 text-[#BED921]" />
-                <span>Withdraw</span>
-              </button>
-            </div>
+                  {/* 4. Game wallets */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { label: "Lottery", amount: bal, active: true },
+                      { label: "Casino", amount: 0 },
+                      { label: "Slots", amount: 0 },
+                      { label: "Arcade", amount: 0 },
+                      { label: "Fishing", amount: 0 },
+                      { label: "Sports", amount: 0 },
+                    ].map((g) => (
+                      <div
+                        key={g.label}
+                        className={`py-3 rounded-xl text-center border ${g.active ? "bg-gradient-to-br from-[#21D9CC]/25 to-[#BED921]/10 border-[#21D9CC]/40" : ""}`}
+                        style={g.active ? undefined : { backgroundColor: THEME.bgL2, borderColor: THEME.border }}
+                      >
+                        <div className={`text-[14px] font-black ${g.active ? "text-white" : "text-[#C9CED6]"}`}>{money(g.amount)}</div>
+                        <div className={`text-[11px] mt-0.5 ${g.active ? "text-[#21D9CC] font-semibold" : "text-[#9EA2A8]"}`}>{g.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
 
             {/* Withdraw Section (if selected) */}
             {walletSubTab === "withdraw" && (
@@ -1810,7 +1872,7 @@ export function WinzoApp() {
             )}
 
             {/* Transaction Records List */}
-            <div className="p-3.5 rounded-2xl border space-y-2.5" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+            <div id="wallet-records" className="p-3.5 rounded-2xl border space-y-2.5" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
               <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: THEME.border }}>
                 <h3 className="text-xs font-black uppercase text-[#E6EBF0]">Transaction History</h3>
                 <span className="text-[10px] text-[#9EA2A8]">Recent entries</span>
