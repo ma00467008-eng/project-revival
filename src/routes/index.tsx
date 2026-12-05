@@ -3087,6 +3087,508 @@ const SITE_INFO: { title: string; content: string; time: string }[] = [
   { title: "Beware of fraud", content: "WinZO staff will never ask for your password or OTP. Only use the official deposit page for payments.", time: "2026-11-20 09:30:00" },
 ];
 
+
+// ===== Beginner's Guide / About Us content (WinZO Play) =====
+type DocBlock = string | { li: string; check?: boolean };
+type DocContent = { title: string; intro: DocBlock[]; sections: { h: string; b: DocBlock[] }[] };
+const GUIDE_DOC: DocContent = {
+ "title": "Beginner's Guide",
+ "intro": [
+  "Welcome to WinZO Play! This guide walks you through everything you need to start playing: creating your account, adding funds, playing games and withdrawing your winnings."
+ ],
+ "sections": [
+  {
+   "h": "1. Register Your Account",
+   "b": [
+    {
+     "li": "Tap Register and enter your phone number."
+    },
+    {
+     "li": "Create a password and enter it again to confirm."
+    },
+    {
+     "li": "Enter an invite code if you have one."
+    },
+    {
+     "li": "Slide the puzzle piece into place to complete verification."
+    },
+    "Once registered you are signed in automatically. Tick Remember password on the login page to sign in faster next time."
+   ]
+  },
+  {
+   "h": "2. Make a Deposit",
+   "b": [
+    {
+     "li": "Tap the balance or open Wallet, then choose Deposit."
+    },
+    {
+     "li": "Select a payment method: Easypaisa, JazzCash or USDT."
+    },
+    {
+     "li": "Pick or enter an amount and follow the on-screen payment steps."
+    },
+    {
+     "li": "Submit your transaction details. Your balance updates once the deposit is confirmed."
+    },
+    "You can check the status of every deposit in Account → Deposit History."
+   ]
+  },
+  {
+   "h": "3. Choose a Game",
+   "b": [
+    "Browse games by category from the home page: Lottery, Slots, Casino, Fishing, Mini games and more.",
+    {
+     "li": "Tap a game to open it."
+    },
+    {
+     "li": "Read the game rules before placing your first bet."
+    },
+    {
+     "li": "Start with small bets while you learn how each game works."
+    }
+   ]
+  },
+  {
+   "h": "4. Place a Bet",
+   "b": [
+    {
+     "li": "Choose your selection (for example a color, number or size in Win Go)."
+    },
+    {
+     "li": "Choose your bet amount and multiplier."
+    },
+    {
+     "li": "Confirm the bet before the countdown ends."
+    },
+    "Your bets and results are saved in Account → Game History, and your totals by category appear in Game Statistics."
+   ]
+  },
+  {
+   "h": "5. Withdraw Your Winnings",
+   "b": [
+    {
+     "li": "Open Wallet and choose Withdraw."
+    },
+    {
+     "li": "Add or select your Easypaisa, JazzCash or USDT account."
+    },
+    {
+     "li": "Enter the amount and confirm."
+    },
+    "Withdrawals may be reviewed before payment. Track every request in Account → Withdrawal History."
+   ]
+  },
+  {
+   "h": "6. Bonuses, Gifts and Coupons",
+   "b": [
+    {
+     "li": "Gifts: enter a gift code in Account → Gifts to claim its reward."
+    },
+    {
+     "li": "Top-up coupons: view Unused, Used and Expired coupons in My Top-up Coupons."
+    },
+    {
+     "li": "Activities: check the Activity page for current promotions and invite rewards."
+    },
+    "Bonuses may carry wagering or eligibility requirements, so read the rules of each offer."
+   ]
+  },
+  {
+   "h": "7. Keep Your Account Safe",
+   "b": [
+    {
+     "li": "Never share your password or verification codes."
+    },
+    {
+     "li": "Use a strong password that you don't use elsewhere."
+    },
+    {
+     "li": "Log out on shared devices."
+    },
+    {
+     "li": "Contact Customer Service right away if something looks wrong."
+    }
+   ]
+  },
+  {
+   "h": "8. Play Responsibly",
+   "b": [
+    "Gaming should be entertainment. Set a budget, take breaks, never chase losses and only play with money you can afford to lose."
+   ]
+  },
+  {
+   "h": "9. Need Help?",
+   "b": [
+    "Tap Customer Service in the Account section any time. Our support team is available to help with deposits, withdrawals and account questions."
+   ]
+  }
+ ]
+};
+const CONFIDENTIALITY_DOC: DocContent = {
+ "title": "WinZO Play Confidentiality Agreement",
+ "intro": [
+  "Last Updated: December 2026",
+  "WinZO Play respects your privacy. This Confidentiality Agreement explains what information we collect when you register with or use WinZO Play, how that information is used and protected, and the choices available to you. By creating an account or using the Service, you agree to the practices described below."
+ ],
+ "sections": [
+  {
+   "h": "1. Information We Collect",
+   "b": [
+    "When you use the Service, we may collect:",
+    {
+     "li": "Account information such as your phone number, password (stored in protected form), invite code and profile details."
+    },
+    {
+     "li": "Transaction information such as deposits, withdrawals, payment method, order numbers, amounts and status."
+    },
+    {
+     "li": "Gaming activity such as bets placed, game results, bonuses, gift codes and coupons used."
+    },
+    {
+     "li": "Device and technical information such as device type, browser, IP address, language and log-in times."
+    }
+   ]
+  },
+  {
+   "h": "2. How We Use Your Information",
+   "b": [
+    "We use your information to:",
+    {
+     "li": "Create, verify and maintain your account."
+    },
+    {
+     "li": "Process deposits, withdrawals, bonuses and rewards."
+    },
+    {
+     "li": "Provide customer support and respond to your requests."
+    },
+    {
+     "li": "Detect and prevent fraud, duplicate accounts, abuse and unauthorized access."
+    },
+    {
+     "li": "Improve the performance, security and features of the Service."
+    },
+    {
+     "li": "Send service notices, announcements and account messages."
+    }
+   ]
+  },
+  {
+   "h": "3. Confidentiality of Your Data",
+   "b": [
+    "WinZO Play treats your personal and financial information as confidential. We do not sell your personal information.",
+    "Access to user data is limited to authorized personnel and service providers who need it to operate the Service and who are required to keep it confidential."
+   ]
+  },
+  {
+   "h": "4. Sharing of Information",
+   "b": [
+    "We may share information only where necessary, including:",
+    {
+     "li": "With payment providers to complete deposits and withdrawals."
+    },
+    {
+     "li": "With technical service providers that host or secure the Service."
+    },
+    {
+     "li": "Where required by applicable law, regulation, court order or a lawful request from authorities."
+    },
+    {
+     "li": "To protect the rights, safety and security of WinZO Play, its users or the public."
+    }
+   ]
+  },
+  {
+   "h": "5. Data Security",
+   "b": [
+    "We use reasonable technical and organizational measures to protect your information against loss, misuse and unauthorized access.",
+    "However, no method of transmission or storage over the internet is completely secure, and we cannot guarantee absolute security."
+   ]
+  },
+  {
+   "h": "6. Your Responsibilities",
+   "b": [
+    "You are responsible for keeping your account credentials confidential.",
+    {
+     "li": "Do not share your password, verification codes or payment details with anyone."
+    },
+    {
+     "li": "WinZO Play staff will never ask for your password."
+    },
+    {
+     "li": "Log out of shared or public devices after use."
+    },
+    {
+     "li": "Contact customer service immediately if you suspect unauthorized access."
+    }
+   ]
+  },
+  {
+   "h": "7. Data Retention",
+   "b": [
+    "We keep your information for as long as your account is active and as needed to provide the Service, resolve disputes, prevent fraud and meet legal or regulatory obligations."
+   ]
+  },
+  {
+   "h": "8. Your Choices",
+   "b": [
+    "You may review and update your profile information in your account. You may also contact customer service to ask questions about your data or to request account closure, subject to applicable rules and any pending transactions."
+   ]
+  },
+  {
+   "h": "9. Cookies and Local Storage",
+   "b": [
+    "The Service may use cookies, local storage and similar technologies to keep you signed in, remember your preferences (such as language and remembered password) and improve your experience."
+   ]
+  },
+  {
+   "h": "10. Changes to This Agreement",
+   "b": [
+    "WinZO Play may update this Confidentiality Agreement from time to time. Updated versions will be made available through the Service. Continued use of the Service after an update becomes effective means you accept the revised Agreement, where permitted by applicable law."
+   ]
+  },
+  {
+   "h": "11. Acceptance",
+   "b": [
+    "By continuing to use WinZO Play, you confirm that you:",
+    {
+     "li": "Have read and understood this Confidentiality Agreement.",
+     "check": true
+    },
+    {
+     "li": "Consent to the collection and use of your information as described.",
+     "check": true
+    },
+    {
+     "li": "Will keep your account credentials safe and confidential.",
+     "check": true
+    }
+   ]
+  }
+ ]
+};
+const RISK_DOC: DocContent = {
+ "title": "WinZO Play Risk Disclosure & Responsible Gaming Agreement",
+ "intro": [
+  "Last Updated: December 2026",
+  "By accessing, registering with, or using WinZO Play, you acknowledge that you have read, understood, and accepted the risks and responsibilities described in this Agreement."
+ ],
+ "sections": [
+  {
+   "h": "1. Entertainment and Risk Notice",
+   "b": [
+    "WinZO Play services are intended for entertainment purposes only.",
+    "Gaming involves financial risk. Outcomes are uncertain, and there is no guarantee that you will win or recover any money that you deposit, wager, or lose.",
+    "Past results do not guarantee future results. You should never participate with money that you cannot afford to lose."
+   ]
+  },
+  {
+   "h": "2. Age and Eligibility",
+   "b": [
+    "You may only use WinZO Play if you have reached the minimum legal age required for gaming activities in your jurisdiction.",
+    "By creating an account, you confirm that:",
+    "You meet the applicable minimum-age requirement.",
+    "You are legally permitted to use the Service in your jurisdiction.",
+    "The information provided during registration is accurate and belongs to you.",
+    "You are using the Service voluntarily and for personal entertainment.",
+    "WinZO Play reserves the right to request identity or age verification where appropriate."
+   ]
+  },
+  {
+   "h": "3. User Responsibility",
+   "b": [
+    "You are responsible for determining whether accessing or using WinZO Play is permitted under the laws and regulations applicable to you.",
+    "You are also responsible for all gaming decisions made through your account, including deposits, wagers, bonuses, rewards and withdrawals.",
+    "WinZO Play does not guarantee profits or provide financial or investment advice."
+   ]
+  },
+  {
+   "h": "4. Financial Risk",
+   "b": [
+    "Before participating, you should understand that:",
+    "You may lose some or all of the funds used for gaming.",
+    "Winning is never guaranteed.",
+    "Increasing your wager does not guarantee that previous losses will be recovered.",
+    "Bonuses and promotional rewards may be subject to wagering, withdrawal and eligibility requirements.",
+    "You should set reasonable spending limits based on your personal circumstances.",
+    "Never borrow money or use funds required for essential living expenses to participate in gaming."
+   ]
+  },
+  {
+   "h": "5. Responsible Gaming",
+   "b": [
+    "Gaming should remain a form of entertainment and should not interfere with your financial responsibilities, work, relationships or daily life.",
+    "Users are encouraged to:",
+    "Set personal deposit and spending limits.",
+    "Set reasonable time limits.",
+    "Avoid chasing losses.",
+    "Take breaks when necessary.",
+    "Stop playing if gaming is no longer enjoyable or manageable.",
+    "Where responsible-gaming controls are available, users are encouraged to use them when appropriate."
+   ]
+  },
+  {
+   "h": "6. Account Security",
+   "b": [
+    "You are responsible for maintaining the confidentiality and security of your account credentials.",
+    "Do not share your password, verification codes, payment credentials or account access with another person.",
+    "If you believe your account has been accessed without authorization, you should contact customer support as soon as possible."
+   ]
+  },
+  {
+   "h": "7. Deposits and Withdrawals",
+   "b": [
+    "Deposits and withdrawals may be subject to account verification, transaction reviews, payment-provider requirements and applicable platform rules.",
+    "Processing times may vary depending on the payment method, verification requirements, system conditions and other relevant factors.",
+    "Users must ensure that payment information submitted to WinZO Play is accurate and authorized for their use."
+   ]
+  },
+  {
+   "h": "8. Bonuses and Promotions",
+   "b": [
+    "Bonuses, rewards, cashback, VIP benefits and other promotions may have separate terms and conditions.",
+    "WinZO Play may review promotional activity where there are reasonable grounds to suspect abuse, duplicate accounts, fraudulent activity, manipulation or other violations of promotional rules.",
+    "Users should review the applicable promotion rules before participating."
+   ]
+  },
+  {
+   "h": "9. Technical Risks",
+   "b": [
+    "Although WinZO Play takes reasonable measures to maintain the availability and security of its services, online services may occasionally be affected by technical problems beyond normal operational control.",
+    "These may include internet interruptions, device problems, network delays, maintenance, payment-provider interruptions or other technical failures.",
+    "Users are responsible for maintaining a suitable device and internet connection when accessing the Service."
+   ]
+  },
+  {
+   "h": "10. Game Results",
+   "b": [
+    "Game results are determined according to the applicable game mechanics and systems.",
+    "Users acknowledge that gaming outcomes involve uncertainty and that no strategy, betting pattern or previous result can guarantee a future winning result.",
+    "Any attempt to manipulate games, exploit technical errors, use unauthorized software or otherwise obtain an unfair advantage may result in account review or other action permitted under the applicable Terms and Conditions."
+   ]
+  },
+  {
+   "h": "11. Limitation of Responsibility",
+   "b": [
+    "To the extent permitted by applicable law, WinZO Play is not responsible for losses resulting solely from a user's voluntary gaming decisions.",
+    "Nothing in this Agreement excludes or limits any responsibility that cannot legally be excluded or limited."
+   ]
+  },
+  {
+   "h": "12. Changes to This Agreement",
+   "b": [
+    "WinZO Play may update this Risk Disclosure & Responsible Gaming Agreement from time to time.",
+    "Material changes should be communicated through the website or other appropriate channels. Continued use of the Service after an updated Agreement becomes effective constitutes acceptance of the revised terms, where permitted by applicable law."
+   ]
+  },
+  {
+   "h": "13. Acceptance",
+   "b": [
+    "By continuing to use WinZO Play, you confirm that you:",
+    {
+     "li": "Understand that gaming involves financial risk.",
+     "check": true
+    },
+    {
+     "li": "Understand that winning is not guaranteed.",
+     "check": true
+    },
+    {
+     "li": "Confirm that you meet the applicable age and eligibility requirements.",
+     "check": true
+    },
+    {
+     "li": "Accept responsibility for your gaming decisions.",
+     "check": true
+    },
+    {
+     "li": "Agree to use WinZO Play responsibly and in accordance with the applicable Terms and Conditions.",
+     "check": true
+    }
+   ]
+  }
+ ]
+};
+
+function DocView({ doc, showTitle = true }: { doc: DocContent; showTitle?: boolean }) {
+  const renderBlock = (b: DocBlock, i: number) =>
+    typeof b === "string" ? (
+      <p key={i} className="text-[12.5px] text-[#C9CED6] leading-relaxed">{b}</p>
+    ) : (
+      <div key={i} className="flex items-start gap-2 text-[12.5px] text-[#C9CED6] leading-relaxed">
+        {b.check ? <Check className="w-3.5 h-3.5 mt-[3px] text-[#21D9CC] flex-shrink-0" strokeWidth={3} /> : <span className="w-1.5 h-1.5 mt-[7px] rounded-full bg-[#21D9CC] flex-shrink-0" />}
+        <span>{b.li}</span>
+      </div>
+    );
+  return (
+    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-3">
+      <div className="p-4 rounded-2xl border space-y-2" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+        {showTitle && <h1 className="text-[16px] font-black text-white leading-snug">{doc.title}</h1>}
+        {doc.intro.map(renderBlock)}
+      </div>
+      {doc.sections.map((s) => (
+        <div key={s.h} className="p-4 rounded-2xl border space-y-2" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+          <h2 className="flex items-center gap-2 text-[14px] font-black text-white">
+            <span className="w-1 h-4 rounded-full flex-shrink-0" style={{ background: THEME.gradient }} />
+            {s.h}
+          </h2>
+          {s.b.map(renderBlock)}
+        </div>
+      ))}
+      <div className="h-4" />
+    </div>
+  );
+}
+
+function GuidePage({ onClose }: { onClose: () => void }) {
+  return (
+    <SubPage title="Beginner's Guide" onClose={onClose}>
+      <DocView doc={GUIDE_DOC} showTitle={false} />
+    </SubPage>
+  );
+}
+
+function AboutPage({ onClose }: { onClose: () => void }) {
+  const [busy, load] = useBusyLoader();
+  const [detail, setDetail] = useState<"conf" | "risk" | null>(null);
+  const items = [
+    { key: "conf" as const, label: "Confidentiality Agreement", icon: ShieldCheck, color: "#21D9CC" },
+    { key: "risk" as const, label: "Risk Disclosure Agreement", icon: FileText, color: "#FFB300" },
+  ];
+  return (
+    <SubPage title="About us" onClose={onClose} busy={busy}>
+      <div className="flex-1 overflow-y-auto px-3 py-3">
+        <div className="p-5 rounded-2xl border text-center" style={{ background: "linear-gradient(135deg, #1E2A3A 0%, #2A1F35 100%)", borderColor: AC.border }}>
+          <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center" style={{ background: THEME.gradient }}>
+            <Gamepad2 className="w-7 h-7 text-[#15131E]" strokeWidth={2.4} />
+          </div>
+          <h3 className="mt-2.5 text-[16px] font-black text-white">WinZO Play</h3>
+          <p className="mt-1 text-[11.5px] text-[#9EA2A8]">Pakistan's gaming platform. Play responsibly.</p>
+        </div>
+        <div className="mt-3 rounded-2xl border overflow-hidden" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
+          {items.map((it, i) => (
+            <button key={it.key} onClick={() => load(() => setDetail(it.key))}
+              className={`w-full px-3.5 py-4 flex items-center justify-between hover:bg-[#282537] active:bg-[#282537] transition ${i > 0 ? "border-t border-white/[0.05]" : ""}`}>
+              <span className="flex items-center gap-3">
+                <span className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${it.color}1F` }}>
+                  <it.icon className="w-4 h-4" style={{ color: it.color }} strokeWidth={2.2} />
+                </span>
+                <span className="text-[13px] font-semibold text-[#E6EBF0]">{it.label}</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-[#6F7380]" />
+            </button>
+          ))}
+        </div>
+      </div>
+      {detail && (
+        <SubPage title={detail === "conf" ? "Confidentiality Agreement" : "Risk Disclosure Agreement"} onClose={() => setDetail(null)}>
+          <DocView doc={detail === "conf" ? CONFIDENTIALITY_DOC : RISK_DOC} />
+        </SubPage>
+      )}
+    </SubPage>
+  );
+}
+
 function NotificationsPage({ onClose }: { onClose: () => void }) {
   const [busy, load] = useBusyLoader();
   const [tab, setTab] = useState<"notification" | "information">("notification");
@@ -3273,7 +3775,7 @@ const UR: Record<string, string> = {
   "Game History": "گیم ہسٹری", "My game history": "میری گیم ہسٹری", "Transactions": "لین دین", "My transactions": "میرے لین دین",
   "My deposit history": "میری جمع کی تاریخ", "My withdraw history": "میری نکالنے کی تاریخ",
   "Notification": "اطلاع", "Gifts": "تحائف", "Gift": "تحفہ", "My Top-up Coupons": "میرے ٹاپ اپ کوپن", "Game Statistics": "گیم کے اعداد و شمار", "Game statistics": "گیم کے اعداد و شمار",
-  "Language": "زبان", "Settings": "ترتیبات", "Feedback": "رائے", "Announcement": "اعلان", "Customer Service": "کسٹمر سروس", "Beginner's Guide": "ابتدائی رہنما", "About Us": "ہمارے بارے میں",
+  "Language": "زبان", "Settings": "ترتیبات", "Feedback": "رائے", "Announcement": "اعلان", "Customer Service": "کسٹمر سروس", "Beginner's Guide": "ابتدائی رہنما", "About Us": "ہمارے بارے میں", "About us": "ہمارے بارے میں", "Confidentiality Agreement": "رازداری کا معاہدہ", "Risk Disclosure Agreement": "خطرے کے انکشاف کا معاہدہ",
   "Log out": "لاگ آؤٹ", "Log in": "لاگ ان", "Register": "رجسٹر", "Phone number": "فون نمبر", "Password": "پاس ورڈ", "Set password": "پاس ورڈ بنائیں", "Confirm password": "پاس ورڈ کی تصدیق",
   "Invite code": "دعوتی کوڈ", "Remember password": "پاس ورڈ یاد رکھیں", "Forgot password?": "پاس ورڈ بھول گئے؟", "Forgot password": "پاس ورڈ بھول گئے", "Register your phone": "اپنا فون رجسٹر کریں",
   "Security verification": "سیکیورٹی تصدیق", "Drag the slider to complete the puzzle": "پزل مکمل کرنے کے لیے سلائیڈر کھینچیں", "Slide to fill the puzzle": "پزل بھرنے کے لیے سلائیڈ کریں",
@@ -3450,7 +3952,7 @@ export function WinzoApp() {
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [language, setLanguage] = useState("English");
   useUrdu(language.includes("Urdu"));
-  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats";
+  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about";
   const [accountPage, _setAccountPage] = useState<AccountPage | null>(null);
   const aviatorBetId = useRef<string | null>(null);
 
@@ -4746,10 +5248,10 @@ export function WinzoApp() {
                 {[
                   { label: "Settings", icon: Settings, action: () => triggerToast("Settings coming soon") },
                   { label: "Feedback", icon: MessageSquare, action: () => setShowSupportModal(true) },
-                  { label: "Announcement", icon: Megaphone, action: () => setShowNoticeModal(true) },
+                  { label: "Announcement", icon: Megaphone, action: () => setAccountPage("notify") },
                   { label: "Customer Service", icon: Headphones, action: () => setShowSupportModal(true) },
-                  { label: "Beginner's Guide", icon: BookOpen, action: () => triggerToast("Beginner's guide coming soon") },
-                  { label: "About Us", icon: Info, action: () => triggerToast("WinZO - Pakistan's gaming platform") },
+                  { label: "Beginner's Guide", icon: BookOpen, action: () => setAccountPage("guide") },
+                  { label: "About Us", icon: Info, action: () => setAccountPage("about") },
                 ].map((item) => (
                   <button key={item.label} onClick={item.action} className="flex flex-col items-center gap-1.5 active:scale-95 transition">
                     <div className="w-11 h-11 rounded-2xl flex items-center justify-center bg-gradient-to-br from-[#21D9CC]/20 to-[#BED921]/10 border border-[#21D9CC]/15">
@@ -4925,6 +5427,8 @@ export function WinzoApp() {
       {accountPage === "bets" && <BetHistoryPage onClose={() => setAccountPage(null)} />}
       {accountPage === "stats" && <GameStatsPage onClose={() => setAccountPage(null)} />}
       {accountPage === "notify" && <NotificationsPage onClose={() => setAccountPage(null)} />}
+      {accountPage === "guide" && <GuidePage onClose={() => setAccountPage(null)} />}
+      {accountPage === "about" && <AboutPage onClose={() => setAccountPage(null)} />}
       {accountPage === "gift" && (
         <GiftPage
           onClose={() => setAccountPage(null)}
