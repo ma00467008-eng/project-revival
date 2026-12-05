@@ -797,8 +797,9 @@ export function WinzoApp() {
   );
 
   return (
+    <div className="min-h-screen w-full bg-[#0B0A10]">
     <div
-      className="min-h-screen text-[#E6EBF0] font-sans select-none pb-24 antialiased"
+      className="relative mx-auto w-full max-w-md min-h-screen text-[#E6EBF0] font-sans select-none pb-24 antialiased md:border-x md:border-white/10 md:shadow-[0_0_60px_rgba(0,0,0,0.6)]"
       style={{ backgroundColor: THEME.bgL1 }}
       dir="ltr"
     >
@@ -1775,7 +1776,7 @@ export function WinzoApp() {
       {/* ============================================================== */}
       {/* 3. FLOATING LUCKY TREASURE CHEST & TURNTABLE                   */}
       {/* ============================================================== */}
-      <div className="fixed bottom-20 right-3 z-30 flex flex-col items-center gap-2">
+      <div className="fixed bottom-20 right-[max(0.75rem,calc(50%-224px+0.75rem))] z-30 flex flex-col items-center gap-2">
         {/* Lucky Turntable Floating Button */}
         <button
           onClick={() => setShowTurntableModal(true)}
@@ -1812,7 +1813,7 @@ export function WinzoApp() {
       {/* 4. AUTHENTIC 5-TAB BOTTOM NAVIGATION BAR (pakvip21 exact)     */}
       {/* ============================================================== */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-lg"
+        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 border-t backdrop-blur-lg"
         style={{ backgroundColor: `${THEME.bgL2}F8`, borderColor: THEME.border }}
       >
         <div className="max-w-md mx-auto px-3 py-1.5 flex items-end justify-between relative">
@@ -2437,6 +2438,7 @@ export function WinzoApp() {
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 }
