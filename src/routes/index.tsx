@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import {
   Volume2,
@@ -583,41 +583,202 @@ const DEPOSIT_MIN = 300;
 const DEPOSIT_MAX = 50000;
 const DEPOSIT_BONUS = 0.03;
 
+// Official brand logos (from Wikimedia Commons), embedded so no extra files are needed.
+const LOGO_EP_ICON = "data:image/png;base64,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";
+const LOGO_JC_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAMgUlEQVR42u2ceZAcVR3Hv7/3XndPz8zOHpDbHCTcCoYrauSUQxSQI4RSUDAUpsQCUVRK5VJUiqsQVJC7RLCIIKeIWmWVggpyVBGJwSKAJLCbg+xuZrdnZqen+72ff3RvdgO7szO7vWZi5tX+sX9s9XZ/3vd3vN/7vUfMjOYYfYgmgiagJqAmoCagJqAmoCagJqDmaAJqAmoCagJqtKEm68FsAAYJsAEAEgAl93Ae/AHAIBrhD0AggCj+Ge+gySl3mBG0yXpCmJhhDAAIUfcHGwNmEEGIRgDEAKHwAjpvQGU93L2wy2loPw5kjQdTxGXbb+N83qxfbzq7zMaNZnM35/NcLCLUAEMIctPU1kpTpshZM8XcuWLObEqnh0hFiLcbIDYggcJLWHUkwiIEwTAIyHwY087F1LOh2gYxybGfpjVk/Gdm46bwpZfCF14MV602b7/Nvb08MACtY2kM11RkfSAoSem0mDZN7rO3OnSxfdRRYrd59WJKHJAGSbx2Bt59CHY7TAASAEMXYQzcBZh1EaYvBzljSClSDRG0rvzhj5WHHw1ffMm8+y6MgWWRbUOpmB0R3v8JRACDAa0RBOz70Jra263DD0stO0d9fHFMvwZrTdzEGCC8shjePyAzsYeOwiUJmBJ0iJYDMPcHaD9hZClFNiUlgMoTvy3felv48koQUToNy9rGQ9dqJBSDCAIuFKCUfeIJ7je+LvfcI56JqlKaJECHwfsbZHYYoGGYtAdmTFuGedfB2hUcgtR7bCp8+eWBa64P/vI0LIsymSFHO8EhJZi5r49aW1PLz0td8BVKpYYb8v8M0KHw/j4SIAyF/MCDuwC734a2YwANFpFwuFAYuPEm/55fsO9TLjcUvBIcUiIMua9PLvxw5pqr1cEHxY6sURJFNmANKwd/HVYfj67rAQkiSBk8/Uz/CZ8p/+RnsCzK5aB18nQGvQ/tuqt+bY13xuf8hx4e8twNoaDhUmJGUMQHlpvs98u33l2+63ZAUjaDMJzkFUTslczmbrlgfuvfn45TgffpSGE7DjYAQWXRc4d5/g/l2zWlWuAQgjDBrHsEny0FF0vwfbnnHs65y5ylS0ajs70BRYojRiWr9tmQuy7nXZWFD1iAmZz/JiWCgPN5ud9+qfPOtU8+KY4A22EtVp/gDQq2WljMXsKFq6fCAAQknuErxfm86Ohwv/VNZ9nZlErF/qjqEmRynLSwwKhv2SUZeWF9rJQ5v4cHRMImRgQhuLvHOurI3JOPp85fHkd3ZkhZPQ+apCg2ru9TQF7Yn/bc0/q4X0AmNVsCxnC/517yzZYH7hfzd0MYxmhqWPQ2hokNny9PuGdvCV93glUpypiJOiMhEAasTeaWm50lp8WxXKm63qiRBsWVkvSXeyhroCdWRBICYQhGyz13OktOQxiOo+LReBVFAQyQ3L3iLs1zUYz/BYlgDFcq2dtvtY7+BMIQSo2jctaQJVcJeCJ1oqf28nmAxvmOQnB/f+baq63jjo3pjHe+GnJowDXu6X3Q4/P3int7U186zznrzInQaWBAEigK66MltW+5bhEJwV5BHbDQveJSaFNlpb4jAwJgAIdTx3t1i4iZpEhfczU5zsgl/f8TQBIoCeuQATk74ArVGs6U5Hze+cLn1YEHVC/0bC9ADGCoADbBEYLatb2ohHJtVkaESkVMn5a66IIqJZ5GUFBCWTABIVmLSuRwTRmjFNzv2WedKaZOHbOWuuObWPR2Pqn5FfGBGqyMCEFAU6akzv58UvLBDrD1HAItRu3lozKWlQnBXsE+9hgxcyaYE5EPdpS9eWsvv5bgBSntU0+ub89jhwckgJDknIBSDF3VvnxfzJmjFh0yvi3mHVlBIcQuIWV1XEgbzb7KZbVwf8pk4k3HnQUQAYYoYyhnuErGSIDWav/9ASS7EbIjKMgANovq1Q8GpBQL5sfmtnMBYkCCUgY8+pcbQ44jpk3bKQFFFmRxtTI+89AmddJBAjuGiEwNyzEpd0pAUSuLT6Cq2Q0bVCo7K6CAuFR1L0gI9gPu62t4QNEcCzvJBwpwmdgTJEffTSRCUDHrN8T+qOEVlOi+n2Tuk8YTkKP7aQKM0WvWDE3SzmJiDCjWmxSXqm4lGoZlha+siooeDQwokg6HSQKS0G/ZCKpGMWZKpfTq1dzTM3LXYsMoiABA55GU1gkIKVzjQGKMPMi2zYZNwbPPJduUJpK2B4L24HdCWAlMIwMWuEeGb9pkm7GBEypPPDnB1vrJBBQdPyitht8FchJQEAOOCV9zzGYFa6znaU0t2eAvT5u1a6Nt1UZVUO8TMCFIJPM8oPJ8utYWBqV4S96/974E3ZBIkk7U4rv5AUgLrBOgYzNvVMHLKXJNTXLUhlpb/BUPmq6uqOulkQCxBgQ23oGBtRBuAvZlAJcrz2Zqsq+trlpZprtn4MabkhJRUoAMSMJ/B53XQKYSkA8ABXii/Kcsatzz2eqJ2tv8FQ+Gzz4HKaF1IwDiuF/1zS8j6IawEpCPBtKm8teM/o9NKa73eSRE8TuXcrE4cR0l4kpDkMLbl6PnKahcUvLhfjnwWI5srrvJzBhkMvrVf5cuvxJCTFBEEwbEAcjChp9j3Q9hZZPJoTWQMf6TLfotG/XLBwDCkDo6/Pt+Vb7zbig1kbb0iXTaM9iAJDbehjfOh8wkkz0bIMW60/IumcEhIMb7SCIAXCxmb/mpferJCMMauzYTUhBrgEAS7/woSTqDa5XSXR2mIMZYXowZ0QBy3cKFF1UefiTuoao/8ItxCScESegC1nwRay+DyiZGRwM5U/5Na/CiS9kJt7gyQwhynMKFXxu47ob4BF3UHj05JsZgHbe2eM/hjfNR+CesXGJrdw3kTPhCuv8HU8lKrqhDBAL35tVHFqWvvFQtWhRlAzUeDq4RkAGbGI3uR+e16LoRXIHMJkbHENJGv215353OJQHFCR9FUIo9j6S0z/ys+9ULxcwZNWIaE9CgJwagPWz+NdbfgOJrUGmQTCaiA2ABq2K2ON4V03WXJJcn5TCLEGDmfF7MmOEsOyd1zheooyN2TKPv5VcFtPVAafktbLoH3Q+g9CaEhMwkWRKDAvczZvRfnNLrFLUpVMwkHodSCr7PXkHsNs8587POGUvFrJlV+olGBxTRCTah81psuhdBL6SCcMGc3GElAkkE/cguxN6P+o+sLF12MYdMmUk+UEcEKVEuc6lEbW3uty9JnfvF0XQkqq2teh/HyoPR+WNwCVYuPsudFB1SgEbQjylLsd+f4c5zzjqlZcUKOWsW9/SMeQhnotEtDGFZYvp0s3lz5bHH6wzz0bq851G8egqCTbBaAQkOE9ouIJACCEE/yMWCm7H3g1BtYAOt1UcW5X73uL30dN6S53J5fIcHahpSgshs2Chnz05f9b0qgX9EE2OAsHIhiv+CzIKDhLgIADBl6AAyhV1Px+wr4O6BuO2H4rASnZh/7ImB667Xa16nlhY4Tr3JS1XjEtCGPQ9S2p86Pn3FpWLOnDp9UHS9xBtfQtddsDMgCURn1sfxiiK+ecH4MBUASM1Dx0mYugzZA7aJA8P1zxydtCjfebf/y/tN13qkXXLdOOKMg9TWWB75nUxGHXG4u/y8+AqG+qMYx1O97jJsvBOhBwEINzaNuLgxYupMUa0h/oVDGB9GgwB7BlqPwC5L0HYsVOvgNIzuBAelZDa96z+wovLIo3rN6zCGXBeOA0FgDPUiDv+ECMTwur3W7Pso+5BCzptnHXeMffoStf9+MZqxKvxj5UHlN9D9EHqfQukVBP0xBKFACpDxHT0xKwMYcAgTxuikg9QC5Baj7ZNoPRzW1GHxkcZe5Qy7o4IHyuEzz1Se+n3w/IumsxNlH4JgWRTd4DH8I42BMaw1giA6j0rZrJg7Vy06xD76KLX4Y5TNDi3KaogDVQANSxEjUt7z8F5AaRX8dQh6YUrgIJ49IpANmYbaBc5spPdF5kBkD0J6H5A9zPfXf9PSMEwAuFDQq18NV/5Tr16t167jzd3sedHdJfEpS8uidJra28XMGXL+fPnBfdWHPih3XxDf+4GxT/HWm0mbQUzDvkoXEXYj3ALdDxMAgHAgc1AdsDog0u+LiRO+gWrrXuC2HUBcKrFX4FIRfiXuoXJTlM1SS8t7EURls/ovZ6p9sWoGL9uSY30qDy5BordJNE5Hfie6k6h6u9RWdz6xW7rGVzDj+Haebfx05I+SJlJD0WdkJ51U1t28sn2Sa9JNQE1AzdEE1ATUBNQE1ATUBNQE1ATUHE1AdY//AsjM5bTHo0WKAAAAAElFTkSuQmCC";
+const LOGO_EP_WIDE = "data:image/png;base64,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";
+const LOGO_JC_FULL = "data:image/png;base64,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";
+
+// Brand colours used to theme each payment page
+const BRAND: Record<DepositMethodId, { name: string; main: string; dark: string; soft: string; grad: string; wide?: string }> = {
+  easypaisa: { name: "Easypaisa", main: "#22B05A", dark: "#0E7A3B", soft: "rgba(34,176,90,0.14)", grad: "linear-gradient(135deg, #2BD06D 0%, #13934A 55%, #0B6A35 100%)", wide: LOGO_EP_WIDE },
+  jazzcash: { name: "JazzCash", main: "#ED1C24", dark: "#A50F16", soft: "rgba(237,28,36,0.14)", grad: "linear-gradient(135deg, #FFC20E 0%, #F2552B 45%, #C4141B 100%)", wide: LOGO_JC_FULL },
+  trc20: { name: "USDT · TRC20", main: "#26A17B", dark: "#15745A", soft: "rgba(38,161,123,0.14)", grad: "linear-gradient(135deg, #3CCB9C 0%, #26A17B 50%, #126B51 100%)" },
+  bep20: { name: "USDT · BEP20", main: "#F3BA2F", dark: "#B8860B", soft: "rgba(243,186,47,0.14)", grad: "linear-gradient(135deg, #FFD966 0%, #F3BA2F 50%, #B88A12 100%)" },
+};
+
+// Step-by-step guide per method (edit freely)
+const PAY_STEPS: Record<DepositMethodId, string[]> = {
+  easypaisa: [
+    "Open the Easypaisa app and log in with your MPIN.",
+    "Tap \"Scan QR\" and scan the code on this page, or choose \"Send Money\" → \"Easypaisa Account\" and enter the account number shown.",
+    "Enter the exact order amount and confirm the payment.",
+    "Copy the Transaction ID (TID) from the Easypaisa receipt and take a screenshot.",
+    "Come back here, tap \"I paid\" and submit the TID and screenshot.",
+  ],
+  jazzcash: [
+    "Open the JazzCash app and log in with your MPIN.",
+    "Tap \"Scan QR\" and scan the code on this page, or choose \"Money Transfer\" → \"Mobile Account\" and enter the account number shown.",
+    "Enter the exact order amount and confirm the payment.",
+    "Copy the Transaction ID (TID) from the JazzCash receipt and take a screenshot.",
+    "Come back here, tap \"I paid\" and submit the TID and screenshot.",
+  ],
+  trc20: [
+    "Open your crypto wallet (Binance, Trust Wallet, TronLink, etc).",
+    "Choose USDT and select the TRON (TRC20) network only.",
+    "Scan the QR or paste the address shown and send the exact amount.",
+    "Copy the transaction hash (TxID) and take a screenshot.",
+    "Come back here, tap \"I paid\" and submit the TxID and screenshot.",
+  ],
+  bep20: [
+    "Open your crypto wallet (Binance, Trust Wallet, MetaMask, etc).",
+    "Choose USDT and select the BNB Smart Chain (BEP20) network only.",
+    "Scan the QR or paste the address shown and send the exact amount.",
+    "Copy the transaction hash (TxID) and take a screenshot.",
+    "Come back here, tap \"I paid\" and submit the TxID and screenshot.",
+  ],
+};
+
+const DEPOSIT_RULES = [
+  { title: "Exact amount only", text: "Send exactly the order amount. A different amount cannot be matched and will not be credited.", color: "#FF5C5C" },
+  { title: "10 minute limit", text: "Each QR / account is valid for 10 minutes. If time runs out, create a new deposit order.", color: "#FFB300" },
+  { title: "One order, one payment", text: "Do not save the QR or pay the same order twice. Every order has a unique order number.", color: "#21D9CC" },
+  { title: "Don't cancel after paying", text: "Never cancel an order after sending money. Submit your TID and screenshot instead.", color: "#A06BFF" },
+  { title: "Processing time", text: "Orders are normally confirmed within 5 minutes and can take up to 2 hours.", color: "#3FA2FF" },
+  { title: "Need help?", text: "Contact customer service with your order number if your deposit is not credited.", color: "#2BD06D" },
+];
+
+const DEPOSIT_CSS = `
+html{scrollbar-gutter:stable}
+@keyframes dpSpin{to{transform:rotate(360deg)}}
+@keyframes dpSpinRev{to{transform:rotate(-360deg)}}
+@keyframes dpPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.08);opacity:.85}}
+@keyframes dpRipple{0%{transform:scale(.6);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+@keyframes dpShimmer{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@keyframes dpStripes{to{background-position:28px 0}}
+@keyframes dpBounce{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-6px);opacity:1}}
+@keyframes dpFadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes dpPop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes dpGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.0)}50%{box-shadow:0 0 22px 2px rgba(255,255,255,.18)}}
+.dp-fade{animation:dpFadeUp .35s ease both}
+.dp-input{font-size:16px !important}
+`;
+
 function MethodLogo({ id, size = 36 }: { id: DepositMethodId; size?: number }) {
-  if (id === "easypaisa")
+  if (id === "easypaisa" || id === "jazzcash")
     return (
-      <svg width={size} height={size} viewBox="0 0 40 40">
-        <rect width="40" height="40" rx="10" fill="#1DB954" />
-        <path d="M27 21.5H14.5c.4 3 2.6 5 5.6 5 2 0 3.6-.8 4.7-2.2l2.2 1.8c-1.6 2.1-4 3.4-7 3.4-5.1 0-8.6-3.6-8.6-8.5S14.9 12.5 20 12.5c4.8 0 7.9 3.4 7.9 8 0 .4 0 .7-.1 1zM14.6 19h10.1c-.4-2.6-2.3-4-4.9-4-2.7 0-4.7 1.6-5.2 4z" fill="#fff" />
-      </svg>
-    );
-  if (id === "jazzcash")
-    return (
-      <svg width={size} height={size} viewBox="0 0 40 40">
-        <rect width="40" height="40" rx="10" fill="#E31E24" />
-        <circle cx="29" cy="11" r="4" fill="#FFD200" />
-        <path d="M22 11h4v13.5c0 4.4-2.6 6.5-6.4 6.5-2.4 0-4.3-.9-5.6-2.5l2.4-2.6c.9 1 1.9 1.6 3.1 1.6 1.6 0 2.5-1 2.5-3.1V11z" fill="#fff" />
-      </svg>
+      <span className="inline-flex items-center justify-center bg-white overflow-hidden shadow-sm flex-shrink-0" style={{ width: size, height: size, borderRadius: size * 0.26 }}>
+        <img src={id === "easypaisa" ? LOGO_EP_ICON : LOGO_JC_ICON} alt={id === "easypaisa" ? "Easypaisa" : "JazzCash"} className="w-[86%] h-[86%] object-contain" draggable={false} />
+      </span>
     );
   if (id === "trc20")
     return (
-      <svg width={size} height={size} viewBox="0 0 40 40">
+      <svg width={size} height={size} viewBox="0 0 40 40" className="flex-shrink-0">
         <circle cx="20" cy="20" r="20" fill="#26A17B" />
         <path d="M11 10.5h18v4.2h-6.8v3.1c4.6.3 8 1.3 8 2.5s-3.4 2.2-8 2.5v8.7h-4.4v-8.7c-4.6-.3-8-1.3-8-2.5s3.4-2.2 8-2.5v-3.1H11v-4.2zm6.8 9.1c-3 .2-5.2.6-5.2 1.1 0 .6 3.3 1.1 7.4 1.1s7.4-.5 7.4-1.1c0-.5-2.2-.9-5.2-1.1v2c-.7.1-1.4.1-2.2.1s-1.5 0-2.2-.1v-2z" fill="#fff" />
       </svg>
     );
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40">
+    <svg width={size} height={size} viewBox="0 0 40 40" className="flex-shrink-0">
       <circle cx="20" cy="20" r="20" fill="#1E2026" />
       <g fill="#F3BA2F">
-        <path d="M20 9l3.3 3.3-6 6-3.3-3.3z" transform="rotate(0 20 20)" />
         <path d="M20 9l6 6-3.3 3.3-6-6z" />
+        <path d="M20 9l3.3 3.3-6 6-3.3-3.3z" />
         <path d="M12.7 16.7L16 20l-3.3 3.3L9.4 20z" />
         <path d="M27.3 16.7l3.3 3.3-3.3 3.3L24 20z" />
         <path d="M20 16.7l3.3 3.3-3.3 3.3-3.3-3.3z" />
         <path d="M14 25l6 6 6-6-3.3-3.3L20 24.4l-2.7-2.7z" />
       </g>
     </svg>
+  );
+}
+
+// Big brand banner shown at the top of every payment page
+function BrandBanner({ id, title, sub }: { id: DepositMethodId; title: string; sub?: string }) {
+  const b = BRAND[id];
+  return (
+    <div className="relative overflow-hidden rounded-2xl p-4 text-white shadow-[0_10px_30px_rgba(0,0,0,0.35)]" style={{ background: b.grad }}>
+      <div className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-white/15" />
+      <div className="pointer-events-none absolute -bottom-14 -left-8 w-36 h-36 rounded-full bg-black/10" />
+      <div className="relative flex items-center gap-3">
+        <div className="h-14 px-3 rounded-xl bg-white flex items-center justify-center shadow-md" style={{ minWidth: 56 }}>
+          {b.wide ? <img src={b.wide} alt={b.name} className="h-10 max-w-[120px] object-contain" draggable={false} /> : <MethodLogo id={id} size={40} />}
+        </div>
+        <div className="min-w-0">
+          <div className="text-[17px] font-black leading-tight drop-shadow">{title}</div>
+          <div className="text-[11.5px] text-white/85 mt-0.5">{sub ?? `Pay securely with ${b.name}`}</div>
+        </div>
+      </div>
+      <div className="relative mt-3 flex items-center gap-3 text-[10.5px] font-semibold text-white/90">
+        <span className="flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5" /> Secure</span>
+        <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5" /> Fast credit</span>
+        <span className="flex items-center gap-1"><Gift className="w-3.5 h-3.5" /> +3% bonus</span>
+      </div>
+    </div>
+  );
+}
+
+// Animated loader: brand logo, spinning rings, ripple, stage text and striped progress bar
+function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; title: string; stages: string[]; duration: number }) {
+  const b = BRAND[id];
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const t = setInterval(() => {
+      const p = Math.min(99, ((Date.now() - start) / duration) * 100);
+      setProgress(p);
+    }, 120);
+    return () => clearInterval(t);
+  }, [duration]);
+  const stageIdx = Math.min(stages.length - 1, Math.floor((progress / 100) * stages.length));
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center px-6 py-16 text-center dp-fade">
+      <div className="relative w-40 h-40 flex items-center justify-center">
+        <span className="absolute inset-6 rounded-full" style={{ background: b.main, animation: "dpRipple 1.8s ease-out infinite" }} />
+        <span className="absolute inset-6 rounded-full" style={{ background: b.main, animation: "dpRipple 1.8s ease-out .9s infinite" }} />
+        <span className="absolute inset-0 rounded-full" style={{ background: `conic-gradient(from 0deg, transparent 0deg, ${b.main} 120deg, #FFD54A 200deg, transparent 260deg)`, animation: "dpSpin 1.4s linear infinite", WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px))", mask: "radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px))" }} />
+        <span className="absolute inset-3 rounded-full border-2 border-dashed border-white/25" style={{ animation: "dpSpinRev 6s linear infinite" }} />
+        <span className="absolute inset-0" style={{ animation: "dpSpin 3s linear infinite" }}>
+          <span className="absolute left-1/2 -top-1 -ml-1.5 w-3 h-3 rounded-full bg-[#FFD54A] shadow-[0_0_10px_#FFD54A]" />
+        </span>
+        <div className="relative w-20 h-20 rounded-2xl bg-white flex items-center justify-center shadow-xl" style={{ animation: "dpPulse 1.6s ease-in-out infinite" }}>
+          <MethodLogo id={id} size={64} />
+        </div>
+      </div>
+
+      <p className="mt-7 text-[16px] font-black text-white">{title}</p>
+      <p key={stageIdx} className="mt-1.5 text-[12.5px] font-semibold dp-fade" style={{ color: b.main === "#ED1C24" ? "#FF8A8F" : b.main }}>{stages[stageIdx]}</p>
+
+      <div className="mt-5 w-full max-w-[280px]">
+        <div className="relative h-3 rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full transition-[width] duration-150 ease-linear relative overflow-hidden"
+            style={{
+              width: `${progress}%`,
+              backgroundImage: `repeating-linear-gradient(45deg, rgba(255,255,255,.22) 0 7px, transparent 7px 14px), ${b.grad}`,
+              backgroundSize: "28px 28px, 100% 100%",
+              animation: "dpStripes .6s linear infinite",
+            }}
+          >
+            <span className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" style={{ animation: "dpShimmer 1.2s ease-in-out infinite" }} />
+          </div>
+        </div>
+        <div className="mt-2 flex justify-between text-[11px]">
+          <span className="text-[#9EA2A8] flex items-center gap-1">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="w-1.5 h-1.5 rounded-full bg-white" style={{ animation: `dpBounce 1s ${i * 0.15}s infinite` }} />
+            ))}
+          </span>
+          <span className="font-black text-white">{Math.floor(progress)}%</span>
+        </div>
+      </div>
+
+      <div className="mt-6 w-full max-w-[300px] space-y-2 text-left">
+        {stages.map((s, i) => (
+          <div key={s} className={`flex items-center gap-2.5 px-3 py-2 rounded-xl transition ${i <= stageIdx ? "bg-white/[0.06]" : "opacity-40"}`}>
+            {i < stageIdx ? (
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0" style={{ color: "#2BD06D" }} />
+            ) : i === stageIdx ? (
+              <span className="w-4 h-4 rounded-full border-2 border-white/20 flex-shrink-0" style={{ borderTopColor: b.main, animation: "dpSpin .8s linear infinite" }} />
+            ) : (
+              <span className="w-4 h-4 rounded-full border-2 border-white/15 flex-shrink-0" />
+            )}
+            <span className="text-[12px] text-white/90">{s}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-6 text-[11px] text-[#6F7380] flex items-center gap-1"><Lock className="w-3 h-3" /> 256-bit encrypted · Do not close this page</p>
+    </div>
   );
 }
 
@@ -657,6 +818,7 @@ function FakeQr({ seed }: { seed: string }) {
 
 function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: () => void; toast: (m: string) => void }) {
   const C = { bg: "#15131E", card: "#201D2B", card2: "#282537", border: "rgba(255,255,255,0.08)", grad: "linear-gradient(90deg, #21D9CC 0%, #BED921 100%)" };
+  const AMOUNT_COLORS = ["#21D9CC", "#3FA2FF", "#A06BFF", "#FF6FB5", "#FFB300", "#FF7A45", "#2BD06D", "#F2554F", "#FFD54A"];
   const [method, setMethod] = useState<DepositMethodId>("easypaisa");
   const [amount, setAmount] = useState<number>(500);
   const [custom, setCustom] = useState("500");
@@ -667,6 +829,8 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   const [txId, setTxId] = useState("");
   const [shot, setShot] = useState<string>("");
   const [orders, setOrders] = useState<DepositOrder[]>([]);
+  const [loadMs, setLoadMs] = useState(15000);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -674,6 +838,25 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
       if (raw) setOrders(JSON.parse(raw));
     } catch {}
   }, []);
+
+  // Keep the page width/zoom stable: lock background scroll without shifting the layout
+  useEffect(() => {
+    const body = document.body;
+    const prevOverflow = body.style.overflow;
+    const prevPad = body.style.paddingRight;
+    const sbw = window.innerWidth - document.documentElement.clientWidth;
+    body.style.overflow = "hidden";
+    if (sbw > 0) body.style.paddingRight = `${sbw}px`;
+    return () => {
+      body.style.overflow = prevOverflow;
+      body.style.paddingRight = prevPad;
+    };
+  }, []);
+
+  // Each new page starts at the top
+  useEffect(() => {
+    if (step !== "proof") scrollRef.current?.scrollTo({ top: 0 });
+  }, [step]);
 
   const saveOrders = (list: DepositOrder[]) => {
     setOrders(list);
@@ -693,6 +876,8 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   }, [step, secondsLeft]);
 
   const m = DEPOSIT_METHODS.find((x) => x.id === method)!;
+  const b = BRAND[method];
+  const isWallet = method === "easypaisa" || method === "jazzcash";
   const valid = amount >= DEPOSIT_MIN && amount <= DEPOSIT_MAX;
   const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtTime = (d: Date) => {
@@ -712,8 +897,10 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   const startDeposit = () => {
     if (!valid) return toast(`Amount must be between Rs ${DEPOSIT_MIN} and Rs ${DEPOSIT_MAX.toLocaleString()}`);
     setFromAccount("");
+    const ms = 10000 + Math.floor(Math.random() * 10000);
+    setLoadMs(ms);
     setStep("loading");
-    setTimeout(() => setStep("account"), 10000 + Math.floor(Math.random() * 10000));
+    setTimeout(() => setStep("account"), ms);
   };
 
   const submitAccount = () => {
@@ -741,108 +928,146 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   const statusColor = (s: DepositOrder["status"]) => (s === "Completed" ? "#17B15E" : s === "Rejected" ? "#F2554F" : "#FFB300");
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const ss = String(secondsLeft % 60).padStart(2, "0");
+  const timePct = (secondsLeft / 600) * 100;
 
-  const TopBar = ({ title, onBack }: { title: string; onBack: () => void }) => (
-    <div className="sticky top-0 z-10 h-12 flex items-center justify-center border-b" style={{ backgroundColor: C.card, borderColor: C.border }}>
-      <button onClick={onBack} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#E6EBF0]" aria-label="Back">
+  const TopBar = ({ title, onBack, brand }: { title: string; onBack: () => void; brand?: boolean }) => (
+    <div
+      className="sticky top-0 z-10 h-12 flex items-center justify-center border-b flex-shrink-0"
+      style={brand ? { background: b.grad, borderColor: "rgba(255,255,255,0.15)" } : { background: "linear-gradient(90deg, #1E2A3A 0%, #201D2B 50%, #2A1F35 100%)", borderColor: C.border }}
+    >
+      <button onClick={onBack} className="absolute left-2 w-9 h-9 flex items-center justify-center text-white" aria-label="Back">
         <ChevronRight className="w-5 h-5 rotate-180" />
       </button>
-      <h2 className="text-[15px] font-bold text-white">{title}</h2>
+      <h2 className="text-[15px] font-black text-white flex items-center gap-2">
+        {brand && <MethodLogo id={method} size={22} />}
+        {title}
+      </h2>
+      <button onClick={() => toast("Customer service is online 24/7")} className="absolute right-2 w-9 h-9 flex items-center justify-center text-white/90" aria-label="Help">
+        <Headphones className="w-[18px] h-[18px]" />
+      </button>
     </div>
   );
 
-  const Spinner = ({ text, sub }: { text: string; sub?: string }) => (
-    <div className="flex-1 flex flex-col items-center justify-center px-8 text-center py-24">
-      <div className="w-14 h-14 rounded-full border-4 border-[#21D9CC]/20 border-t-[#21D9CC] animate-spin" />
-      <p className="mt-5 text-[14px] font-bold text-white">{text}</p>
-      {sub && <p className="mt-1.5 text-[12px] text-[#9EA2A8]">{sub}</p>}
+  const SectionTitle = ({ icon: Icon, title, color }: { icon: typeof Wallet; title: string; color: string }) => (
+    <div className="flex items-center gap-2 mb-3">
+      <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${color}22` }}>
+        <Icon className="w-4 h-4" style={{ color }} />
+      </span>
+      <h3 className="text-[13.5px] font-black text-white">{title}</h3>
+    </div>
+  );
+
+  const StepsCard = () => (
+    <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+      <SectionTitle icon={BookOpen} title={`How to pay with ${b.name}`} color={b.main === "#ED1C24" ? "#FF6B70" : b.main} />
+      <ol className="space-y-2.5">
+        {PAY_STEPS[method].map((t, i) => (
+          <li key={t} className="flex gap-3">
+            <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black text-white flex-shrink-0 shadow" style={{ background: b.grad }}>{i + 1}</span>
+            <span className="text-[12px] leading-relaxed text-[#C9CDD3] pt-0.5">{t}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-black/80">
-      <div className="w-full max-w-md h-full overflow-y-auto flex flex-col" style={{ backgroundColor: C.bg }}>
+    <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
+      <style>{DEPOSIT_CSS}</style>
+      <div
+        ref={scrollRef}
+        className="relative w-full max-w-md h-full overflow-y-auto overflow-x-hidden flex flex-col md:border-x md:border-white/10"
+        style={{ background: "radial-gradient(120% 50% at 50% 0%, #1F2B3D 0%, #15131E 55%)" }}
+      >
         {step === "form" && (
           <>
             <TopBar title="Deposit" onBack={onClose} />
-            <div className="p-3 space-y-3.5 pb-8">
+            <div className="p-3 space-y-3.5 pb-10 dp-fade">
               {/* Balance */}
-              <div className="relative overflow-hidden rounded-2xl p-4 bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)]">
-                <div className="pointer-events-none absolute -top-10 -right-8 w-32 h-32 rounded-full bg-white/10" />
-                <div className="relative flex items-center gap-1.5 text-white/85 text-[12px]">
-                  <Wallet className="w-4 h-4" /> Balance
+              <div className="relative overflow-hidden rounded-2xl p-4 shadow-[0_10px_30px_rgba(33,217,204,0.25)]" style={{ background: "linear-gradient(135deg, #21D9CC 0%, #1A9FD6 50%, #6B4DFF 100%)" }}>
+                <div className="pointer-events-none absolute -top-10 -right-8 w-36 h-36 rounded-full bg-white/15" />
+                <div className="pointer-events-none absolute -bottom-12 left-10 w-32 h-32 rounded-full bg-[#FFD54A]/20" />
+                <div className="relative flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-white/90 text-[12px] font-semibold">
+                    <Wallet className="w-4 h-4" /> Total balance
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold text-white">PKR</span>
                 </div>
                 <div className="relative mt-1.5 flex items-center gap-2">
-                  <span className="text-[26px] font-black text-white"><span className="text-base mr-1">Rs</span>{money(balance)}</span>
-                  <button onClick={() => toast("Balance refreshed")} className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center" aria-label="Refresh">
+                  <span className="text-[28px] font-black text-white drop-shadow"><span className="text-base mr-1">Rs</span>{money(balance)}</span>
+                  <button onClick={() => toast("Balance refreshed")} className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center" aria-label="Refresh">
                     <RefreshCw className="w-3.5 h-3.5 text-white" />
                   </button>
+                </div>
+                <div className="relative mt-3 flex gap-2">
+                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Gift className="w-3 h-3 text-[#FFD54A]" /> 3% bonus on every deposit</span>
+                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Zap className="w-3 h-3 text-[#FFD54A]" /> Fast</span>
                 </div>
               </div>
 
               {/* Payment methods */}
-              <div className="grid grid-cols-4 gap-2">
-                {DEPOSIT_METHODS.map((pm) => {
-                  const active = pm.id === method;
-                  return (
-                    <button
-                      key={pm.id}
-                      onClick={() => setMethod(pm.id)}
-                      className={`relative py-2.5 rounded-xl border flex flex-col items-center gap-1.5 transition active:scale-95 ${active ? "border-[#21D9CC] bg-[#21D9CC]/10 shadow-[0_0_12px_rgba(33,217,204,0.25)]" : ""}`}
-                      style={active ? undefined : { backgroundColor: C.card, borderColor: C.border }}
-                    >
-                      <MethodLogo id={pm.id} />
-                      <span className={`text-[10px] font-bold leading-tight ${active ? "text-white" : "text-[#9EA2A8]"}`}>{pm.label}</span>
-                      <span className="absolute -top-1.5 -right-1 text-[8px] font-black px-1 rounded bg-[#F2554F] text-white">+3%</span>
-                    </button>
-                  );
-                })}
+              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <SectionTitle icon={CreditCard} title="Payment method" color="#3FA2FF" />
+                <div className="grid grid-cols-4 gap-2">
+                  {DEPOSIT_METHODS.map((pm) => {
+                    const active = pm.id === method;
+                    const pb = BRAND[pm.id];
+                    return (
+                      <button
+                        key={pm.id}
+                        onClick={() => setMethod(pm.id)}
+                        className="relative pt-3 pb-2 rounded-xl border flex flex-col items-center gap-1.5 transition active:scale-95"
+                        style={active ? { background: pb.soft, borderColor: pb.main, boxShadow: `0 0 14px ${pb.soft}` } : { backgroundColor: C.card2, borderColor: C.border }}
+                      >
+                        <MethodLogo id={pm.id} size={38} />
+                        <span className={`text-[10px] font-bold leading-tight ${active ? "text-white" : "text-[#9EA2A8]"}`}>{pm.label}</span>
+                        <span className="absolute -top-1.5 -right-1 text-[8px] font-black px-1 rounded bg-gradient-to-r from-[#FF5C5C] to-[#FF9A3C] text-white">+3%</span>
+                        {active && <CheckCircle2 className="absolute top-1 left-1 w-3.5 h-3.5" style={{ color: pb.main }} />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Channel */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <div className="flex items-center gap-2 mb-2.5">
-                  <span className="w-1 h-4 rounded-full" style={{ background: C.grad }} />
-                  <h3 className="text-[13px] font-black text-white">Select channel</h3>
-                </div>
-                <div className="p-3 rounded-xl border border-[#21D9CC] bg-[#21D9CC]/10 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <MethodLogo id={method} size={28} />
-                    <div>
-                      <div className="text-[13px] font-bold text-white">Smart pick</div>
-                      <div className="text-[10.5px] text-[#9EA2A8]">Auto assigned · Balance {DEPOSIT_MIN} - {DEPOSIT_MAX.toLocaleString()}</div>
-                    </div>
+              {/* Selected method + smart pick */}
+              <div className="relative overflow-hidden rounded-2xl p-3.5 text-white" style={{ background: b.grad }}>
+                <div className="pointer-events-none absolute -top-10 -right-6 w-28 h-28 rounded-full bg-white/15" />
+                <div className="relative flex items-center gap-3">
+                  <div className="h-12 px-2.5 rounded-xl bg-white flex items-center justify-center shadow" style={{ minWidth: 48 }}>
+                    {b.wide ? <img src={b.wide} alt={b.name} className="h-8 max-w-[96px] object-contain" draggable={false} /> : <MethodLogo id={method} size={34} />}
                   </div>
-                  <CheckCircle2 className="w-5 h-5 text-[#21D9CC]" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[14px] font-black flex items-center gap-1.5">Smart pick <Sparkles className="w-3.5 h-3.5 text-[#FFE680]" /></div>
+                    <div className="text-[11px] text-white/85">{b.name} channel auto assigned · Rs {DEPOSIT_MIN} - {DEPOSIT_MAX.toLocaleString()}</div>
+                  </div>
+                  <CheckCircle2 className="w-6 h-6 text-white" />
                 </div>
               </div>
 
               {/* Amount */}
               <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="w-1 h-4 rounded-full" style={{ background: C.grad }} />
-                  <h3 className="text-[13px] font-black text-white">Deposit amount</h3>
-                </div>
+                <SectionTitle icon={DollarSign} title="Deposit amount" color="#FFB300" />
                 <div className="grid grid-cols-3 gap-2">
-                  {DEPOSIT_AMOUNTS.map((a) => {
+                  {DEPOSIT_AMOUNTS.map((a, i) => {
                     const active = a === amount;
+                    const col = AMOUNT_COLORS[i % AMOUNT_COLORS.length];
                     return (
                       <button
                         key={a}
                         onClick={() => { setAmount(a); setCustom(String(a)); }}
-                        className={`py-2.5 rounded-xl border transition active:scale-95 ${active ? "border-transparent text-[#15131E]" : "text-white"}`}
-                        style={active ? { background: C.grad } : { backgroundColor: C.card2, borderColor: C.border }}
+                        className="relative py-2.5 rounded-xl border transition active:scale-95 overflow-hidden"
+                        style={active ? { background: `linear-gradient(135deg, ${col} 0%, ${col}AA 100%)`, borderColor: col, boxShadow: `0 4px 14px ${col}55` } : { backgroundColor: C.card2, borderColor: `${col}40` }}
                       >
-                        <div className="text-[14px] font-black">
+                        <div className={`text-[15px] font-black ${active ? "text-[#15131E]" : "text-white"}`}>
                           <span className="text-[10px] mr-0.5">Rs</span>{a >= 1000 ? `${a / 1000}K` : a}
                         </div>
-                        <div className={`text-[9.5px] font-semibold ${active ? "text-[#15131E]/75" : "text-[#F2554F]"}`}>+3% Rs {Math.round(a * DEPOSIT_BONUS)}</div>
+                        <div className="text-[9.5px] font-bold" style={{ color: active ? "rgba(21,19,30,0.75)" : col }}>+3% Rs {Math.round(a * DEPOSIT_BONUS)}</div>
                       </button>
                     );
                   })}
                 </div>
-                <div className="mt-3 flex items-center gap-2 px-3 h-11 rounded-xl border" style={{ backgroundColor: C.card2, borderColor: valid || !custom ? C.border : "#F2554F" }}>
-                  <span className="text-[14px] font-black text-[#21D9CC]">Rs</span>
+                <div className="mt-3 flex items-center gap-2 px-3 h-12 rounded-xl border-2 transition" style={{ backgroundColor: C.card2, borderColor: valid || !custom ? "rgba(33,217,204,0.35)" : "#F2554F" }}>
+                  <span className="text-[15px] font-black text-[#21D9CC]">Rs</span>
                   <input
                     inputMode="numeric"
                     value={custom}
@@ -852,7 +1077,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                       setAmount(Number(v) || 0);
                     }}
                     placeholder={`${DEPOSIT_MIN} - ${DEPOSIT_MAX.toLocaleString()}`}
-                    className="flex-1 bg-transparent outline-none text-[14px] font-bold text-white placeholder:text-[#6F7380] placeholder:font-normal"
+                    className="dp-input flex-1 min-w-0 bg-transparent outline-none font-bold text-white placeholder:text-[#6F7380] placeholder:font-normal"
                   />
                   {custom && (
                     <button onClick={() => { setCustom(""); setAmount(0); }} aria-label="Clear">
@@ -860,76 +1085,78 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                     </button>
                   )}
                 </div>
-                <div className="mt-2 flex justify-between text-[11px]">
-                  <span className="text-[#9EA2A8]">Range: Rs {DEPOSIT_MIN} - {DEPOSIT_MAX.toLocaleString()}</span>
-                  {valid && <span className="font-bold text-[#F2554F]">Bonus +Rs {money(amount * DEPOSIT_BONUS)}</span>}
+                <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                  <div className="py-2 rounded-lg bg-[#3FA2FF]/10"><div className="text-[10px] text-[#9EA2A8]">Amount</div><div className="text-[12px] font-black text-[#3FA2FF]">Rs {valid ? amount.toLocaleString() : 0}</div></div>
+                  <div className="py-2 rounded-lg bg-[#FF5C5C]/10"><div className="text-[10px] text-[#9EA2A8]">Bonus 3%</div><div className="text-[12px] font-black text-[#FF6B6B]">+Rs {valid ? money(amount * DEPOSIT_BONUS) : "0.00"}</div></div>
+                  <div className="py-2 rounded-lg bg-[#2BD06D]/10"><div className="text-[10px] text-[#9EA2A8]">You get</div><div className="text-[12px] font-black text-[#2BD06D]">Rs {valid ? money(amount * (1 + DEPOSIT_BONUS)) : "0.00"}</div></div>
                 </div>
+                {!valid && custom && <p className="mt-2 text-[11px] text-[#F2554F]">Enter an amount between Rs {DEPOSIT_MIN} and Rs {DEPOSIT_MAX.toLocaleString()}</p>}
                 <button
                   onClick={startDeposit}
                   disabled={!valid}
-                  className="mt-3.5 w-full py-3 rounded-full text-[14px] font-black text-[#15131E] shadow-[0_6px_20px_rgba(33,217,204,0.3)] active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none"
+                  className="relative overflow-hidden mt-3.5 w-full py-3.5 rounded-full text-[15px] font-black text-[#15131E] shadow-[0_8px_22px_rgba(33,217,204,0.35)] active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none"
                   style={{ background: C.grad }}
                 >
-                  Deposit {valid ? `Rs ${amount.toLocaleString()}` : ""}
+                  <span className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-white/50 to-transparent" style={{ animation: "dpShimmer 2.2s ease-in-out infinite" }} />
+                  <span className="relative">Deposit {valid ? `Rs ${amount.toLocaleString()}` : ""}</span>
                 </button>
               </div>
 
+              {/* How to pay */}
+              <StepsCard />
+
               {/* Instructions */}
               <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <div className="flex items-center gap-2 mb-2.5">
-                  <span className="w-1 h-4 rounded-full" style={{ background: C.grad }} />
-                  <h3 className="text-[13px] font-black text-white">Recharge instructions</h3>
-                </div>
-                <ul className="space-y-2 text-[11.5px] leading-relaxed text-[#9EA2A8]">
-                  {[
-                    "If the transfer time is up, please fill out the deposit form again.",
-                    "The transfer amount must match the order you created, otherwise the money cannot be credited successfully.",
-                    "If you transfer the wrong amount, our company will not be responsible for the lost amount.",
-                    "Note: do not cancel the deposit order after the money has been transferred.",
-                    "Each order number can only be paid once. Do not save the QR code and pay again.",
-                  ].map((t) => (
-                    <li key={t} className="flex gap-2">
-                      <span className="mt-1.5 w-1.5 h-1.5 rotate-45 bg-[#21D9CC] flex-shrink-0" />
-                      <span>{t}</span>
-                    </li>
+                <SectionTitle icon={Info} title="Recharge instructions" color="#FF6B6B" />
+                <div className="grid grid-cols-2 gap-2">
+                  {DEPOSIT_RULES.map((r) => (
+                    <div key={r.title} className="p-2.5 rounded-xl border-l-[3px]" style={{ background: `${r.color}12`, borderColor: r.color }}>
+                      <div className="text-[11.5px] font-black" style={{ color: r.color }}>{r.title}</div>
+                      <div className="mt-1 text-[10.5px] leading-snug text-[#B4B8BF]">{r.text}</div>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </div>
 
               {/* History */}
               <div>
-                <div className="flex items-center gap-2 mb-2.5 px-0.5">
-                  <span className="w-1 h-4 rounded-full" style={{ background: C.grad }} />
-                  <h3 className="text-[13px] font-black text-white">Deposit history</h3>
-                </div>
+                <div className="px-0.5"><SectionTitle icon={History} title="Deposit history" color="#A06BFF" /></div>
                 {orders.length === 0 ? (
-                  <div className="py-10 rounded-2xl border text-center text-[12px] text-[#6F7380]" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                    No data
+                  <div className="py-10 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                    <Receipt className="w-9 h-9 mx-auto text-[#A06BFF]/50" />
+                    <div className="mt-2 text-[12px] text-[#6F7380]">No deposit records yet</div>
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {orders.map((o) => (
-                      <div key={o.orderNo} className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                        <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
-                          <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-[#15131E]" style={{ background: C.grad }}>Deposit</span>
-                          <span className="text-[13px] font-bold" style={{ color: statusColor(o.status) }}>{o.status}</span>
-                        </div>
-                        <div className="pt-2.5 space-y-2 text-[12px]">
-                          <div className="flex justify-between"><span className="text-[#9EA2A8]">Order amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-[#9EA2A8]">Type</span>
-                            <span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={o.method} size={16} />{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span>
+                    {orders.map((o) => {
+                      const ob = BRAND[o.method];
+                      return (
+                        <div key={o.orderNo} className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                          <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: ob.grad }} />
+                          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+                            <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: ob.grad }}>Deposit</span>
+                            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(o.status), background: `${statusColor(o.status)}1F` }}>
+                              <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(o.status), animation: o.status === "Processing" ? "dpPulse 1s infinite" : undefined }} />
+                              {o.status}
+                            </span>
                           </div>
-                          <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-[#9EA2A8]">Order number</span>
-                            <button onClick={() => copy(o.orderNo, "Order number copied")} className="flex items-center gap-1 text-white font-mono text-[11px]">
-                              {o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" />
-                            </button>
+                          <div className="pt-2.5 space-y-2 text-[12px]">
+                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Order amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-[#9EA2A8]">Type</span>
+                              <span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={o.method} size={18} />{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span>
+                            </div>
+                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-[#9EA2A8]">Order number</span>
+                              <button onClick={() => copy(o.orderNo, "Order number copied")} className="flex items-center gap-1 text-white font-mono text-[11px]">
+                                {o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" />
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -939,59 +1166,101 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
 
         {step === "loading" && (
           <>
-            <TopBar title="Deposit" onBack={() => setStep("form")} />
-            <Spinner text="Connecting to payment channel…" sub="Please wait, this can take a few seconds. Do not close this page." />
+            <TopBar title={b.name} onBack={() => setStep("form")} brand />
+            <DepositLoader
+              id={method}
+              duration={loadMs}
+              title={`Connecting to ${b.name}`}
+              stages={["Creating secure session", `Finding a ${b.name} channel`, "Assigning receiving account", "Preparing your order"]}
+            />
           </>
         )}
 
         {step === "account" && (
           <>
-            <TopBar title="Payment details" onBack={() => setStep("form")} />
-            <div className="p-3 space-y-3.5">
-              <div className="p-4 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <MethodLogo id={method} size={44} />
-                <div className="mt-2 text-[12px] text-[#9EA2A8]">Deposit amount</div>
-                <div className="text-[26px] font-black text-white"><span className="text-base mr-1 text-[#21D9CC]">Rs</span>{money(amount)}</div>
-                <div className="text-[11px] font-bold text-[#F2554F]">Bonus +Rs {money(amount * DEPOSIT_BONUS)}</div>
+            <TopBar title={b.name} onBack={() => setStep("form")} brand />
+            <div className="p-3 space-y-3.5 pb-10 dp-fade">
+              <BrandBanner id={method} title={`Deposit with ${b.name}`} sub="Step 1 of 3 · Enter your sending account" />
+
+              {/* Progress steps */}
+              <div className="flex items-center gap-1.5 px-1">
+                {["Account", "Pay", "Confirm"].map((s, i) => (
+                  <div key={s} className="flex-1">
+                    <div className="h-1.5 rounded-full" style={{ background: i === 0 ? b.grad : "rgba(255,255,255,0.1)" }} />
+                    <div className={`mt-1 text-[10px] font-bold ${i === 0 ? "text-white" : "text-[#6F7380]"}`}>{i + 1}. {s}</div>
+                  </div>
+                ))}
               </div>
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <label className="text-[12px] font-bold text-white">{m.accountLabel}</label>
-                <p className="text-[11px] text-[#9EA2A8] mt-0.5">Enter the account you will send the payment from.</p>
-                <input
-                  value={fromAccount}
-                  onChange={(e) => setFromAccount(method === "easypaisa" || method === "jazzcash" ? e.target.value.replace(/\D/g, "").slice(0, 11) : e.target.value.trim())}
-                  inputMode={method === "easypaisa" || method === "jazzcash" ? "numeric" : "text"}
-                  placeholder={method === "easypaisa" || method === "jazzcash" ? "03XXXXXXXXX" : "Wallet address"}
-                  className="mt-3 w-full h-11 px-3 rounded-xl border bg-[#282537] text-[14px] text-white outline-none focus:border-[#21D9CC] placeholder:text-[#6F7380]"
-                  style={{ borderColor: C.border }}
-                />
-                <button onClick={submitAccount} className="mt-4 w-full py-3 rounded-full text-[14px] font-black text-[#15131E] active:scale-[0.98] transition" style={{ background: C.grad }}>
+
+              <div className="p-4 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: b.main + "55" }}>
+                <div className="text-[12px] text-[#9EA2A8]">Deposit amount</div>
+                <div className="text-[30px] font-black text-white"><span className="text-base mr-1" style={{ color: b.main === "#ED1C24" ? "#FF6B70" : b.main }}>Rs</span>{money(amount)}</div>
+                <div className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-[#FF5C5C]/15 text-[11px] font-bold text-[#FF6B6B]"><Gift className="w-3 h-3" /> Bonus +Rs {money(amount * DEPOSIT_BONUS)}</div>
+              </div>
+
+              <div className="p-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <label className="text-[13px] font-black text-white flex items-center gap-2"><Smartphone className="w-4 h-4" style={{ color: b.main === "#ED1C24" ? "#FF6B70" : b.main }} /> {m.accountLabel}</label>
+                <p className="text-[11px] text-[#9EA2A8] mt-1">Enter the {b.name} account you will send the payment from. It must match the sender on your receipt.</p>
+                <div className="mt-3 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#282537] focus-within:border-white/40 transition" style={{ borderColor: b.main + "66" }}>
+                  <MethodLogo id={method} size={24} />
+                  <input
+                    value={fromAccount}
+                    onChange={(e) => setFromAccount(isWallet ? e.target.value.replace(/\D/g, "").slice(0, 11) : e.target.value.trim())}
+                    inputMode={isWallet ? "numeric" : "text"}
+                    placeholder={isWallet ? "03XXXXXXXXX" : "Wallet address"}
+                    className="dp-input flex-1 min-w-0 bg-transparent text-white outline-none placeholder:text-[#6F7380]"
+                  />
+                </div>
+                <button onClick={submitAccount} className="mt-4 w-full py-3.5 rounded-full text-[15px] font-black text-white active:scale-[0.98] transition shadow-lg" style={{ background: b.grad }}>
                   Submit
                 </button>
               </div>
+
+              <StepsCard />
             </div>
           </>
         )}
 
         {(step === "qr" || step === "proof") && (
           <>
-            <TopBar title="Scan to pay" onBack={() => setStep("form")} />
-            <div className="p-3 space-y-3.5 pb-8">
-              <div className="p-4 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <div className="flex items-center justify-center gap-2">
-                  <MethodLogo id={method} size={24} />
-                  <span className="text-[13px] font-bold text-white">{m.label}</span>
-                </div>
-                <div className="mt-3 text-[11px] text-[#9EA2A8]">Send exactly</div>
-                <button onClick={() => copy(String(amount), "Amount copied")} className="inline-flex items-center gap-1.5 text-[28px] font-black text-[#FFB300]">
+            <TopBar title={b.name} onBack={() => setStep("form")} brand />
+            <div className="p-3 space-y-3.5 pb-10 dp-fade">
+              <BrandBanner id={method} title={`Scan & pay with ${b.name}`} sub="Step 2 of 3 · Send the exact amount" />
+
+              <div className="flex items-center gap-1.5 px-1">
+                {["Account", "Pay", "Confirm"].map((s, i) => (
+                  <div key={s} className="flex-1">
+                    <div className="h-1.5 rounded-full" style={{ background: i <= 1 ? b.grad : "rgba(255,255,255,0.1)" }} />
+                    <div className={`mt-1 text-[10px] font-bold ${i <= 1 ? "text-white" : "text-[#6F7380]"}`}>{i + 1}. {s}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-4 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: b.main + "55" }}>
+                <div className="text-[11px] text-[#9EA2A8]">Send exactly</div>
+                <button onClick={() => copy(String(amount), "Amount copied")} className="inline-flex items-center gap-1.5 text-[30px] font-black text-[#FFB300]">
                   Rs {money(amount)} <Copy className="w-4 h-4 text-[#9EA2A8]" />
                 </button>
-                <div className="mx-auto mt-3 w-52 h-52 p-2.5 rounded-2xl bg-white shadow-[0_0_24px_rgba(33,217,204,0.25)]">
-                  {m.qrImage ? <img src={m.qrImage} alt="Payment QR" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />}
+
+                <div className="relative mx-auto mt-3 w-56 h-56 p-[3px] rounded-[22px]" style={{ background: b.grad, animation: "dpGlow 2.4s ease-in-out infinite" }}>
+                  <div className="relative w-full h-full rounded-[19px] bg-white p-3">
+                    {m.qrImage ? <img src={m.qrImage} alt="Payment QR" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />}
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <div className="p-1 rounded-xl bg-white shadow"><MethodLogo id={method} size={38} /></div>
+                    </div>
+                  </div>
                 </div>
-                <div className={`mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold ${secondsLeft < 60 ? "bg-[#F2554F]/15 text-[#F2554F]" : "bg-[#21D9CC]/10 text-[#21D9CC]"}`}>
-                  <Clock className="w-3.5 h-3.5" /> Expires in {mm}:{ss}
+
+                {/* Countdown */}
+                <div className="mt-3.5 mx-auto max-w-[240px]">
+                  <div className={`flex items-center justify-center gap-1.5 text-[13px] font-black ${secondsLeft < 60 ? "text-[#F2554F]" : "text-white"}`}>
+                    <Clock className="w-4 h-4" /> Expires in {mm}:{ss}
+                  </div>
+                  <div className="mt-1.5 h-2 rounded-full bg-white/10 overflow-hidden">
+                    <div className="h-full rounded-full transition-[width] duration-1000 ease-linear" style={{ width: `${timePct}%`, background: secondsLeft < 60 ? "#F2554F" : b.grad }} />
+                  </div>
                 </div>
+
                 <div className="mt-4 space-y-2 text-[12px] text-left">
                   {([
                     ["Account name", m.receiveName],
@@ -999,7 +1268,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                     ["Order number", orderNo],
                     ["Your account", fromAccount],
                   ] as [string, string][]).map(([k, v]) => (
-                    <div key={k} className="flex justify-between items-center px-3 py-2 rounded-lg bg-[#282537]">
+                    <div key={k} className="flex justify-between items-center px-3 py-2.5 rounded-xl bg-[#282537] border-l-[3px]" style={{ borderColor: b.main }}>
                       <span className="text-[#9EA2A8]">{k}</span>
                       <button onClick={() => copy(v, `${k} copied`)} className="flex items-center gap-1 text-white font-semibold max-w-[60%] truncate">
                         <span className="truncate">{v}</span><Copy className="w-3 h-3 text-[#9EA2A8] flex-shrink-0" />
@@ -1007,57 +1276,70 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-[11px] text-[#F2554F]">Send the exact amount only. No more, no less. This QR is valid for this order only.</p>
-                <button onClick={() => setStep("proof")} className="mt-4 w-full py-3 rounded-full text-[14px] font-black text-[#15131E] active:scale-[0.98] transition" style={{ background: C.grad }}>
+                <div className="mt-3 p-2.5 rounded-xl bg-[#F2554F]/10 border border-[#F2554F]/30 text-[11px] text-[#FF8A85] text-left flex gap-2">
+                  <Info className="w-4 h-4 flex-shrink-0 mt-px" />
+                  <span>Send the exact amount only, no more and no less. This QR is valid for this order only and expires in 10 minutes.</span>
+                </div>
+                <button onClick={() => setStep("proof")} className="mt-4 w-full py-3.5 rounded-full text-[15px] font-black text-white active:scale-[0.98] transition shadow-lg" style={{ background: b.grad }}>
                   I paid
                 </button>
               </div>
+
+              <StepsCard />
             </div>
 
             {step === "proof" && (
-              <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70">
-                <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5" style={{ backgroundColor: C.card }}>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-[15px] font-black text-white">Payment proof</h3>
-                    <button onClick={() => setStep("qr")} className="w-8 h-8 rounded-full bg-[#282537] flex items-center justify-center" aria-label="Close">
-                      <X className="w-4 h-4 text-[#9EA2A8]" />
+              <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/75">
+                <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden dp-fade" style={{ backgroundColor: C.card }}>
+                  <div className="relative px-5 py-4 flex items-center gap-3 text-white" style={{ background: b.grad }}>
+                    <MethodLogo id={method} size={34} />
+                    <div className="flex-1">
+                      <h3 className="text-[15px] font-black">Payment proof</h3>
+                      <div className="text-[11px] text-white/85">Step 3 of 3 · {b.name} · Rs {money(amount)}</div>
+                    </div>
+                    <button onClick={() => setStep("qr")} className="w-8 h-8 rounded-full bg-black/20 flex items-center justify-center" aria-label="Close">
+                      <X className="w-4 h-4 text-white" />
                     </button>
                   </div>
-                  <div>
-                    <label className="text-[12px] font-bold text-white">Transaction ID</label>
-                    <input
-                      value={txId}
-                      onChange={(e) => setTxId(e.target.value.trim())}
-                      placeholder="Enter transaction ID / TID"
-                      className="mt-1.5 w-full h-11 px-3 rounded-xl border bg-[#282537] text-[14px] text-white outline-none focus:border-[#21D9CC] placeholder:text-[#6F7380]"
-                      style={{ borderColor: C.border }}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[12px] font-bold text-white">Payment screenshot</label>
-                    <label className="mt-1.5 flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed border-[#21D9CC]/40 bg-[#282537] cursor-pointer overflow-hidden">
-                      {shot ? (
-                        <img src={shot} alt="Payment screenshot" className="w-full h-full object-contain" />
-                      ) : (
-                        <>
-                          <Download className="w-6 h-6 text-[#21D9CC] rotate-180" />
-                          <span className="mt-1.5 text-[12px] text-[#9EA2A8]">Tap to upload screenshot</span>
-                        </>
-                      )}
+                  <div className="p-5 space-y-3.5">
+                    <div>
+                      <label className="text-[12px] font-bold text-white">Transaction ID (TID)</label>
                       <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) setShot(URL.createObjectURL(f));
-                        }}
+                        value={txId}
+                        onChange={(e) => setTxId(e.target.value.trim())}
+                        placeholder={`Enter ${b.name} transaction ID`}
+                        className="dp-input mt-1.5 w-full h-12 px-3 rounded-xl border-2 bg-[#282537] text-white outline-none placeholder:text-[#6F7380]"
+                        style={{ borderColor: b.main + "55" }}
                       />
-                    </label>
+                    </div>
+                    <div>
+                      <label className="text-[12px] font-bold text-white">Payment screenshot</label>
+                      <label className="mt-1.5 flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed bg-[#282537] cursor-pointer overflow-hidden" style={{ borderColor: b.main + "77" }}>
+                        {shot ? (
+                          <img src={shot} alt="Payment screenshot" className="w-full h-full object-contain" />
+                        ) : (
+                          <>
+                            <span className="w-11 h-11 rounded-full flex items-center justify-center" style={{ background: b.soft }}>
+                              <Download className="w-5 h-5 rotate-180" style={{ color: b.main === "#ED1C24" ? "#FF6B70" : b.main }} />
+                            </span>
+                            <span className="mt-2 text-[12px] text-[#9EA2A8]">Tap to upload your {b.name} receipt</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) setShot(URL.createObjectURL(f));
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <button onClick={submitProof} className="w-full py-3.5 rounded-full text-[15px] font-black text-white active:scale-[0.98] transition shadow-lg" style={{ background: b.grad }}>
+                      Submit
+                    </button>
                   </div>
-                  <button onClick={submitProof} className="w-full py-3 rounded-full text-[14px] font-black text-[#15131E] active:scale-[0.98] transition" style={{ background: C.grad }}>
-                    Submit
-                  </button>
                 </div>
               </div>
             )}
@@ -1066,24 +1348,38 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
 
         {step === "submitting" && (
           <>
-            <TopBar title="Deposit" onBack={() => {}} />
-            <Spinner text="Submitting your payment…" sub="Please do not close this page." />
+            <TopBar title={b.name} onBack={() => {}} brand />
+            <DepositLoader
+              id={method}
+              duration={10000}
+              title="Submitting your payment"
+              stages={["Uploading screenshot", "Verifying transaction ID", "Matching your order", "Sending for confirmation"]}
+            />
           </>
         )}
 
         {step === "done" && (
           <>
-            <TopBar title="Deposit" onBack={() => setStep("form")} />
-            <div className="flex-1 flex flex-col items-center justify-center px-8 text-center py-20">
-              <div className="w-20 h-20 rounded-full bg-[#17B15E]/15 flex items-center justify-center">
-                <CheckCircle2 className="w-11 h-11 text-[#17B15E]" />
+            <TopBar title={b.name} onBack={() => setStep("form")} brand />
+            <div className="flex-1 flex flex-col items-center justify-center px-6 text-center py-16 dp-fade">
+              <div className="relative w-28 h-28 flex items-center justify-center">
+                <span className="absolute inset-0 rounded-full bg-[#2BD06D]/25" style={{ animation: "dpRipple 1.8s ease-out infinite" }} />
+                <div className="relative w-24 h-24 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(43,208,109,0.45)]" style={{ background: "linear-gradient(135deg, #2BD06D, #0E9F4F)", animation: "dpPop .6s ease both" }}>
+                  <Check className="w-12 h-12 text-white" strokeWidth={3} />
+                </div>
               </div>
-              <h3 className="mt-5 text-[17px] font-black text-white">Order submitted</h3>
+              <h3 className="mt-6 text-[19px] font-black text-white">Order submitted</h3>
               <p className="mt-2 text-[12.5px] text-[#9EA2A8] leading-relaxed">
                 Your order will be confirmed shortly. It can take 5 minutes to 2 hours.
               </p>
-              <div className="mt-3 text-[11px] font-mono text-[#6F7380]">Order: {orderNo}</div>
-              <button onClick={() => setStep("form")} className="mt-6 w-full py-3 rounded-full text-[14px] font-black text-[#15131E]" style={{ background: C.grad }}>
+              <div className="mt-5 w-full p-4 rounded-2xl border text-left space-y-2 text-[12px]" style={{ backgroundColor: C.card, borderColor: C.border }}>
+                <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Method</span><span className="flex items-center gap-1.5 text-white font-bold"><MethodLogo id={method} size={18} />{b.name}</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(amount)}</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Bonus</span><span className="font-black text-[#FF6B6B]">+Rs {money(amount * DEPOSIT_BONUS)}</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Status</span><span className="font-black text-[#FFB300]">Processing</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Order</span><span className="font-mono text-white text-[11px]">{orderNo}</span></div>
+              </div>
+              <button onClick={() => setStep("form")} className="mt-6 w-full py-3.5 rounded-full text-[15px] font-black text-[#15131E] shadow-[0_8px_22px_rgba(33,217,204,0.35)]" style={{ background: C.grad }}>
                 Back to deposit
               </button>
             </div>
