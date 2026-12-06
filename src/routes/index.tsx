@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsPage } from "@/components/SettingsPage";
+import { SupportCenter } from "@/components/SupportCenter";
 import { getBonusConfig, firstDepositBonusFor, hasDeposited, recordBet, recordWin, remainingWager, getWager, isRiskFlagged, getRiskIncidents, settleLossBonus } from "@/lib/bonus-engine";
 import {
   Volume2,
@@ -4124,7 +4125,7 @@ export function WinzoApp() {
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [language, setLanguage] = useState("English");
   useUrdu(language.includes("Urdu"));
-  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about" | "settings";
+  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about" | "settings" | "support";
   const [accountPage, _setAccountPage] = useState<AccountPage | null>(null);
   const aviatorBetId = useRef<string | null>(null);
 
@@ -5484,7 +5485,7 @@ export function WinzoApp() {
                   { label: "Settings", icon: Settings, action: () => setAccountPage("settings") },
                   { label: "Feedback", icon: MessageSquare, action: () => setShowSupportModal(true) },
                   { label: "Announcement", icon: Megaphone, action: () => setAccountPage("notify") },
-                  { label: "Customer Service", icon: Headphones, action: () => setShowSupportModal(true) },
+                  { label: "Customer Service", icon: Headphones, action: () => setAccountPage("support") },
                   { label: "Beginner's Guide", icon: BookOpen, action: () => setAccountPage("guide") },
                   { label: "About Us", icon: Info, action: () => setAccountPage("about") },
                 ].map((item) => (
@@ -5661,6 +5662,19 @@ export function WinzoApp() {
         />
       )}
 
+      {accountPage === "support" && user && (
+        <SupportCenter
+          phone={user.phone}
+          uid={profile.uid || "guest"}
+          nickname={profile.nickname}
+          setPassword={(p, pw) => {
+            const all = readAccounts();
+            if (all[p]) { all[p] = { ...all[p], password: pw }; writeAccounts(all); }
+          }}
+          toast={triggerToast}
+          onClose={() => setAccountPage(null)}
+        />
+      )}
       {accountPage === "settings" && user && (
         <SettingsPage
           phone={user.phone}
