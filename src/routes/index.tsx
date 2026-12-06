@@ -2604,6 +2604,8 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
     }, wait);
   };
 
+  const isLogin = mode === "login";
+
   return (
     <div className="min-h-screen w-full bg-[#0B0A10]">
       <div className="relative mx-auto w-full max-w-md min-h-screen text-[#E6EBF0] font-sans antialiased md:border-x md:border-white/10" style={{ backgroundColor: "#15131E" }}>
