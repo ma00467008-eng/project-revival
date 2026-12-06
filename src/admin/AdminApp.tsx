@@ -76,6 +76,36 @@ const POPUPS_KEY = "winzo_admin_popups";
 const GIFT_CODES_KEY = "winzo_admin_gift_codes";
 const GAMES_CONFIG_KEY = "winzo_admin_games_config";
 
+// Reads a picture from the gallery and shrinks it so it fits in browser storage
+function imageFileToDataUrl(file: File, maxW: number, type: "image/jpeg" | "image/png" = "image/jpeg"): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        const ctx = c.getContext("2d");
+        if (!ctx) return reject(new Error("no canvas"));
+        if (type === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL(type, 0.85));
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// IDs of the old demo records, removed automatically so only real data shows
+const DEMO_IDS = new Set(["DEP-9081", "DEP-9080", "DEP-9079", "DEP-9078", "WTH-4412", "WTH-4411", "WTH-4410", "WTH-4409", "gc1", "gc2", "gc3", "pop1", "pop2", "pop3"]);
+const DEMO_PHONES = new Set(["03001234567", "03129876543", "03334567890", "03215554321"]);
+const stripDemo = <T extends { id: string }>(list: T[]) => list.filter((x) => !DEMO_IDS.has(x.id));
+
 type AdminSection =
   | "Dashboard"
   | "Users"
@@ -196,76 +226,29 @@ const DEFAULT_GAMES: GameItem[] = [
   { id: "g10", name: "Teen Patti Pro", category: "PVC", provider: "Kingmaker", icon: "https://images.unsplash.com/photo-1511193311914-0346f16efe90?w=300&auto=format&fit=crop&q=80", winRate: 96.8, isMaintenance: false, isHidden: false },
 ];
 
-const DEFAULT_USERS: UserAccount[] = [
-  { phone: "03457795157", uid: "990001", balance: 50000, totalDeposit: 150000, totalWithdraw: 100000, vipLevel: 7, registeredAt: "2026-01-10 14:20", isSuspended: false, depositRestricted: false, withdrawRestricted: false, notes: "Master Super Admin Account" },
-  { phone: "03001234567", uid: "204812", balance: 14500, totalDeposit: 42000, totalWithdraw: 27500, vipLevel: 3, registeredAt: "2026-02-14 09:12", isSuspended: false, depositRestricted: false, withdrawRestricted: false, notes: "Regular active player" },
-  { phone: "03129876543", uid: "391823", balance: 250, totalDeposit: 5000, totalWithdraw: 0, vipLevel: 1, registeredAt: "2026-02-28 18:45", isSuspended: false, depositRestricted: false, withdrawRestricted: false, notes: "New registration" },
-  { phone: "03334567890", uid: "510928", balance: 89000, totalDeposit: 220000, totalWithdraw: 131000, vipLevel: 5, registeredAt: "2026-01-20 22:10", isSuspended: false, depositRestricted: false, withdrawRestricted: false, notes: "VIP High Roller" },
-  { phone: "03215554321", uid: "647201", balance: 0, totalDeposit: 1000, totalWithdraw: 0, vipLevel: 0, registeredAt: "2026-03-01 11:05", isSuspended: true, depositRestricted: true, withdrawRestricted: true, notes: "Suspended due to chargeback inquiry" },
-];
 
-const DEFAULT_DEPOSITS: DepositOrder[] = [
-  { id: "DEP-9081", userId: "204812", userPhone: "03001234567", method: "JazzCash", senderAccountTitle: "Muhammad Usman", senderAccountNumber: "03001234567", trxId: "JC982716301", amount: 5000, screenshotUrl: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80", status: "Pending", createdAt: "2026-03-06 11:42" },
-  { id: "DEP-9080", userId: "510928", userPhone: "03334567890", method: "EasyPaisa", senderAccountTitle: "Ali Raza Khan", senderAccountNumber: "03334567890", trxId: "EP771239088", amount: 25000, screenshotUrl: "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=600&auto=format&fit=crop&q=80", status: "Pending", createdAt: "2026-03-06 10:15" },
-  { id: "DEP-9079", userId: "391823", userPhone: "03129876543", method: "EasyPaisa", senderAccountTitle: "Hamza Tariq", senderAccountNumber: "03129876543", trxId: "EP662309112", amount: 1000, screenshotUrl: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80", status: "Completed", createdAt: "2026-03-05 20:30" },
-  { id: "DEP-9078", userId: "647201", userPhone: "03215554321", method: "JazzCash", senderAccountTitle: "Invalid Name", senderAccountNumber: "03215554321", trxId: "JC000000000", amount: 2000, screenshotUrl: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80", status: "Rejected", createdAt: "2026-03-05 16:12", rejectionReason: "Fake TID provided" },
-];
 
-const DEFAULT_WITHDRAWALS: WithdrawalOrder[] = [
-  { id: "WTH-4412", userId: "204812", userPhone: "03001234567", method: "JazzCash", accountTitle: "Muhammad Usman", accountNumber: "03001234567", amount: 7500, status: "Pending", createdAt: "2026-03-06 11:50" },
-  { id: "WTH-4411", userId: "510928", userPhone: "03334567890", method: "EasyPaisa", accountTitle: "Ali Raza Khan", accountNumber: "03334567890", amount: 35000, status: "Pending", createdAt: "2026-03-06 09:20" },
-  { id: "WTH-4410", userId: "204812", userPhone: "03001234567", method: "JazzCash", accountTitle: "Muhammad Usman", accountNumber: "03001234567", amount: 10000, status: "Approved", createdAt: "2026-03-05 14:10" },
-  { id: "WTH-4409", userId: "647201", userPhone: "03215554321", method: "EasyPaisa", accountTitle: "Suspicious User", accountNumber: "03215554321", amount: 5000, status: "Rejected", createdAt: "2026-03-04 18:05", rejectionReason: "Account flagged for investigation" },
-];
 
 const DEFAULT_PAYMENTS: PaymentMethodConfig[] = [
-  {
-    id: "pm_easypaisa",
-    name: "EasyPaisa Fast Pay",
-    accountTitle: "PAK VIP OFFICIAL",
-    accountNumber: "03457795157",
-    qrCodeUrl: "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=EasyPaisa:03457795157:PAKVIP",
-    minDeposit: 500,
-    maxDeposit: 50000,
-    instructions: "Scan the QR code or send payment to the number above. Upload receipt screenshot and TRX ID.",
-    isActive: true,
-  },
-  {
-    id: "pm_jazzcash",
-    name: "JazzCash Direct",
-    accountTitle: "PAK VIP OFFICIAL",
-    accountNumber: "03001234567",
-    qrCodeUrl: "https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=JazzCash:03001234567:PAKVIP",
-    minDeposit: 500,
-    maxDeposit: 50000,
-    instructions: "Transfer to the JazzCash Till / Mobile account and paste the 12-digit TID in deposit form.",
-    isActive: true,
-  },
+  { id: "pm_easypaisa", name: "EasyPaisa", accountTitle: "", accountNumber: "", qrCodeUrl: "", minDeposit: 300, maxDeposit: 50000, instructions: "", isActive: true },
+  { id: "pm_jazzcash", name: "JazzCash", accountTitle: "", accountNumber: "", qrCodeUrl: "", minDeposit: 300, maxDeposit: 50000, instructions: "", isActive: true },
 ];
 
+// These match what the player website shows until you change them here
 const DEFAULT_HOME_BANNERS: RectangularBanner[] = [
-  { id: "b1", title: "100% First Deposit Bonus", imageUrl: "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=900&auto=format&fit=crop&q=80", targetLink: "/activity", isActive: true },
-  { id: "b2", title: "Daily Super Jackpot Wheel", imageUrl: "https://images.unsplash.com/photo-1511512578047-dfb367046420?w=900&auto=format&fit=crop&q=80", targetLink: "/activity", isActive: true },
-  { id: "b3", title: "VIP Weekly Cashback Club", imageUrl: "https://images.unsplash.com/photo-1596838132731-3301c3fd4317?w=900&auto=format&fit=crop&q=80", targetLink: "/promotion", isActive: true },
+  { id: "b1", title: "Featured Promotions", imageUrl: "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823173234k1c5.png", targetLink: "", isActive: true },
+  { id: "b2", title: "First Recharge Bonus", imageUrl: "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823172133g2ho.png", targetLink: "", isActive: true },
 ];
 
 const DEFAULT_PROMO_BANNERS: RectangularBanner[] = [
-  { id: "pb1", title: "Refer & Earn 3-Tier Commission", imageUrl: "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800&auto=format&fit=crop&q=80", targetLink: "/promotion", isActive: true },
-  { id: "pb2", title: "Daily Sign-In Bonus 7-Day Streak", imageUrl: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=800&auto=format&fit=crop&q=80", targetLink: "/activity", isActive: true },
-  { id: "pb3", title: "Weekly Rescue Bonus up to Rs 50,000", imageUrl: "https://images.unsplash.com/photo-1606167668584-78701c57f13d?w=800&auto=format&fit=crop&q=80", targetLink: "/activity", isActive: true },
+  { id: "pb1", title: "First Deposit Bonus", imageUrl: "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823172133g2ho.png", targetLink: "deposit", isActive: true },
+  { id: "pb2", title: "Aviator", imageUrl: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/SPRIBE/aviator_20260812174827906.png", targetLink: "", isActive: true },
+  { id: "pb3", title: "Win Go", imageUrl: "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823173234k1c5.png", targetLink: "", isActive: true },
 ];
 
-const DEFAULT_PORTRAIT_POPUPS: PortraitPopup[] = [
-  { id: "pop1", title: "Grand Welcome Bonus Rs 888", imageUrl: "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=600&auto=format&fit=crop&q=80", sequenceOrder: 1, isActive: true },
-  { id: "pop2", title: "Download App & Get Instant Rs 100", imageUrl: "https://images.unsplash.com/photo-1511512578047-dfb367046420?w=600&auto=format&fit=crop&q=80", sequenceOrder: 2, isActive: true },
-  { id: "pop3", title: "Official Telegram Channel Join Gift", imageUrl: "https://images.unsplash.com/photo-1606167668584-78701c57f13d?w=600&auto=format&fit=crop&q=80", sequenceOrder: 3, isActive: true },
-];
+const DEFAULT_PORTRAIT_POPUPS: PortraitPopup[] = [];
 
-const DEFAULT_GIFT_CODES: GiftCode[] = [
-  { id: "gc1", code: "WINZO2026", amount: 500, minDepositCondition: 1000, depositDaysCondition: 3, minDepositCountCondition: 1, totalLimit: 100, usedCount: 38, expiresAt: "2026-03-31", isVisibleToUsers: true, isActive: true },
-  { id: "gc2", code: "VIPJACKPOT", amount: 1500, minDepositCondition: 5000, depositDaysCondition: 7, minDepositCountCondition: 2, totalLimit: 50, usedCount: 19, expiresAt: "2026-04-15", isVisibleToUsers: false, isActive: true },
-  { id: "gc3", code: "WELCOMEFREE", amount: 100, minDepositCondition: 0, depositDaysCondition: 0, minDepositCountCondition: 0, totalLimit: 500, usedCount: 412, expiresAt: "2026-03-20", isVisibleToUsers: true, isActive: true },
-];
+const DEFAULT_GIFT_CODES: GiftCode[] = [];
 
 type NavItem = { name: AdminSection; icon: LucideIcon; badge?: number };
 
@@ -327,8 +310,7 @@ export default function AdminApp() {
   // Initialize from LocalStorage or Defaults
   useEffect(() => {
     try {
-      const u = JSON.parse(localStorage.getItem("winzo_user") || "null");
-      if (u?.phone === ADMIN_PHONE) setIsAdminAuth(true);
+      // Admin must always sign in with the admin password (no auto sign-in from the player login)
 
       const storedAccounts = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
       const userList: UserAccount[] = Object.entries(storedAccounts).map(([phone, data]: [string, any], idx) => ({
@@ -338,23 +320,25 @@ export default function AdminApp() {
         totalDeposit: data.totalDeposit ?? 0,
         totalWithdraw: data.totalWithdraw ?? 0,
         vipLevel: data.vip ?? 0,
-        registeredAt: data.createdAt ? new Date(data.createdAt).toISOString().slice(0, 16).replace("T", " ") : "2026-02-15 12:00",
+        registeredAt: data.createdAt ? new Date(data.createdAt).toISOString().slice(0, 16).replace("T", " ") : "-",
         isSuspended: !!data.isSuspended,
         depositRestricted: !!data.depositRestricted,
         withdrawRestricted: !!data.withdrawRestricted,
         notes: data.notes || (phone === ADMIN_PHONE ? "Master Super Admin" : "Active Player"),
       }));
 
-      setUsers(userList.length > 0 ? userList : DEFAULT_USERS);
+      setUsers(userList.filter((u) => !DEMO_PHONES.has(u.phone)));
 
       const storedDeposits = localStorage.getItem(DEPOSITS_KEY);
-      setDeposits(storedDeposits ? JSON.parse(storedDeposits) : DEFAULT_DEPOSITS);
+      setDeposits(storedDeposits ? stripDemo(JSON.parse(storedDeposits)) : []);
 
       const storedWithdrawals = localStorage.getItem(WITHDRAWALS_KEY);
-      setWithdrawals(storedWithdrawals ? JSON.parse(storedWithdrawals) : DEFAULT_WITHDRAWALS);
+      setWithdrawals(storedWithdrawals ? stripDemo(JSON.parse(storedWithdrawals)) : []);
 
       const storedPM = localStorage.getItem(PAYMENT_METHODS_KEY);
-      setPaymentMethods(storedPM ? JSON.parse(storedPM) : DEFAULT_PAYMENTS);
+      // drop the old auto-generated demo QR links
+      const pmList: PaymentMethodConfig[] = storedPM ? JSON.parse(storedPM) : DEFAULT_PAYMENTS;
+      setPaymentMethods(pmList.map((pm) => (pm.qrCodeUrl.includes("api.qrserver.com") ? { ...pm, qrCodeUrl: "" } : pm)));
 
       const storedGames = localStorage.getItem(GAMES_CONFIG_KEY);
       setGames(storedGames ? JSON.parse(storedGames) : DEFAULT_GAMES);
@@ -366,10 +350,10 @@ export default function AdminApp() {
       setPromoBanners(storedPromoBanners ? JSON.parse(storedPromoBanners) : DEFAULT_PROMO_BANNERS);
 
       const storedPopups = localStorage.getItem(POPUPS_KEY);
-      setPortraitPopups(storedPopups ? JSON.parse(storedPopups) : DEFAULT_PORTRAIT_POPUPS);
+      setPortraitPopups(storedPopups ? stripDemo(JSON.parse(storedPopups)) : DEFAULT_PORTRAIT_POPUPS);
 
       const storedGiftCodes = localStorage.getItem(GIFT_CODES_KEY);
-      setGiftCodes(storedGiftCodes ? JSON.parse(storedGiftCodes) : DEFAULT_GIFT_CODES);
+      setGiftCodes(storedGiftCodes ? stripDemo(JSON.parse(storedGiftCodes)) : DEFAULT_GIFT_CODES);
     } catch (e) {
       console.error("Initialization error:", e);
     }
@@ -400,11 +384,27 @@ export default function AdminApp() {
   const saveDeposits = (updated: DepositOrder[]) => {
     setDeposits(updated);
     localStorage.setItem(DEPOSITS_KEY, JSON.stringify(updated));
+    // show the new status in the player's deposit history
+    try {
+      const status = new Map(updated.map((d) => [d.id, d.status === "Pending" ? "Processing" : d.status]));
+      const player = JSON.parse(localStorage.getItem("winzo_deposit_orders") || "[]");
+      localStorage.setItem("winzo_deposit_orders", JSON.stringify(player.map((o: any) => (status.has(o.orderNo) ? { ...o, status: status.get(o.orderNo) } : o))));
+    } catch {}
   };
 
   const saveWithdrawals = (updated: WithdrawalOrder[]) => {
     setWithdrawals(updated);
     localStorage.setItem(WITHDRAWALS_KEY, JSON.stringify(updated));
+    // show the new status in the player's withdrawal history
+    try {
+      updated.forEach((w) => {
+        const key = `winzo_withdraw_orders_${w.userId}`;
+        const player = JSON.parse(localStorage.getItem(key) || "null");
+        if (!Array.isArray(player)) return;
+        const st = w.status === "Approved" ? "Completed" : w.status === "Pending" ? "Processing" : "Rejected";
+        localStorage.setItem(key, JSON.stringify(player.map((o: any) => (o.orderNo === w.id ? { ...o, status: st } : o))));
+      });
+    } catch {}
   };
 
   const savePaymentMethods = (updated: PaymentMethodConfig[]) => {
@@ -478,7 +478,7 @@ export default function AdminApp() {
                   type="text"
                   value={loginPhone}
                   onChange={(e) => setLoginPhone(e.target.value)}
-                  placeholder="03457795157"
+                  placeholder="Admin phone number"
                   className="w-full bg-[#17223b] border border-[#263047] rounded-xl pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#635bff]"
                 />
               </div>
@@ -790,180 +790,94 @@ function DashboardView({
   withdrawals: WithdrawalOrder[];
   onNavigate: (s: AdminSection) => void;
 }) {
+  // Real numbers only, worked out from the orders and accounts saved on this site
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const d0 = new Date();
+  const today = `${d0.getFullYear()}-${pad(d0.getMonth() + 1)}-${pad(d0.getDate())}`;
+  const isToday = (t: string) => (t || "").startsWith(today);
+
   const completedDeposits = deposits.filter((d) => d.status === "Completed");
   const approvedWithdrawals = withdrawals.filter((w) => w.status === "Approved");
-
-  const totalDepositAmount = completedDeposits.reduce((acc, d) => acc + d.amount, 0) + 142500;
-  const totalWithdrawAmount = approvedWithdrawals.reduce((acc, w) => acc + w.amount, 0) + 98200;
-  const netPlatformRevenue = totalDepositAmount - totalWithdrawAmount;
+  const depToday = completedDeposits.filter((d) => isToday(d.createdAt));
+  const wdToday = approvedWithdrawals.filter((w) => isToday(w.createdAt));
+  const totalDepositToday = depToday.reduce((a, d) => a + d.amount, 0);
+  const totalWithdrawToday = wdToday.reduce((a, w) => a + w.amount, 0);
+  const totalDepositAll = completedDeposits.reduce((a, d) => a + d.amount, 0);
+  const totalWithdrawAll = approvedWithdrawals.reduce((a, w) => a + w.amount, 0);
+  const netRevenue = totalDepositAll - totalWithdrawAll;
+  const newUsersToday = users.filter((u) => isToday(u.registeredAt)).length;
+  const totalBalance = users.reduce((a, u) => a + (u.balance || 0), 0);
 
   const pendingDeposits = deposits.filter((d) => d.status === "Pending").length;
   const pendingWithdrawals = withdrawals.filter((w) => w.status === "Pending").length;
 
+  const activity = [
+    ...deposits.map((d) => ({ id: d.id, time: d.createdAt, kind: "dep" as const, status: d.status, text: `Deposit ${d.status.toLowerCase()}: ${d.userPhone} (${d.id}) Rs ${d.amount.toLocaleString()}` })),
+    ...withdrawals.map((w) => ({ id: w.id, time: w.createdAt, kind: "wd" as const, status: w.status, text: `Withdrawal ${w.status.toLowerCase()}: ${w.userPhone} (${w.id}) Rs ${w.amount.toLocaleString()}` })),
+  ]
+    .sort((a, b) => (a.time < b.time ? 1 : -1))
+    .slice(0, 8);
+
+  const Card = ({ icon: Icon, tone, label, value, sub, onClick }: { icon: LucideIcon; tone: string; label: string; value: string; sub: string; onClick?: () => void }) => (
+    <div onClick={onClick} className={`metric-card ${onClick ? "cursor-pointer hover:border-amber-500/60 transition-colors" : ""}`}>
+      <span className={`metric-icon ${tone}`}>
+        <Icon className="w-5 h-5" />
+      </span>
+      <div>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small className="text-[#8290aa]">{sub}</small>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
-      {/* Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="metric-card">
-          <span className="metric-icon bg-emerald-500/15 border-emerald-500/30 text-emerald-400">
-            <ArrowDownToLine className="w-5 h-5" />
-          </span>
-          <div>
-            <span>Total Deposits Today</span>
-            <strong>Rs {totalDepositAmount.toLocaleString()}</strong>
-            <small className="text-emerald-400">+18.4% from yesterday</small>
-          </div>
-        </div>
-
-        <div className="metric-card">
-          <span className="metric-icon bg-blue-500/15 border-blue-500/30 text-blue-400">
-            <ArrowUpFromLine className="w-5 h-5" />
-          </span>
-          <div>
-            <span>Total Withdraw Today</span>
-            <strong>Rs {totalWithdrawAmount.toLocaleString()}</strong>
-            <small className="text-blue-400">{approvedWithdrawals.length + 8} completed payouts</small>
-          </div>
-        </div>
-
-        <div className="metric-card">
-          <span className="metric-icon bg-amber-500/15 border-amber-500/30 text-amber-400">
-            <TrendingUp className="w-5 h-5" />
-          </span>
-          <div>
-            <span>Net Platform Revenue</span>
-            <strong className="text-amber-400">Rs {netPlatformRevenue.toLocaleString()}</strong>
-            <small className="text-emerald-400">31.1% platform gross margin</small>
-          </div>
-        </div>
-
-        <div className="metric-card">
-          <span className="metric-icon bg-purple-500/15 border-purple-500/30 text-purple-400">
-            <Users className="w-5 h-5" />
-          </span>
-          <div>
-            <span>Total Registered Users</span>
-            <strong>{users.length} Accounts</strong>
-            <small className="text-[#8290aa]">189 Active Today</small>
-          </div>
-        </div>
-
-        <div className="metric-card">
-          <span className="metric-icon bg-cyan-500/15 border-cyan-500/30 text-cyan-400">
-            <Gamepad2 className="w-5 h-5" />
-          </span>
-          <div>
-            <span>Total Bets Placed</span>
-            <strong>Rs 684,200</strong>
-            <small className="text-[#8290aa]">12,410 Spins & Bets</small>
-          </div>
-        </div>
-
-        <div className="metric-card">
-          <span className="metric-icon bg-rose-500/15 border-rose-500/30 text-rose-400">
-            <DollarSign className="w-5 h-5" />
-          </span>
-          <div>
-            <span>Total Payout / Won</span>
-            <strong>Rs 621,900</strong>
-            <small className="text-rose-400">90.9% RTP Return</small>
-          </div>
-        </div>
-
-        <div
-          onClick={() => onNavigate("Deposits")}
-          className="metric-card cursor-pointer hover:border-amber-500/60 transition-colors"
-        >
-          <span className="metric-icon bg-amber-500/15 border-amber-500/30 text-amber-400">
-            <Clock3 className="w-5 h-5" />
-          </span>
-          <div>
-            <span>Pending Deposits</span>
-            <strong className="text-amber-400">{pendingDeposits} Orders</strong>
-            <small className="text-amber-300 underline">Click to Review & Approve →</small>
-          </div>
-        </div>
-
-        <div
-          onClick={() => onNavigate("Withdrawals")}
-          className="metric-card cursor-pointer hover:border-amber-500/60 transition-colors"
-        >
-          <span className="metric-icon bg-rose-500/15 border-rose-500/30 text-rose-400">
-            <Wallet className="w-5 h-5" />
-          </span>
-          <div>
-            <span>Pending Withdrawals</span>
-            <strong className="text-rose-400">{pendingWithdrawals} Requests</strong>
-            <small className="text-rose-300 underline">Click to Review & Approve →</small>
-          </div>
-        </div>
+        <Card icon={ArrowDownToLine} tone="bg-emerald-500/15 border-emerald-500/30 text-emerald-400" label="Deposits Today" value={`Rs ${totalDepositToday.toLocaleString()}`} sub={`${depToday.length} approved today`} />
+        <Card icon={ArrowUpFromLine} tone="bg-blue-500/15 border-blue-500/30 text-blue-400" label="Withdrawals Today" value={`Rs ${totalWithdrawToday.toLocaleString()}`} sub={`${wdToday.length} paid today`} />
+        <Card icon={TrendingUp} tone="bg-amber-500/15 border-amber-500/30 text-amber-400" label="Net Revenue (all time)" value={`Rs ${netRevenue.toLocaleString()}`} sub={`Rs ${totalDepositAll.toLocaleString()} in · Rs ${totalWithdrawAll.toLocaleString()} out`} />
+        <Card icon={Users} tone="bg-purple-500/15 border-purple-500/30 text-purple-400" label="Registered Users" value={`${users.length}`} sub={`${newUsersToday} new today`} />
+        <Card icon={Wallet} tone="bg-cyan-500/15 border-cyan-500/30 text-cyan-400" label="Player Balances" value={`Rs ${totalBalance.toLocaleString()}`} sub="Total held in player wallets" />
+        <Card icon={Gamepad2} tone="bg-rose-500/15 border-rose-500/30 text-rose-400" label="Total Bets / Payouts" value="Rs 0" sub="No bet records yet" />
+        <Card icon={Clock3} tone="bg-amber-500/15 border-amber-500/30 text-amber-400" label="Pending Deposits" value={`${pendingDeposits} Orders`} sub="Click to review →" onClick={() => onNavigate("Deposits")} />
+        <Card icon={Wallet} tone="bg-rose-500/15 border-rose-500/30 text-rose-400" label="Pending Withdrawals" value={`${pendingWithdrawals} Requests`} sub="Click to review →" onClick={() => onNavigate("Withdrawals")} />
       </div>
 
-      {/* Quick Actions Bar */}
       <div className="admin-panel p-5">
-        <h3 className="text-sm font-bold text-white mb-3">Operator Quick Commands</h3>
+        <h3 className="text-sm font-bold text-white mb-3">Quick Actions</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <button
-            onClick={() => onNavigate("Deposits")}
-            className="p-3 bg-[#17223b] hover:bg-[#1f2d4e] rounded-xl border border-[#263047] text-left transition-colors"
-          >
-            <ArrowDownToLine className="w-5 h-5 text-emerald-400 mb-2" />
-            <div className="text-xs font-bold text-white">Process Deposits</div>
-            <div className="text-[10px] text-[#8290aa]">Review receipts & TID</div>
-          </button>
-          <button
-            onClick={() => onNavigate("Withdrawals")}
-            className="p-3 bg-[#17223b] hover:bg-[#1f2d4e] rounded-xl border border-[#263047] text-left transition-colors"
-          >
-            <ArrowUpFromLine className="w-5 h-5 text-blue-400 mb-2" />
-            <div className="text-xs font-bold text-white">Approve Payouts</div>
-            <div className="text-[10px] text-[#8290aa]">EasyPaisa & JazzCash</div>
-          </button>
-          <button
-            onClick={() => onNavigate("Gift Codes")}
-            className="p-3 bg-[#17223b] hover:bg-[#1f2d4e] rounded-xl border border-[#263047] text-left transition-colors"
-          >
-            <Gift className="w-5 h-5 text-amber-400 mb-2" />
-            <div className="text-xs font-bold text-white">Issue Gift Code</div>
-            <div className="text-[10px] text-[#8290aa]">Conditional voucher</div>
-          </button>
-          <button
-            onClick={() => onNavigate("Payment Methods")}
-            className="p-3 bg-[#17223b] hover:bg-[#1f2d4e] rounded-xl border border-[#263047] text-left transition-colors"
-          >
-            <CreditCard className="w-5 h-5 text-purple-400 mb-2" />
-            <div className="text-xs font-bold text-white">Deposit QR Setup</div>
-            <div className="text-[10px] text-[#8290aa]">PIN 19102010 protected</div>
-          </button>
+          {[
+            { s: "Deposits" as AdminSection, icon: ArrowDownToLine, c: "text-emerald-400", t: "Process Deposits", d: "Review receipts & TID" },
+            { s: "Withdrawals" as AdminSection, icon: ArrowUpFromLine, c: "text-blue-400", t: "Approve Payouts", d: "EasyPaisa & JazzCash" },
+            { s: "Promotions" as AdminSection, icon: ImageIcon, c: "text-amber-400", t: "Banners & Popups", d: "Change website pictures" },
+            { s: "Payment Methods" as AdminSection, icon: CreditCard, c: "text-purple-400", t: "Deposit QR Setup", d: "PIN protected" },
+          ].map((a) => (
+            <button key={a.t} onClick={() => onNavigate(a.s)} className="p-3 bg-[#17223b] hover:bg-[#1f2d4e] rounded-xl border border-[#263047] text-left transition-colors">
+              <a.icon className={`w-5 h-5 ${a.c} mb-2`} />
+              <div className="text-xs font-bold text-white">{a.t}</div>
+              <div className="text-[10px] text-[#8290aa]">{a.d}</div>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Live Activity Audit Feed */}
       <div className="admin-panel p-5">
-        <h3 className="text-sm font-bold text-white mb-3 flex items-center justify-between">
-          <span>Real-Time Audit Activity Log</span>
-          <span className="text-xs text-[#21d9cc] font-normal">Auto-Syncing</span>
-        </h3>
-        <div className="space-y-2 text-xs">
-          <div className="p-2.5 bg-[#17223b] rounded-lg border border-[#263047] flex items-center justify-between">
-            <span className="text-emerald-400 font-semibold flex items-center gap-2">
-              <CircleCheck className="w-3.5 h-3.5" /> Deposit approved: Hamza Tariq (DEP-9079) +Rs 1,000
-            </span>
-            <span className="text-[#8290aa] text-[10px]">Today 20:30</span>
+        <h3 className="text-sm font-bold text-white mb-3">Recent Activity</h3>
+        {activity.length === 0 ? (
+          <div className="p-4 text-center text-xs text-[#8290aa] bg-[#17223b] rounded-lg border border-dashed border-[#263047]">No deposits or withdrawals yet.</div>
+        ) : (
+          <div className="space-y-2 text-xs">
+            {activity.map((a) => (
+              <div key={a.id} className="p-2.5 bg-[#17223b] rounded-lg border border-[#263047] flex items-center justify-between gap-2">
+                <span className={`font-semibold flex items-center gap-2 ${a.status === "Pending" ? "text-amber-400" : a.status === "Rejected" ? "text-red-400" : a.kind === "dep" ? "text-emerald-400" : "text-blue-400"}`}>
+                  <CircleCheck className="w-3.5 h-3.5 shrink-0" /> {a.text}
+                </span>
+                <span className="text-[#8290aa] text-[10px] shrink-0">{a.time}</span>
+              </div>
+            ))}
           </div>
-          <div className="p-2.5 bg-[#17223b] rounded-lg border border-[#263047] flex items-center justify-between">
-            <span className="text-blue-400 font-semibold flex items-center gap-2">
-              <CircleCheck className="w-3.5 h-3.5" /> Withdrawal paid: Muhammad Usman (WTH-4410) -Rs 10,000
-            </span>
-            <span className="text-[#8290aa] text-[10px]">Today 14:10</span>
-          </div>
-          <div className="p-2.5 bg-[#17223b] rounded-lg border border-[#263047] flex items-center justify-between">
-            <span className="text-amber-400 font-semibold flex items-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5" /> Super Admin 03457795157 session active
-            </span>
-            <span className="text-[#8290aa] text-[10px]">Active Now</span>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -1782,7 +1696,7 @@ function WithdrawalsManagerView({
 }
 
 // -------------------------------------------------------------
-// 6. PAYMENT METHODS & QR VIEW (Protected with Key 19102010)
+// 6. PAYMENT METHODS & QR VIEW (PIN protected)
 // -------------------------------------------------------------
 function PaymentMethodsView({
   paymentMethods,
@@ -1803,7 +1717,7 @@ function PaymentMethodsView({
       setPinInput("");
       setPinError("");
     } else {
-      setPinError("Invalid Master Security Key! Access Denied.");
+      setPinError("Wrong PIN. Please try again.");
     }
   };
 
@@ -1812,8 +1726,7 @@ function PaymentMethodsView({
       <div>
         <h3 className="text-base font-bold text-white">Deposit Channels & QR Code Management</h3>
         <p className="text-xs text-[#8290aa]">
-          Manage EasyPaisa & JazzCash QR codes and payment details. Changes are protected by Security Key (
-          <span className="font-mono text-amber-400 font-bold">19102010</span>).
+          Manage EasyPaisa & JazzCash QR codes and payment details. Changes need your security PIN.
         </p>
       </div>
 
@@ -1829,16 +1742,20 @@ function PaymentMethodsView({
 
             <div className="flex gap-3">
               <div className="w-24 h-24 bg-white p-1 rounded-xl shrink-0 border border-[#263047]">
-                <img src={pm.qrCodeUrl} alt="Deposit QR" className="w-full h-full object-contain" />
+                {pm.qrCodeUrl ? (
+                  <img src={pm.qrCodeUrl} alt="Deposit QR" className="w-full h-full object-contain" />
+                ) : (
+                  <span className="w-full h-full flex items-center justify-center text-[10px] text-slate-500 text-center">No QR yet</span>
+                )}
               </div>
               <div className="space-y-1 text-xs">
                 <div>
                   <span className="text-[#8290aa] text-[10px] block">Account Title:</span>
-                  <strong className="text-white">{pm.accountTitle}</strong>
+                  <strong className="text-white">{pm.accountTitle || "Not set"}</strong>
                 </div>
                 <div>
                   <span className="text-[#8290aa] text-[10px] block">Account Number:</span>
-                  <strong className="text-[#21d9cc] font-mono">{pm.accountNumber}</strong>
+                  <strong className="text-[#21d9cc] font-mono">{pm.accountNumber || "Not set"}</strong>
                 </div>
                 <div>
                   <span className="text-[#8290aa] text-[10px] block">Deposit Limits:</span>
@@ -1855,7 +1772,7 @@ function PaymentMethodsView({
                 size="sm"
                 className="bg-[#1e2a44] hover:bg-[#28385c] text-white text-xs rounded-lg flex items-center gap-1.5"
               >
-                <Lock className="w-3.5 h-3.5 text-amber-400" /> Edit QR & Details (PIN Required)
+                <Lock className="w-3.5 h-3.5 text-amber-400" /> Edit QR & Details
               </Button>
             </div>
           </div>
@@ -1871,7 +1788,7 @@ function PaymentMethodsView({
               <h4 className="font-bold text-white text-sm">Security Verification Required</h4>
             </div>
             <p className="text-xs text-[#8290aa]">
-              Modifying the official deposit QR code or account requires the Master Security PIN. Enter key to proceed:
+              Enter your security PIN to change the deposit QR code or account details.
             </p>
 
             {pinError && (
@@ -1884,7 +1801,7 @@ function PaymentMethodsView({
               type="password"
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
-              placeholder="Enter Security PIN (19102010)"
+              placeholder="Enter security PIN"
               className="w-full bg-[#17223b] border border-[#263047] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#21d9cc]"
             />
 
@@ -1946,13 +1863,42 @@ function PaymentMethodsView({
               </div>
 
               <div>
-                <label className="text-[#8290aa] block mb-1">QR Code Image URL</label>
-                <input
-                  type="text"
-                  value={editingMethod.qrCodeUrl}
-                  onChange={(e) => setEditingMethod({ ...editingMethod, qrCodeUrl: e.target.value })}
-                  className="w-full bg-[#17223b] border border-[#263047] rounded-lg px-3 py-1.5 text-white"
-                />
+                <label className="text-[#8290aa] block mb-1">QR Code</label>
+                <div className="flex items-center gap-3">
+                  <div className="w-24 h-24 bg-white p-1 rounded-xl shrink-0 border border-[#263047] flex items-center justify-center">
+                    {editingMethod.qrCodeUrl ? (
+                      <img src={editingMethod.qrCodeUrl} alt="QR" className="w-full h-full object-contain" />
+                    ) : (
+                      <span className="text-[10px] text-slate-500 text-center px-1">No QR yet</span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#21d9cc]/15 border border-[#21d9cc]/40 text-[#21d9cc] font-bold hover:bg-[#21d9cc]/25">
+                      <Upload className="w-4 h-4" /> {editingMethod.qrCodeUrl ? "Replace from gallery" : "Upload from gallery"}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!f) return;
+                          try {
+                            const url = await imageFileToDataUrl(f, 600, "image/png");
+                            setEditingMethod((cur) => (cur ? { ...cur, qrCodeUrl: url } : cur));
+                          } catch {
+                            alert("Could not read this image. Please choose another picture.");
+                          }
+                        }}
+                      />
+                    </label>
+                    {editingMethod.qrCodeUrl && (
+                      <button type="button" onClick={() => setEditingMethod({ ...editingMethod, qrCodeUrl: "" })} className="text-left text-red-400 hover:text-red-300">
+                        Remove QR
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -1984,8 +1930,12 @@ function PaymentMethodsView({
               <Button
                 onClick={() => {
                   const next = paymentMethods.map((pm) => (pm.id === editingMethod.id ? editingMethod : pm));
-                  onSavePaymentMethods(next);
-                  setEditingMethod(null);
+                  try {
+                    onSavePaymentMethods(next);
+                    setEditingMethod(null);
+                  } catch {
+                    alert("Storage is full. Try a smaller QR picture.");
+                  }
                 }}
                 size="sm"
                 className="bg-[#21d9cc] hover:bg-[#1bc4b8] text-[#0b1021] font-bold text-xs rounded-xl"
@@ -2001,7 +1951,8 @@ function PaymentMethodsView({
 }
 
 // -------------------------------------------------------------
-// 7. PROMOTIONS & POPUPS VIEW (Home Banners, Promo Banners, Portrait Popups)
+// 7. PROMOTIONS & POPUPS VIEW (Home Banners, Promo Banners, Login Popups)
+//    Everything here is what the player website shows.
 // -------------------------------------------------------------
 function PromotionsView({
   homeBanners,
@@ -2021,203 +1972,175 @@ function PromotionsView({
   onTestPopups: () => void;
 }) {
   const [subTab, setSubTab] = useState<"HomeBanners" | "PromoBanners" | "PortraitPopups">("HomeBanners");
-
-  // New Banner States
   const [newTitle, setNewTitle] = useState("");
   const [newImage, setNewImage] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleAddHomeBanner = () => {
-    if (!newImage) return;
-    const item: RectangularBanner = {
-      id: `hb_${Date.now()}`,
-      title: newTitle || "Promotion Banner",
-      imageUrl: newImage,
-      targetLink: "/activity",
-      isActive: true,
-    };
-    onSaveHomeBanners([...homeBanners, item]);
-    setNewTitle("");
-    setNewImage("");
+  const isPopup = subTab === "PortraitPopups";
+  const list: { id: string; title: string; imageUrl: string; isActive: boolean }[] =
+    subTab === "HomeBanners" ? homeBanners : subTab === "PromoBanners" ? promoBanners : portraitPopups;
+
+  const saveList = (next: any[]) => {
+    if (subTab === "HomeBanners") onSaveHomeBanners(next);
+    else if (subTab === "PromoBanners") onSavePromoBanners(next);
+    else onSavePortraitPopups(next.map((p, i) => ({ ...p, sequenceOrder: i + 1 })));
   };
 
-  const handleAddPromoBanner = () => {
-    if (!newImage) return;
-    const item: RectangularBanner = {
-      id: `pb_${Date.now()}`,
-      title: newTitle || "Event Reward",
-      imageUrl: newImage,
-      targetLink: "/promotion",
-      isActive: true,
-    };
-    onSavePromoBanners([...promoBanners, item]);
-    setNewTitle("");
-    setNewImage("");
+  const pickImage = async (file: File | undefined, done: (url: string) => void) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      done(await imageFileToDataUrl(file, isPopup ? 720 : 1080));
+    } catch {
+      alert("Could not read this image. Please choose another picture.");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleAddPortraitPopup = () => {
-    if (!newImage) return;
-    const item: PortraitPopup = {
-      id: `pop_${Date.now()}`,
-      title: newTitle || `Popup Announcement #${portraitPopups.length + 1}`,
-      imageUrl: newImage,
-      sequenceOrder: portraitPopups.length + 1,
-      isActive: true,
-    };
-    onSavePortraitPopups([...portraitPopups, item]);
-    setNewTitle("");
-    setNewImage("");
+  const handleAdd = () => {
+    if (!newImage) return alert("Please choose a picture from your gallery first.");
+    const id = `${subTab === "HomeBanners" ? "hb" : subTab === "PromoBanners" ? "pb" : "pop"}_${Date.now()}`;
+    const title = newTitle.trim() || (isPopup ? `Popup #${list.length + 1}` : "Promotion Banner");
+    const item = isPopup
+      ? { id, title, imageUrl: newImage, sequenceOrder: list.length + 1, isActive: true }
+      : { id, title, imageUrl: newImage, targetLink: "", isActive: true };
+    try {
+      saveList([...list, item]);
+      setNewTitle("");
+      setNewImage("");
+    } catch {
+      alert("Storage is full. Remove an old picture or use a smaller one.");
+    }
   };
+
+  const update = (id: string, patch: Record<string, unknown>) => {
+    try {
+      saveList(list.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    } catch {
+      alert("Storage is full. Remove an old picture or use a smaller one.");
+    }
+  };
+  const move = (idx: number, dir: -1 | 1) => {
+    const j = idx + dir;
+    if (j < 0 || j >= list.length) return;
+    const next = [...list];
+    const tmp = next[idx];
+    next[idx] = next[j]!;
+    next[j] = tmp!;
+    saveList(next);
+  };
+  const remove = (id: string) => {
+    if (confirm("Remove this picture from the website?")) saveList(list.filter((x) => x.id !== id));
+  };
+
+  const tabs: { id: typeof subTab; label: string }[] = [
+    { id: "HomeBanners", label: "1. Home Top Slider" },
+    { id: "PromoBanners", label: "2. Promotion Banners" },
+    { id: "PortraitPopups", label: "3. Login Popups" },
+  ];
+  const where =
+    subTab === "HomeBanners"
+      ? "Shown as the sliding pictures at the top of the Home page."
+      : subTab === "PromoBanners"
+        ? "Shown as the banners in the Promotion tab, top to bottom."
+        : "Shown one after another when a player logs in.";
 
   return (
     <div className="admin-panel p-5 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h3 className="text-base font-bold text-white">Promotions, Banners & Floating Popups</h3>
-          <p className="text-xs text-[#8290aa]">Configure homepage rectangular sliders, promotion tab cards, and sequenced login portrait popups</p>
+          <h3 className="text-base font-bold text-white">Promotions, Banners & Login Popups</h3>
+          <p className="text-xs text-[#8290aa]">Add, replace, hide, reorder or remove the pictures live on the player website</p>
         </div>
-
-        {/* 3 Sub-sections */}
-        <div className="flex bg-[#17223b] p-1 rounded-xl border border-[#263047]">
-          <button
-            onClick={() => setSubTab("HomeBanners")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-              subTab === "HomeBanners" ? "bg-[#21d9cc] text-[#0b1021]" : "text-[#8290aa]"
-            }`}
-          >
-            1. Home Top Banners
-          </button>
-          <button
-            onClick={() => setSubTab("PromoBanners")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-              subTab === "PromoBanners" ? "bg-[#21d9cc] text-[#0b1021]" : "text-[#8290aa]"
-            }`}
-          >
-            2. Promotion Banners
-          </button>
-          <button
-            onClick={() => setSubTab("PortraitPopups")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-              subTab === "PortraitPopups" ? "bg-[#21d9cc] text-[#0b1021]" : "text-[#8290aa]"
-            }`}
-          >
-            3. Floating Popups (Portrait)
-          </button>
+        <div className="flex bg-[#17223b] p-1 rounded-xl border border-[#263047] flex-wrap">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => { setSubTab(t.id); setNewImage(""); setNewTitle(""); }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${subTab === t.id ? "bg-[#21d9cc] text-[#0b1021]" : "text-[#8290aa]"}`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Add New Item Bar */}
+      {/* Add new */}
       <div className="p-4 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
-        <h4 className="text-xs font-bold text-white">
-          Add New {subTab === "PortraitPopups" ? "Portrait Popup (Vertical 3:4)" : "Rectangular Banner"}
-        </h4>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h4 className="text-xs font-bold text-white">Add new {isPopup ? "popup (portrait 3:4)" : "banner (wide)"}</h4>
+          <span className="text-[11px] text-[#8290aa]">{where}</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-start">
           <input
             type="text"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="Title / Campaign Name"
-            className="bg-[#11182a] border border-[#263047] rounded-lg px-3 py-1.5 text-xs text-white"
+            placeholder="Title (optional)"
+            className="bg-[#11182a] border border-[#263047] rounded-lg px-3 py-2 text-xs text-white"
           />
-          <input
-            type="text"
-            value={newImage}
-            onChange={(e) => setNewImage(e.target.value)}
-            placeholder="Image URL (https://...)"
-            className="bg-[#11182a] border border-[#263047] rounded-lg px-3 py-1.5 text-xs text-white"
-          />
+          <label className="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#21d9cc]/15 border border-[#21d9cc]/40 text-[#21d9cc] text-xs font-bold hover:bg-[#21d9cc]/25">
+            <Upload className="w-4 h-4" /> {newImage ? "Change picture" : "Choose from gallery"}
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => { pickImage(e.target.files?.[0], setNewImage); e.target.value = ""; }} />
+          </label>
         </div>
-        <div className="flex justify-between items-center pt-1">
-          {subTab === "PortraitPopups" && (
-            <Button
-              onClick={onTestPopups}
-              size="sm"
-              className="bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 text-xs rounded-lg"
-            >
-              Test Floating Popups Flow (Player View) →
+        {busy && <div className="text-[11px] text-amber-300">Preparing picture…</div>}
+        {newImage && (
+          <div className={`${isPopup ? "w-32 aspect-[3/4]" : "w-full max-w-sm aspect-[3/1]"} rounded-lg overflow-hidden bg-black/40 border border-[#263047]`}>
+            <img src={newImage} alt="New" className="w-full h-full object-cover" />
+          </div>
+        )}
+        <div className="flex justify-between items-center pt-1 gap-2 flex-wrap">
+          {isPopup && (
+            <Button onClick={onTestPopups} size="sm" className="bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 text-xs rounded-lg">
+              Preview popups (player view) →
             </Button>
           )}
-          <Button
-            onClick={() => {
-              if (subTab === "HomeBanners") handleAddHomeBanner();
-              if (subTab === "PromoBanners") handleAddPromoBanner();
-              if (subTab === "PortraitPopups") handleAddPortraitPopup();
-            }}
-            size="sm"
-            className="bg-[#635bff] hover:bg-[#5248e5] text-white font-bold text-xs rounded-lg ml-auto"
-          >
-            <Plus className="w-4 h-4 mr-1" /> Add Image
+          <Button onClick={handleAdd} size="sm" className="bg-[#635bff] hover:bg-[#5248e5] text-white font-bold text-xs rounded-lg ml-auto">
+            <Plus className="w-4 h-4 mr-1" /> Add to website
           </Button>
         </div>
       </div>
 
-      {/* 1. Home Top Banners List */}
-      {subTab === "HomeBanners" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {homeBanners.map((b) => (
-            <div key={b.id} className="p-3 bg-[#17223b] rounded-xl border border-[#263047] space-y-2">
-              <div className="aspect-[3/1] rounded-lg overflow-hidden bg-black/40">
-                <img src={b.imageUrl} alt={b.title} className="w-full h-full object-cover" />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-white">{b.title}</span>
-                <button
-                  onClick={() => onSaveHomeBanners(homeBanners.filter((x) => x.id !== b.id))}
-                  className="text-red-400 hover:text-red-300 text-xs flex items-center gap-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Remove
-                </button>
-              </div>
-            </div>
-          ))}
+      {list.length === 0 && (
+        <div className="p-6 text-center text-xs text-[#8290aa] bg-[#17223b] rounded-xl border border-dashed border-[#263047]">
+          Nothing here yet. {isPopup ? "No popup will show when players log in." : "Add a picture above."}
         </div>
       )}
 
-      {/* 2. Promotion Tab Banners List */}
-      {subTab === "PromoBanners" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {promoBanners.map((b) => (
-            <div key={b.id} className="p-3 bg-[#17223b] rounded-xl border border-[#263047] space-y-2">
-              <div className="aspect-[16/9] rounded-lg overflow-hidden bg-black/40">
-                <img src={b.imageUrl} alt={b.title} className="w-full h-full object-cover" />
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-white">{b.title}</span>
-                <button
-                  onClick={() => onSavePromoBanners(promoBanners.filter((x) => x.id !== b.id))}
-                  className="text-red-400 hover:text-red-300 text-xs flex items-center gap-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Remove
-                </button>
-              </div>
+      <div className={`grid gap-4 ${isPopup ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4" : "grid-cols-1 md:grid-cols-2"}`}>
+        {list.map((b, idx) => (
+          <div key={b.id} className={`p-3 bg-[#17223b] rounded-xl border space-y-2 ${b.isActive ? "border-[#263047]" : "border-dashed border-[#3a4560] opacity-60"}`}>
+            <div className={`${isPopup ? "aspect-[3/4]" : subTab === "HomeBanners" ? "aspect-[3/1]" : "aspect-[16/7]"} rounded-lg overflow-hidden bg-black/40 relative`}>
+              <img src={b.imageUrl} alt={b.title} className="w-full h-full object-cover" />
+              <span className="absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/70 text-white">#{idx + 1}</span>
+              {!b.isActive && <span className="absolute top-1.5 right-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/70 text-amber-300">Hidden</span>}
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* 3. Portrait Popups (Sequenced 1..4) */}
-      {subTab === "PortraitPopups" && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-          {portraitPopups.map((p, idx) => (
-            <div key={p.id} className="p-3 bg-[#17223b] rounded-xl border border-[#263047] flex flex-col justify-between">
-              <div>
-                <div className="aspect-[3/4] rounded-lg overflow-hidden bg-black/40 mb-2">
-                  <img src={p.imageUrl} alt={p.title} className="w-full h-full object-cover" />
-                </div>
-                <div className="text-[11px] font-bold text-amber-300">Popup #{idx + 1}</div>
-                <div className="text-xs font-semibold text-white truncate">{p.title}</div>
+            <input
+              value={b.title}
+              onChange={(e) => update(b.id, { title: e.target.value })}
+              className="w-full bg-[#11182a] border border-[#263047] rounded-md px-2 py-1 text-xs text-white"
+            />
+            <div className="flex items-center justify-between gap-1 flex-wrap text-[11px]">
+              <div className="flex items-center gap-1">
+                <button onClick={() => move(idx, -1)} disabled={idx === 0} className="px-1.5 py-0.5 rounded bg-[#11182a] text-white disabled:opacity-30">↑</button>
+                <button onClick={() => move(idx, 1)} disabled={idx === list.length - 1} className="px-1.5 py-0.5 rounded bg-[#11182a] text-white disabled:opacity-30">↓</button>
               </div>
-              <div className="pt-2 border-t border-[#263047] flex justify-end">
-                <button
-                  onClick={() => onSavePortraitPopups(portraitPopups.filter((x) => x.id !== p.id))}
-                  className="text-red-400 hover:text-red-300 text-[11px] flex items-center gap-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Delete
-                </button>
-              </div>
+              <label className="cursor-pointer flex items-center gap-1 text-[#21d9cc] hover:text-white">
+                <RefreshCw className="w-3.5 h-3.5" /> Replace
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => { pickImage(e.target.files?.[0], (url) => update(b.id, { imageUrl: url })); e.target.value = ""; }} />
+              </label>
+              <button onClick={() => update(b.id, { isActive: !b.isActive })} className="flex items-center gap-1 text-amber-300 hover:text-white">
+                {b.isActive ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />} {b.isActive ? "Hide" : "Show"}
+              </button>
+              <button onClick={() => remove(b.id)} className="flex items-center gap-1 text-red-400 hover:text-red-300">
+                <Trash2 className="w-3.5 h-3.5" /> Remove
+              </button>
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
