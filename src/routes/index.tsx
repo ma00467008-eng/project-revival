@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsPage } from "@/components/SettingsPage";
 import { SupportCenter } from "@/components/SupportCenter";
+import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor, hasDeposited, recordBet, recordWin, remainingWager, getWager, isRiskFlagged, getRiskIncidents, settleLossBonus } from "@/lib/bonus-engine";
 import {
   Volume2,
@@ -241,351 +242,9 @@ const CATEGORIES = [
   },
 ];
 
-interface GameItem {
-  id: string;
-  title: string;
-  provider: string;
-  rtp: string;
-  hot?: boolean;
-  img: string;
-}
-
 const BET_PRESETS = [10, 50, 100, 200, 500, 1000] as const;
 const AVIATOR_AUTO_CASHOUT_PRESETS = [1.5, 2, 3, 5] as const;
 
-// 1. Recommended Games (pakvip21 exact)
-const RECOMMENDED_GAMES: GameItem[] = [
-  {
-    id: "aviator-spribe",
-    title: "Aviator",
-    provider: "SPRIBE",
-    rtp: "96.66%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/SPRIBE/aviator_20260812174827906.png",
-  },
-  {
-    id: "aviator-tb",
-    title: "Aviator",
-    provider: "TB_Chess",
-    rtp: "97.01%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/TB_Chess/800_20260812175121657.png",
-  },
-  {
-    id: "chicken-road-tb",
-    title: "Chicken Road 2",
-    provider: "TB_Chess",
-    rtp: "97.68%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/TB_Chess/121.png",
-  },
-  {
-    id: "chicken-road-inout",
-    title: "Chicken Road 2",
-    provider: "INOUT",
-    rtp: "97.55%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/INOUT/chicken-road-two.png",
-  },
-  {
-    id: "jackpot-fishing",
-    title: "JackPot Fishing",
-    provider: "JILI",
-    rtp: "97.96%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/32.png",
-  },
-  {
-    id: "royal-fishing",
-    title: "Royal Fishing",
-    provider: "JILI",
-    rtp: "96.49%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/1.png",
-  },
-];
-
-// 2. Top Games
-const TOP_GAMES: GameItem[] = [
-  {
-    id: "super-ace",
-    title: "Super Ace",
-    provider: "JILI",
-    rtp: "98.40%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/51.png",
-  },
-  {
-    id: "fortune-gems-2",
-    title: "Fortune Gems 2",
-    provider: "JILI",
-    rtp: "98.12%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/109.png",
-  },
-  {
-    id: "money-coming",
-    title: "Money Coming",
-    provider: "JILI",
-    rtp: "97.80%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/58.png",
-  },
-  {
-    id: "crazy-777",
-    title: "Crazy 777",
-    provider: "JILI",
-    rtp: "97.45%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/43.png",
-  },
-  {
-    id: "golden-empire",
-    title: "Golden Empire",
-    provider: "JILI",
-    rtp: "97.60%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/48.png",
-  },
-  {
-    id: "mega-ace",
-    title: "Mega Ace",
-    provider: "JILI",
-    rtp: "98.50%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/115.png",
-  },
-];
-
-// 3. Lottery Games
-const LOTTERY_GAMES: GameItem[] = [
-  {
-    id: "wingo-30s",
-    title: "Win Go 30s",
-    provider: "WinZO",
-    rtp: "98.90%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_202608101818434tdn.png",
-  },
-  {
-    id: "k3-lottery",
-    title: "K3 Lotre",
-    provider: "WinZO",
-    rtp: "98.30%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_20260810181852r5xt.png",
-  },
-  {
-    id: "5d-lottery",
-    title: "5D Lotre",
-    provider: "WinZO",
-    rtp: "98.15%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_202608101819028h63.png",
-  },
-  {
-    id: "trx-wingo",
-    title: "Trx Win Go",
-    provider: "WinZO",
-    rtp: "98.70%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_20260810181917mlmi.png",
-  },
-  {
-    id: "motorace",
-    title: "MotoRace",
-    provider: "WinZO",
-    rtp: "97.50%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_20260811123643rnhj.png",
-  },
-];
-
-// 4. Original / Mini Games
-const ORIGINAL_GAMES: GameItem[] = [
-  {
-    id: "mines-jili",
-    title: "Mines",
-    provider: "JILI",
-    rtp: "97.50%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/229.png",
-  },
-  {
-    id: "plinko-spribe",
-    title: "Plinko",
-    provider: "SPRIBE",
-    rtp: "98.40%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/SPRIBE/plinko.png",
-  },
-  {
-    id: "go-rush",
-    title: "Go Rush",
-    provider: "JILI",
-    rtp: "97.80%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/224.png",
-  },
-  {
-    id: "limbo-tb",
-    title: "Limbo",
-    provider: "TB_Chess",
-    rtp: "98.20%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/TB_Chess/110.png",
-  },
-  {
-    id: "cricket-tb",
-    title: "Cricket",
-    provider: "TB_Chess",
-    rtp: "97.30%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/TB_Chess/810.png",
-  },
-  {
-    id: "chicken-road-original",
-    title: "Chicken Road",
-    provider: "INOUT",
-    rtp: "98.00%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/INOUT/chicken-road.png",
-  },
-];
-
-// 5. Slots (JILI, BGAMING, INOUT)
-const SLOT_GAMES: GameItem[] = [
-  {
-    id: "fortune-gems",
-    title: "Fortune Gems",
-    provider: "JILI",
-    rtp: "98.00%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/49.png",
-  },
-  {
-    id: "charge-buffalo",
-    title: "Charge Buffalo",
-    provider: "JILI",
-    rtp: "96.90%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/77.png",
-  },
-  {
-    id: "boxing-king",
-    title: "Boxing King",
-    provider: "JILI",
-    rtp: "97.10%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/102.png",
-  },
-  {
-    id: "all-lucky-clover",
-    title: "All Lucky Clover",
-    provider: "BGAMING",
-    rtp: "97.40%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/BGAMING/AllLuckyClover.png",
-  },
-  {
-    id: "space-xy",
-    title: "Space XY",
-    provider: "BGAMING",
-    rtp: "97.60%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/BGAMING/SpaceXY.png",
-  },
-  {
-    id: "aviamasters",
-    title: "Aviamasters",
-    provider: "BGAMING",
-    rtp: "97.20%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/BGAMING/Aviamasters.png",
-  },
-];
-
-// 6. Fishing Games
-const FISHING_GAMES: GameItem[] = [
-  {
-    id: "mega-fishing",
-    title: "Mega Fishing",
-    provider: "JILI",
-    rtp: "97.40%",
-    hot: true,
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/74.png",
-  },
-  {
-    id: "happy-fishing",
-    title: "Happy Fishing",
-    provider: "JILI",
-    rtp: "96.90%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/82.png",
-  },
-  {
-    id: "dragon-master",
-    title: "Dragon Master",
-    provider: "JDB",
-    rtp: "96.50%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JDB/7006.png",
-  },
-  {
-    id: "oneshot-fishing",
-    title: "OneShot Fishing",
-    provider: "CQ9",
-    rtp: "96.80%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/CQ9/AT01.png",
-  },
-  {
-    id: "bombing-fishing",
-    title: "Bombing Fishing",
-    provider: "JILI",
-    rtp: "97.10%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JILI/20.png",
-  },
-  {
-    id: "cai-shen-fishing",
-    title: "Cai Shen Fishing",
-    provider: "JDB",
-    rtp: "96.70%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/gamelogo/JDB/7003.png",
-  },
-];
-
-// 7. Live Casino Games
-const CASINO_GAMES: GameItem[] = [
-  {
-    id: "crazy-time",
-    title: "Crazy Time Live",
-    provider: "EVOLUTION",
-    rtp: "96.50%",
-    hot: true,
-    img: "https://images.unsplash.com/photo-1518173946687-a4c8a383392e?auto=format&fit=crop&w=400&q=80",
-  },
-  {
-    id: "lightning-roulette",
-    title: "Lightning Roulette",
-    provider: "EVOLUTION",
-    rtp: "97.30%",
-    img: "https://images.unsplash.com/photo-1606167668584-78701c57f13d?auto=format&fit=crop&w=400&q=80",
-  },
-  {
-    id: "dragon-tiger",
-    title: "Dragon Tiger",
-    provider: "EVOLUTION",
-    rtp: "96.80%",
-    img: "https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=400&q=80",
-  },
-];
-
-// 8. PVC / Cards
-const PVC_GAMES: GameItem[] = [
-  {
-    id: "teen-patti",
-    title: "Teen Patti 20-20",
-    provider: "TB_Chess",
-    rtp: "97.50%",
-    hot: true,
-    img: "https://images.unsplash.com/photo-1511193311914-0346f16efe90?auto=format&fit=crop&w=400&q=80",
-  },
-  {
-    id: "andar-bahar",
-    title: "Andar Bahar",
-    provider: "TB_Chess",
-    rtp: "98.00%",
-    img: "https://images.unsplash.com/photo-1528722828814-77b9b83aafb2?auto=format&fit=crop&w=400&q=80",
-  },
-  {
-    id: "card-365",
-    title: "Card 365",
-    provider: "Card365",
-    rtp: "97.20%",
-    img: "https://ossimg.pakvipacting.com/Pakvip/vendorlogo/vendorlogo_20260810181404ot98.png",
-  },
-];
 
 // Live Winning Information from pakvip21 API
 const LIVE_WINNERS = [
@@ -4059,7 +3718,37 @@ export function WinzoApp() {
   const setShowNoticeModal = openWith(_setShowNoticeModal);
   const setHistoryView = (v: "deposit" | "withdraw" | null) => (v ? withLoader(() => _setHistoryView(v)) : _setHistoryView(null));
   const setAccountPage = (v: AccountPage | null) => (v ? withLoader(() => _setAccountPage(v)) : _setAccountPage(null));
-  const setActiveGame = (g: GameItem | null) => (g ? withLoader(() => _setActiveGame(g)) : _setActiveGame(null));
+  // Games: admin edits (name, photo, maintenance, hidden) from the admin Games section
+  const [gameOverrides, setGameOverrides] = useState<Record<string, GameOverride>>({});
+  useEffect(() => {
+    const load = () => setGameOverrides(readGameOverrides());
+    load();
+    const onStorage = (e: StorageEvent) => { if (!e.key || e.key === GAMES_CONFIG_KEY) load(); };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("winzo-games-config", load);
+    return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("winzo-games-config", load); };
+  }, []);
+  const view = (list: GameItem[]) => visibleGames(list, gameOverrides);
+
+  // Opening a game:
+  // - under maintenance -> message
+  // - player has no approved recharge yet -> "requires recharge" message
+  // - recharged -> opens only games listed in BUILT_GAME_IDS (none yet), otherwise nothing happens
+  const setActiveGame = (g: GameItem | null) => {
+    if (!g) { _setActiveGame(null); return; }
+    if (gameOverrides[g.id]?.isMaintenance) { triggerToast("This game is under maintenance"); return; }
+    if (!user || !hasDeposited(user.phone)) { triggerToast("This game requires a recharge to open. Please recharge first."); return; }
+    if (!BUILT_GAME_IDS.has(g.id)) return;
+    withLoader(() => _setActiveGame(g));
+  };
+
+  // 3-5s loader before opening a page (used by Customer Service)
+  const openAfterLoading = (fn: () => void) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+    setPageLoading(true);
+    setTimeout(() => { fn(); setPageLoading(false); loadingRef.current = false; }, randomLoadMs());
+  };
 
   // Progressive Jackpot live ticker
   const [jackpot, setJackpot] = useState(88492150.8);
@@ -4371,6 +4060,11 @@ export function WinzoApp() {
             {game.provider}
           </span>
         </div>
+        {game.isMaintenance && (
+          <div className="absolute inset-0 z-10 bg-black/70 flex items-center justify-center">
+            <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-[#D23838] text-white uppercase">Maintenance</span>
+          </div>
+        )}
         {game.hot && (
           <div className="absolute top-1 right-1">
             <span className="text-[8px] font-black px-1 py-0.2 rounded bg-[#D23838] text-white flex items-center gap-0.5">
@@ -4665,7 +4359,7 @@ export function WinzoApp() {
                 subtitle="The most popular electronic games among Pakistani players"
               />
               <div className="grid grid-cols-3 gap-2">
-                {RECOMMENDED_GAMES.map((game) => (
+                {view(RECOMMENDED_GAMES).map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}
               </div>
@@ -4675,7 +4369,7 @@ export function WinzoApp() {
             <section className="space-y-2">
               <SectionHeader title="Top Games" subtitle="Recently played and trending games" />
               <div className="grid grid-cols-3 gap-2">
-                {TOP_GAMES.map((game) => (
+                {view(TOP_GAMES).map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}
               </div>
@@ -4693,7 +4387,7 @@ export function WinzoApp() {
                 }}
               />
               <div className="grid grid-cols-3 gap-2">
-                {LOTTERY_GAMES.map((game) => (
+                {view(LOTTERY_GAMES).map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}
               </div>
@@ -4706,7 +4400,7 @@ export function WinzoApp() {
                 subtitle="The games are independently developed by WinZO, fun, fair, and safe"
               />
               <div className="grid grid-cols-3 gap-2">
-                {ORIGINAL_GAMES.map((game) => (
+                {view(ORIGINAL_GAMES).map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}
               </div>
@@ -4735,7 +4429,7 @@ export function WinzoApp() {
                 ))}
               </div>
               <div className="grid grid-cols-3 gap-2">
-                {SLOT_GAMES.filter((g) => slotVendor === "ALL" || g.provider.toUpperCase().includes(slotVendor)).map((game) => (
+                {view(SLOT_GAMES).filter((g) => slotVendor === "ALL" || g.provider.toUpperCase().includes(slotVendor)).map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}
               </div>
@@ -4748,7 +4442,7 @@ export function WinzoApp() {
                 subtitle="Classic arcade gameplay, super cool special effects"
               />
               <div className="grid grid-cols-3 gap-2">
-                {FISHING_GAMES.map((game) => (
+                {view(FISHING_GAMES).map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}
               </div>
@@ -4758,7 +4452,7 @@ export function WinzoApp() {
             <section id="sec-casino" className="space-y-2">
               <SectionHeader title="Casino" subtitle="Real dealers, immersive experience" />
               <div className="grid grid-cols-3 gap-2">
-                {CASINO_GAMES.map((game) => (
+                {view(CASINO_GAMES).map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}
               </div>
@@ -4768,7 +4462,7 @@ export function WinzoApp() {
             <section id="sec-pvc" className="space-y-2">
               <SectionHeader title="PVC" subtitle="Traditional card games" moreCount={2} />
               <div className="grid grid-cols-3 gap-2">
-                {PVC_GAMES.map((game) => (
+                {view(PVC_GAMES).map((game) => (
                   <GameCard key={game.id} game={game} />
                 ))}
               </div>
@@ -5483,9 +5177,9 @@ export function WinzoApp() {
               <div className="grid grid-cols-3 gap-y-4">
                 {[
                   { label: "Settings", icon: Settings, action: () => setAccountPage("settings") },
-                  { label: "Feedback", icon: MessageSquare, action: () => setShowSupportModal(true) },
+                  { label: "Feedback", icon: MessageSquare, action: () => {} },
                   { label: "Announcement", icon: Megaphone, action: () => setAccountPage("notify") },
-                  { label: "Customer Service", icon: Headphones, action: () => setAccountPage("support") },
+                  { label: "Customer Service", icon: Headphones, action: () => openAfterLoading(() => _setAccountPage("support")) },
                   { label: "Beginner's Guide", icon: BookOpen, action: () => setAccountPage("guide") },
                   { label: "About Us", icon: Info, action: () => setAccountPage("about") },
                 ].map((item) => (
