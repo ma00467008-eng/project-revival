@@ -59,6 +59,51 @@ import {
   Percent,
 } from "lucide-react";
 
+// ============================================================== //
+// ADMIN-CONTROLLED CONTENT (set in /admin, saved in this browser)  //
+// ============================================================== //
+type AdminBanner = { id: string; title: string; imageUrl: string; targetLink?: string; isActive: boolean };
+type AdminPopup = { id: string; title: string; imageUrl: string; sequenceOrder: number; isActive: boolean };
+type AdminPayMethod = { id: string; name: string; accountTitle: string; accountNumber: string; qrCodeUrl: string; isActive: boolean };
+function readAdmin<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+const DEFAULT_HOME_SLIDES = [
+  "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823173234k1c5.png",
+  "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823172133g2ho.png",
+];
+// Receiving account + QR for a payment method, as set in Admin > Payment Methods
+function adminPayFor(id: DepositMethodId): AdminPayMethod | null {
+  const list = readAdmin<AdminPayMethod[]>("winzo_admin_payment_methods") || [];
+  const want = id === "easypaisa" ? "easypaisa" : id === "jazzcash" ? "jazzcash" : "";
+  if (!want) return null;
+  return list.find((m) => m.id === `pm_${want}` || m.name.toLowerCase().replace(/\s/g, "").includes(want)) || null;
+}
+function pushAdminOrder(key: string, order: Record<string, unknown>) {
+  try {
+    const list = JSON.parse(localStorage.getItem(key) || "[]");
+    localStorage.setItem(key, JSON.stringify([order, ...list]));
+  } catch {
+    // storage full: keep the order without the screenshot
+    try {
+      const list = JSON.parse(localStorage.getItem(key) || "[]");
+      localStorage.setItem(key, JSON.stringify([{ ...order, screenshotUrl: "" }, ...list]));
+    } catch {}
+  }
+}
+const adminStamp = (d = new Date()) => {
+  const p = (x: number) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const sessionPhone = (): string => {
+  try { return JSON.parse(localStorage.getItem("winzo_user") || "null")?.phone || ""; } catch { return ""; }
+};
+
 // Promotion banners: add as many as you like, they stack vertically
 const PROMO_BANNERS: {
   id: string;
@@ -923,7 +968,11 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
     return () => clearTimeout(t);
   }, [step, secondsLeft]);
 
-  const m = DEPOSIT_METHODS.find((x) => x.id === method)!;
+  const baseM = DEPOSIT_METHODS.find((x) => x.id === method)!;
+  const adminPm = adminPayFor(method);
+  const m = adminPm
+    ? { ...baseM, receiveName: adminPm.accountTitle || baseM.receiveName, receiveAccount: adminPm.accountNumber || baseM.receiveAccount, qrImage: adminPm.qrCodeUrl || "" }
+    : baseM;
   const isUsdt = method === "trc20" || method === "bep20";
   const usdtValid = usdtAmount >= USDT_MIN && usdtAmount <= USDT_MAX;
   const liveRate = rate ?? USDT_FALLBACK_RATE;
@@ -977,6 +1026,14 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
         { orderNo, amount, method, time: fmtTime(new Date()), status: "Processing", fromAccount: fromAccount.trim(), txId: txId.trim() },
         ...orders,
       ]);
+      // send to the admin Deposits queue
+      const ph = sessionPhone();
+      pushAdminOrder("winzo_admin_deposits", {
+        id: orderNo, userId: ph, userPhone: ph,
+        method: method === "jazzcash" ? "JazzCash" : "EasyPaisa",
+        senderAccountTitle: "", senderAccountNumber: fromAccount.trim(), trxId: txId.trim(),
+        amount, screenshotUrl: shot, status: "Pending", createdAt: adminStamp(),
+      });
       setStep("done");
     }, 10000);
   };
@@ -1668,6 +1725,13 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
       const next = [order, ...orders];
       setOrders(next);
       localStorage.setItem(ordKey, JSON.stringify(next));
+      const ph = sessionPhone();
+      pushAdminOrder("winzo_admin_withdrawals", {
+        id: order.orderNo, userId: uid, userPhone: ph,
+        method: method === "jazzcash" ? "JazzCash" : "EasyPaisa",
+        accountTitle: lockedName || bound.name || "", accountNumber: bound.account,
+        amount, status: "Pending", createdAt: adminStamp(d),
+      });
       onWithdraw(amount, method);
       setLastOrder(order);
       setAmountStr("");
@@ -2005,7 +2069,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 // ============================================================== //
 // PAGE LOADER (shown 2-5s whenever the user switches tab/section) //
 // ============================================================== //
-const randomLoadMs = () => 2000 + Math.floor(Math.random() * 3001);
+const randomLoadMs = () => 3000 + Math.floor(Math.random() * 2001); // 3-5s (login / logout / register)
 
 function PageLoader() {
   return (
@@ -2075,8 +2139,7 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
   const [busy, setBusy] = useState(false);
   const busyLoad = (fn: () => void) => {
     if (busy) return;
-    setBusy(true);
-    setTimeout(() => { fn(); setBusy(false); }, randomLoadMs());
+    fn(); // instant: loaders only run on login / logout / register
   };
 
   useEffect(() => {
@@ -2574,7 +2637,7 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
   const finish = () => {
     setShowCaptcha(false);
     setLoading(true);
-    const wait = 1000 + Math.floor(Math.random() * 500);
+    const wait = randomLoadMs();
     setTimeout(() => {
       setLoading(false);
       const ph = normalizePhone(phone);
@@ -2826,8 +2889,7 @@ function useBusyLoader() {
   const [busy, setBusy] = useState(false);
   const run = (fn: () => void) => {
     if (busy) return;
-    setBusy(true);
-    setTimeout(() => { fn(); setBusy(false); }, randomLoadMs());
+    fn(); // instant: loaders only run on login / logout / register
   };
   return [busy, run] as const;
 }
@@ -3884,6 +3946,25 @@ export function WinzoApp() {
   // Navigation Tabs: earn | promo | home | wallet | account
   const [activeTab, _setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
   const [activeBanner, setActiveBanner] = useState(0);
+  const [homeSlides, setHomeSlides] = useState<{ id: string; title: string; imageUrl: string }[]>(DEFAULT_HOME_SLIDES.map((u, i) => ({ id: `d${i}`, title: "Promotion", imageUrl: u })));
+  const [promoOverride, setPromoOverride] = useState<AdminBanner[] | null>(null);
+  const [loginPopups, setLoginPopups] = useState<AdminPopup[]>([]);
+  const [popupIdx, setPopupIdx] = useState<number | null>(null);
+  const loadAdminContent = () => {
+    const hb = readAdmin<AdminBanner[]>("winzo_admin_promos_home");
+    if (hb) setHomeSlides(hb.filter((b) => b.isActive && b.imageUrl));
+    const pb = readAdmin<AdminBanner[]>("winzo_admin_promos_promo");
+    setPromoOverride(pb ? pb.filter((b) => b.isActive && b.imageUrl) : null);
+    const pops = (readAdmin<AdminPopup[]>("winzo_admin_popups") || []).filter((p) => p.isActive && p.imageUrl).sort((a, b) => a.sequenceOrder - b.sequenceOrder);
+    setLoginPopups(pops);
+    return pops;
+  };
+  useEffect(() => {
+    loadAdminContent();
+    const onStorage = (e: StorageEvent) => { if (e.key?.startsWith("winzo_admin_")) loadAdminContent(); };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const [selectedCategory, _setSelectedCategory] = useState("popular");
   const [slotVendor, _setSlotVendor] = useState("ALL");
 
@@ -3909,14 +3990,7 @@ export function WinzoApp() {
   const [pageLoading, setPageLoading] = useState(false);
   const loadingRef = useRef(false);
   const withLoader = (fn: () => void) => {
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    setPageLoading(true);
-    setTimeout(() => {
-      fn();
-      setPageLoading(false);
-      loadingRef.current = false;
-    }, randomLoadMs());
+    fn(); // instant: no loader on tab / section switches
   };
   const setActiveTab = (t: "earn" | "promo" | "home" | "wallet" | "account") => {
     if (t === activeTab) return;
@@ -4057,8 +4131,9 @@ export function WinzoApp() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed?.phone && readAccounts()[parsed.phone]) {
-          setUser(parsed);
+        const acc = parsed?.phone ? readAccounts()[parsed.phone] : null;
+        if (acc) {
+          setUser({ ...parsed, balance: typeof acc.balance === "number" ? acc.balance : parsed.balance, vip: acc.vip ?? parsed.vip });
           restored = true;
         }
       } catch (e) {}
@@ -4085,9 +4160,10 @@ export function WinzoApp() {
 
   // Carousel timer
   useEffect(() => {
-    const t = setInterval(() => setActiveBanner((prev) => (prev + 1) % 2), 4000);
+    if (homeSlides.length < 2) { setActiveBanner(0); return; }
+    const t = setInterval(() => setActiveBanner((prev) => (prev + 1) % homeSlides.length), 4000);
     return () => clearInterval(t);
-  }, []);
+  }, [homeSlides.length]);
 
   // Progressive Jackpot incrementer
   useEffect(() => {
@@ -4280,6 +4356,8 @@ export function WinzoApp() {
           }
           _setActiveTab("home");
           triggerToast(u.isNew ? "Registration successful!" : "Login successful!");
+          const pops = loadAdminContent();
+          if (pops.length > 0) setPopupIdx(0);
         }}
       />
     );
@@ -4292,6 +4370,29 @@ export function WinzoApp() {
       style={{ backgroundColor: THEME.bgL1 }}
       dir="ltr"
     >
+      {/* Login popups (set in Admin > Promotions > Login Popups) */}
+      {popupIdx !== null && loginPopups[popupIdx] && (
+        <div className="fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="relative w-full max-w-[320px] animate-in fade-in zoom-in duration-200">
+            <button
+              onClick={() => setPopupIdx(popupIdx + 1 < loginPopups.length ? popupIdx + 1 : null)}
+              className="absolute -top-3 -right-3 z-10 w-8 h-8 rounded-full bg-black/80 border border-white/30 text-white flex items-center justify-center"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img src={loginPopups[popupIdx].imageUrl} alt={loginPopups[popupIdx].title} className="w-full rounded-2xl shadow-2xl border border-white/10" />
+            {loginPopups.length > 1 && (
+              <div className="mt-3 flex justify-center gap-1.5">
+                {loginPopups.map((p, i) => (
+                  <span key={p.id} className={`h-1.5 rounded-full ${i === popupIdx ? "w-4 bg-[#21D9CC]" : "w-1.5 bg-white/30"}`} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Toast Notification */}
       {copyToast && (
         <div className="fixed top-14 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-[#17B15E] text-white text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
@@ -4374,42 +4475,29 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {activeTab === "home" && (
           <div className="space-y-4">
-            {/* Banner Carousel */}
+            {/* Banner Carousel (pictures set in Admin > Promotions > Home Top Slider) */}
+            {homeSlides.length > 0 && (
             <section className="relative rounded-2xl overflow-hidden border shadow-lg" style={{ borderColor: THEME.border }}>
-              <div className="relative h-40 w-full bg-[#110e1a]">
-                {activeBanner === 0 ? (
-                  <img
-                    src="https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823173234k1c5.png"
-                    alt="PakVIP Featured Promotions"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <img
-                    src="https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823172133g2ho.png"
-                    alt="PakVIP First Recharge Bonus"
-                    className="w-full h-full object-cover"
-                  />
-                )}
+              <div className="relative h-40 w-full bg-[#110e1a] overflow-hidden">
+                <div className="flex h-full transition-transform duration-500 ease-out" style={{ transform: `translateX(-${(activeBanner % homeSlides.length) * 100}%)` }}>
+                  {homeSlides.map((sl) => (
+                    <img key={sl.id} src={sl.imageUrl} alt={sl.title} className="w-full h-full object-cover flex-shrink-0" />
+                  ))}
+                </div>
               </div>
-              {/* Quick VIP Tag */}
-              <div className="absolute top-2 left-2 z-20">
-                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-[#15131E]/80 backdrop-blur-md border border-[#21D9CC]/50 text-[#21D9CC] flex items-center gap-1">
-                  <Sparkles className="w-2.5 h-2.5" />
-                  +100% First Deposit Bonus
-                </span>
-              </div>
-              <div className="absolute bottom-2 right-3 flex items-center gap-1 z-20">
-                {[0, 1].map((i) => (
-                  <button
-                    key={i}
-                    onClick={() => setActiveBanner(i)}
-                    className={`h-1 rounded-full transition-all ${
-                      activeBanner === i ? "w-4 bg-[#21D9CC]" : "w-1 bg-[#525167]"
-                    }`}
-                  />
-                ))}
-              </div>
+              {homeSlides.length > 1 && (
+                <div className="absolute bottom-2 right-3 flex items-center gap-1 z-20">
+                  {homeSlides.map((sl, i) => (
+                    <button
+                      key={sl.id}
+                      onClick={() => setActiveBanner(i)}
+                      className={`h-1 rounded-full transition-all ${activeBanner % homeSlides.length === i ? "w-4 bg-[#21D9CC]" : "w-1 bg-[#525167]"}`}
+                    />
+                  ))}
+                </div>
+              )}
             </section>
+            )}
 
             {/* Notice Marquee */}
             <section
@@ -4944,7 +5032,20 @@ export function WinzoApp() {
           <div className="space-y-3.5 animate-in fade-in duration-200">
             <h2 className="text-sm font-black uppercase text-[#E6EBF0] px-1">Promotions</h2>
             <div className="flex flex-col gap-3 pb-2">
-              {PROMO_BANNERS.map((b) => (
+              {promoOverride && promoOverride.length === 0 && (
+                <div className="py-10 text-center text-[12px] text-[#9EA2A8]">No promotions right now.</div>
+              )}
+              {promoOverride && promoOverride.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => { if ((b.targetLink || "").toLowerCase().includes("deposit")) setShowDepositModal(true); }}
+                  className="relative w-full rounded-2xl overflow-hidden border text-left active:scale-[0.98] transition-transform"
+                  style={{ borderColor: THEME.border }}
+                >
+                  <img src={b.imageUrl} alt={b.title} className="w-full h-auto block" />
+                </button>
+              ))}
+              {!promoOverride && PROMO_BANNERS.map((b) => (
                 <button
                   key={b.id}
                   onClick={() => {
@@ -5335,10 +5436,13 @@ export function WinzoApp() {
             <button
               onClick={() => {
                 if (confirm("Are you sure you want to log out?")) {
-                  localStorage.removeItem("winzo_user"); localStorage.removeItem("pakvip_user");
-                  localStorage.removeItem("winzo_play_user");
-                  setUser(null);
-                  triggerToast("Logged out successfully.");
+                  setPageLoading(true);
+                  setTimeout(() => {
+                    localStorage.removeItem("winzo_user"); localStorage.removeItem("pakvip_user");
+                    localStorage.removeItem("winzo_play_user");
+                    setPageLoading(false);
+                    setUser(null);
+                  }, randomLoadMs());
                 }
               }}
               className="mt-4 w-full py-3 rounded-full border flex items-center justify-center gap-2 text-[13px] font-bold text-[#F2554F] border-[#F2554F]/40 bg-[#F2554F]/5 hover:bg-[#F2554F]/10 active:scale-[0.98] transition"
