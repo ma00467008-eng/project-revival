@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
+import { getBonusConfig, firstDepositBonusFor, hasDeposited, recordBet, recordWin, remainingWager, getWager, isRiskFlagged, getRiskIncidents, settleLossBonus } from "@/lib/bonus-engine";
 import {
   Volume2,
   Gamepad2,
@@ -780,7 +781,7 @@ function BrandBanner({ id, title, sub, withdraw }: { id: DepositMethodId; title:
       <div className="relative mt-3 flex items-center gap-3 text-[10.5px] font-semibold text-white/90">
         <span className="flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5" /> Secure</span>
         <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5" /> Fast credit</span>
-        {withdraw ? <span className="flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> Verified payout</span> : <span className="flex items-center gap-1"><Gift className="w-3.5 h-3.5" /> +3% bonus</span>}
+        {withdraw ? <span className="flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> Verified payout</span> : <span className="flex items-center gap-1"><Gift className="w-3.5 h-3.5" /> +{getBonusConfig().depositBonusPct}% bonus</span>}
       </div>
     </div>
   );
@@ -895,6 +896,11 @@ function FakeQr({ seed }: { seed: string }) {
 }
 
 function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: () => void; toast: (m: string) => void }) {
+  const bonusCfg = getBonusConfig();
+  const DEPOSIT_BONUS = bonusCfg.depositBonusEnabled ? bonusCfg.depositBonusPct / 100 : 0;
+  const bonusPct = bonusCfg.depositBonusEnabled ? bonusCfg.depositBonusPct : 0;
+  const isFirstDeposit = !hasDeposited(sessionPhone());
+  const firstBonus = (a: number) => (isFirstDeposit ? firstDepositBonusFor(a, bonusCfg) : 0);
   const C = { bg: "#15131E", card: "#201D2B", card2: "#282537", border: "rgba(255,255,255,0.08)", grad: "linear-gradient(90deg, #21D9CC 0%, #BED921 100%)" };
   const AMOUNT_COLORS = ["#21D9CC", "#3FA2FF", "#A06BFF", "#FF6FB5", "#FFB300", "#FF7A45", "#2BD06D", "#F2554F", "#FFD54A"];
   const [method, setMethod] = useState<DepositMethodId>("easypaisa");
@@ -1113,7 +1119,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                   </button>
                 </div>
                 <div className="relative mt-3 flex gap-2">
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Gift className="w-3 h-3 text-[#FFD54A]" /> 3% bonus on every deposit</span>
+                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Gift className="w-3 h-3 text-[#FFD54A]" /> {bonusPct}% bonus on every deposit</span>
                   <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Zap className="w-3 h-3 text-[#FFD54A]" /> Fast</span>
                 </div>
               </div>
@@ -1258,7 +1264,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                         <div className={`text-[15px] font-black ${active ? "text-[#15131E]" : "text-white"}`}>
                           <span className="text-[10px] mr-0.5">Rs</span>{a >= 1000 ? `${a / 1000}K` : a}
                         </div>
-                        <div className="text-[9.5px] font-bold" style={{ color: active ? "rgba(21,19,30,0.75)" : col }}>+3% Rs {Math.round(a * DEPOSIT_BONUS)}</div>
+                        <div className="text-[9.5px] font-bold" style={{ color: active ? "rgba(21,19,30,0.75)" : col }}>+{bonusPct}% Rs {Math.round(a * DEPOSIT_BONUS)}{firstBonus(a) > 0 ? ` +${firstBonus(a)}` : ""}</div>
                       </button>
                     );
                   })}
@@ -1284,9 +1290,23 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                 </div>
                 <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
                   <div className="py-2 rounded-lg bg-[#3FA2FF]/10"><div className="text-[10px] text-[#9EA2A8]">Amount</div><div className="text-[12px] font-black text-[#3FA2FF]">Rs {valid ? amount.toLocaleString() : 0}</div></div>
-                  <div className="py-2 rounded-lg bg-[#FF5C5C]/10"><div className="text-[10px] text-[#9EA2A8]">Bonus 3%</div><div className="text-[12px] font-black text-[#FF6B6B]">+Rs {valid ? money(amount * DEPOSIT_BONUS) : "0.00"}</div></div>
-                  <div className="py-2 rounded-lg bg-[#2BD06D]/10"><div className="text-[10px] text-[#9EA2A8]">You get</div><div className="text-[12px] font-black text-[#2BD06D]">Rs {valid ? money(amount * (1 + DEPOSIT_BONUS)) : "0.00"}</div></div>
+                  <div className="py-2 rounded-lg bg-[#FF5C5C]/10"><div className="text-[10px] text-[#9EA2A8]">Bonus {bonusPct}%{isFirstDeposit ? " + 1st" : ""}</div><div className="text-[12px] font-black text-[#FF6B6B]">+Rs {valid ? money(amount * DEPOSIT_BONUS + firstBonus(amount)) : "0.00"}</div></div>
+                  <div className="py-2 rounded-lg bg-[#2BD06D]/10"><div className="text-[10px] text-[#9EA2A8]">You get</div><div className="text-[12px] font-black text-[#2BD06D]">Rs {valid ? money(amount * (1 + DEPOSIT_BONUS) + firstBonus(amount)) : "0.00"}</div></div>
                 </div>
+                {isFirstDeposit && bonusCfg.firstDepositEnabled && bonusCfg.firstDepositTiers.length > 0 && (
+                  <div className="mt-3 rounded-xl p-3 border border-[#FFD54A]/30" style={{ background: "linear-gradient(135deg, rgba(255,213,74,0.14) 0%, rgba(255,92,92,0.10) 100%)" }}>
+                    <div className="flex items-center gap-1.5 text-[12.5px] font-black text-[#FFD54A]"><Gift className="w-4 h-4" /> First deposit bonus</div>
+                    <p className="mt-0.5 text-[10.5px] text-[#C9CCD4]">Extra reward on your first deposit, plus the {bonusPct}% deposit bonus.</p>
+                    <div className="mt-2 grid grid-cols-4 gap-1.5">
+                      {[...bonusCfg.firstDepositTiers].sort((x, y) => x.amount - y.amount).map((t) => (
+                        <div key={t.amount} className={`rounded-lg py-1.5 text-center border ${valid && firstBonus(amount) === t.bonus && amount >= t.amount ? "border-[#FFD54A] bg-[#FFD54A]/15" : "border-white/10 bg-black/20"}`}>
+                          <div className="text-[10px] text-[#9EA2A8]">Rs {t.amount >= 1000 ? `${t.amount / 1000}K` : t.amount}</div>
+                          <div className="text-[11.5px] font-black text-[#FFD54A]">+{t.bonus}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {!valid && custom && <p className="mt-2 text-[11px] text-[#F2554F]">Enter an amount between Rs {DEPOSIT_MIN} and Rs {DEPOSIT_MAX.toLocaleString()}</p>}
                 <button
                   onClick={startDeposit}
@@ -1395,7 +1415,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
               <div className="p-4 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: b.main + "55" }}>
                 <div className="text-[12px] text-[#9EA2A8]">Deposit amount</div>
                 <div className="text-[30px] font-black text-white"><span className="text-base mr-1" style={{ color: b.main === "#ED1C24" ? "#FF6B70" : b.main }}>Rs</span>{money(amount)}</div>
-                <div className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-[#FF5C5C]/15 text-[11px] font-bold text-[#FF6B6B]"><Gift className="w-3 h-3" /> Bonus +Rs {money(amount * DEPOSIT_BONUS)}</div>
+                <div className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-[#FF5C5C]/15 text-[11px] font-bold text-[#FF6B6B]"><Gift className="w-3 h-3" /> Bonus +Rs {money(amount * DEPOSIT_BONUS + firstBonus(amount))}</div>
               </div>
 
               <div className="p-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
@@ -1575,7 +1595,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
               <div className="mt-5 w-full p-4 rounded-2xl border text-left space-y-2 text-[12px]" style={{ backgroundColor: C.card, borderColor: C.border }}>
                 <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Method</span><span className="flex items-center gap-1.5 text-white font-bold"><MethodLogo id={method} size={18} />{b.name}</span></div>
                 <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(amount)}</span></div>
-                <div className="flex justify-between"><span className="text-[#9EA2A8]">Bonus</span><span className="font-black text-[#FF6B6B]">+Rs {money(amount * DEPOSIT_BONUS)}</span></div>
+                <div className="flex justify-between"><span className="text-[#9EA2A8]">Bonus</span><span className="font-black text-[#FF6B6B]">+Rs {money(amount * DEPOSIT_BONUS + firstBonus(amount))}</span></div>
                 <div className="flex justify-between"><span className="text-[#9EA2A8]">Status</span><span className="font-black text-[#FFB300]">Processing</span></div>
                 <div className="flex justify-between"><span className="text-[#9EA2A8]">Order</span><span className="font-mono text-white text-[11px]">{orderNo}</span></div>
               </div>
@@ -1659,6 +1679,9 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 
   const pm = WITHDRAW_METHODS.find((x) => x.id === method)!;
   const b = BRAND[pm.logo];
+  const wagerInfo = getWager(sessionPhone());
+  const wagerLeft = Math.max(0, wagerInfo.required - wagerInfo.done);
+  const wagerPct = wagerInfo.required > 0 ? Math.min(100, (wagerInfo.done / wagerInfo.required) * 100) : 100;
   const bound = accounts.find((a) => a.method === method);
   const amount = Number(amountStr) || 0;
   const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1708,6 +1731,8 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 
   const submitWithdraw = () => {
     if (!bound) return toast(`Please bind a ${pm.label} account first`);
+    const wagerLeftNow = remainingWager(sessionPhone());
+    if (wagerLeftNow > 0) return toast(`Complete your betting requirement first. Rs ${money(wagerLeftNow)} left to bet`);
     if (amount < WITHDRAW_MIN || amount > WITHDRAW_MAX) return toast(`Withdrawal amount must be Rs ${WITHDRAW_MIN} - Rs ${WITHDRAW_MAX.toLocaleString()}`);
     if (amount > balance) return toast("Insufficient withdrawable balance");
     if (remainingToday <= 0) return toast("You have reached today's withdrawal limit");
@@ -1731,6 +1756,8 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
         method: method === "jazzcash" ? "JazzCash" : "EasyPaisa",
         accountTitle: lockedName || bound.name || "", accountNumber: bound.account,
         amount, status: "Pending", createdAt: adminStamp(d),
+        crossBetWarning: isRiskFlagged(ph),
+        riskIncidents: getRiskIncidents(ph).slice(0, 10),
       });
       onWithdraw(amount, method);
       setLastOrder(order);
@@ -1806,6 +1833,24 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
                   <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><ShieldCheck className="w-3 h-3 text-[#7CFFB2]" /> Secure payout</span>
                   <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Clock className="w-3 h-3 text-[#FFD54A]" /> 24/7</span>
                 </div>
+              </div>
+
+              {/* Betting requirement (wager) */}
+              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: wagerLeft > 0 ? "rgba(255,179,0,0.45)" : "rgba(23,177,94,0.4)" }}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-[13px] font-black text-white"><Zap className="w-4 h-4" style={{ color: wagerLeft > 0 ? "#FFB300" : "#17B15E" }} /> Betting requirement</div>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: wagerLeft > 0 ? "rgba(255,179,0,0.15)" : "rgba(23,177,94,0.15)", color: wagerLeft > 0 ? "#FFB300" : "#17B15E" }}>{wagerLeft > 0 ? "In progress" : "Completed"}</span>
+                </div>
+                <div className="mt-2.5 h-2 rounded-full bg-black/30 overflow-hidden">
+                  <div className="h-full rounded-full transition-all" style={{ width: `${wagerPct}%`, background: wagerLeft > 0 ? "linear-gradient(90deg,#FFB300,#FF6B6B)" : "linear-gradient(90deg,#17B15E,#21D9CC)" }} />
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-center text-[11px]">
+                  <div><div className="text-[#9EA2A8]">Required</div><div className="font-black text-white">Rs {money(wagerInfo.required)}</div></div>
+                  <div><div className="text-[#9EA2A8]">Bet so far</div><div className="font-black text-[#3FA2FF]">Rs {money(wagerInfo.done)}</div></div>
+                  <div><div className="text-[#9EA2A8]">Remaining</div><div className="font-black" style={{ color: wagerLeft > 0 ? "#FFB300" : "#17B15E" }}>Rs {money(wagerLeft)}</div></div>
+                </div>
+                {wagerLeft > 0 && <p className="mt-2 text-[10.5px] text-[#9EA2A8]">Bet Rs {money(wagerLeft)} more to unlock withdrawals.</p>}
+                {wagerLeft > 0 && wagerInfo.log[0]?.reason && <p className="mt-1 text-[10.5px] text-[#FFB300]">Latest: {wagerInfo.log[0].source} · {wagerInfo.log[0].reason}</p>}
               </div>
 
               {/* Methods */}
@@ -2582,8 +2627,9 @@ function PhoneInput({ value, onChange }: { value: string; onChange: (v: string) 
         type="tel"
         inputMode="numeric"
         value={value}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 11))}
-        placeholder="Please enter the phone number"
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10))}
+        maxLength={10}
+        placeholder="3XXXXXXXXX"
         className="flex-1 min-w-0 h-12 px-3 rounded-xl bg-[#282537] border border-white/5 focus:border-[#21D9CC]/60 outline-none text-[14px] text-white placeholder:text-[#6F7381]"
       />
     </div>
@@ -2605,7 +2651,7 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
   useEffect(() => {
     try {
       const r = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
-      if (r?.phone) { setPhone(r.phone); setPassword(r.password || ""); setRemember(true); }
+      if (r?.phone) { setPhone(String(r.phone).replace(/^0/, "")); setPassword(r.password || ""); setRemember(true); }
     } catch {}
     const params = new URLSearchParams(window.location.search);
     const code = params.get("invitationCode") || params.get("invite") || params.get("code");
@@ -2618,7 +2664,7 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
   };
 
   const validate = (): string | null => {
-    if (!normalizePhone(phone)) return "Please enter a valid phone number (e.g. 3001234567)";
+    if (!/^3\d{9}$/.test(phone)) return "Phone number must start with 3 and be exactly 10 digits (e.g. 3001234567)";
     if (password.length < 6 || password.length > 16) return "Password must be 6 to 16 characters";
     if (mode === "register") {
       if (password !== confirm) return "The two passwords do not match";
@@ -2647,6 +2693,11 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
       }
       const accounts = readAccounts();
       if (mode === "register") {
+        // one account per phone number
+        if (accounts[ph] || accounts[ph.replace(/^0/, "")]) {
+          setError("This phone number is already registered. Please log in.");
+          return;
+        }
         const now = new Date().toISOString();
         accounts[ph] = { password, invite: invite.trim(), balance: 0, vip: 0, createdAt: now, role: "user" };
         writeAccounts(accounts);
@@ -2846,8 +2897,9 @@ function categoryOf(game: GameItem): string {
   for (const [cat, list] of Object.entries(ALL_GAME_LISTS)) if (list.some((g) => g.title === game.title)) return cat;
   return "original";
 }
-function addBet(game: GameItem, amount: number): string {
+function addBet(game: GameItem, amount: number, meta?: { round?: string; pick?: string }): string {
   const id = genId("BT");
+  recordBet(curPhone(), amount, { game: game.id, round: meta?.round, pick: meta?.pick });
   const rec: BetRecord = { id, gameId: game.id, game: game.title, category: categoryOf(game), amount, win: 0, status: "Pending", time: nowStamp() };
   writeList<BetRecord>("winzo_bets", [rec, ...readList<BetRecord>("winzo_bets")]);
   addLedger("Bet", -amount, `${game.title} bet`);
@@ -2860,7 +2912,7 @@ function settleBet(id: string, won: boolean, win: number) {
   b.status = won ? "Won" : "Lost";
   b.win = won ? win : 0;
   writeList("winzo_bets", list);
-  if (won) addLedger("Win", win, `${b.game} win`);
+  if (won) { addLedger("Win", win, `${b.game} win`); recordWin(curPhone(), win); }
 }
 function ensureSeeded() {
   if (readList<UserMsg>("winzo_msgs").length === 0) {
@@ -4157,6 +4209,19 @@ export function WinzoApp() {
       writeAccounts(accounts);
     }
   };
+
+  // Daily loss bonus: paid the first time the player opens the site after 12:00 AM
+  useEffect(() => {
+    if (!user?.phone) return;
+    const res = settleLossBonus(user.phone);
+    if (res.amount > 0) {
+      const acc = readAccounts()[user.phone];
+      const bal = (acc?.balance ?? user.balance) + res.amount;
+      saveUser({ ...user, balance: Math.round(bal * 100) / 100 });
+      triggerToast(`Daily loss bonus +Rs ${res.amount.toLocaleString()} added`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.phone]);
 
   // Carousel timer
   useEffect(() => {
@@ -5751,7 +5816,7 @@ export function WinzoApp() {
               onClick={() => {
                 if (!user || user.balance < wingoAmount) return alert("Insufficient balance");
                 saveUser({ ...user, balance: user.balance - wingoAmount });
-                if (activeGame) addBet(activeGame, wingoAmount);
+                if (activeGame) addBet(activeGame, wingoAmount, { round: String(wingoPeriod), pick: wingoBetColor ?? (wingoBetNum !== null ? `n${wingoBetNum}` : "") });
                 alert(`Bet of Rs ${wingoAmount} placed on Round #${wingoPeriod}! Good luck!`);
               }}
               className="w-full py-3 rounded-xl font-bold text-sm text-[#15131E] shadow-lg active:scale-95 transition"
