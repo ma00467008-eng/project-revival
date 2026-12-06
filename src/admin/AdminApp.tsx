@@ -25,6 +25,7 @@ import {
   Flame,
   Gamepad2,
   Gift,
+  Headphones,
   HelpCircle,
   Image as ImageIcon,
   KeyRound,
@@ -62,6 +63,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import "./admin.css";
+import LiveSupportView, { useLiveSupportBadge } from "./LiveSupportView";
 import {
   type BonusConfig,
   getBonusConfig,
@@ -132,6 +134,7 @@ type AdminSection =
   | "Promotions"
   | "Gift Codes"
   | "Bonuses & Wager"
+  | "Live Support"
   | "Settings";
 
 interface UserAccount {
@@ -299,6 +302,10 @@ const navigation: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
+    label: "Support",
+    items: [{ name: "Live Support", icon: Headphones }],
+  },
+  {
     label: "System",
     items: [{ name: "Settings", icon: Settings }],
   },
@@ -311,6 +318,7 @@ export default function AdminApp() {
   const [loginError, setLoginError] = useState("");
   const [activeSection, setActiveSection] = useState<AdminSection>("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const supportBadge = useLiveSupportBadge();
 
   // Core Persistent State
   const [users, setUsers] = useState<UserAccount[]>([]);
@@ -558,7 +566,7 @@ export default function AdminApp() {
               <span className="group-label">{group.label}</span>
               {group.items.map((item) => {
                 const badgeCount =
-                  item.name === "Deposits" ? pendingDepositsCount : item.name === "Withdrawals" ? pendingWithdrawalsCount : 0;
+                  item.name === "Deposits" ? pendingDepositsCount : item.name === "Withdrawals" ? pendingWithdrawalsCount : item.name === "Live Support" ? supportBadge : 0;
                 return (
                   <button
                     key={item.name}
@@ -688,6 +696,7 @@ export default function AdminApp() {
 
           {activeSection === "Bonuses & Wager" && <BonusWagerView users={users} />}
 
+          {activeSection === "Live Support" && <LiveSupportView />}
           {activeSection === "Settings" && <SettingsView />}
         </main>
       </div>
