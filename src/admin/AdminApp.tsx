@@ -62,6 +62,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import "./admin.css";
+import {
+  type BonusConfig,
+  getBonusConfig,
+  saveBonusConfig,
+  DEFAULT_BONUS_CONFIG,
+  completedDepositCount,
+  computeDepositReward,
+  applyDepositReward,
+  addWager,
+  clearWager,
+  getWager,
+  getRiskIncidents,
+  clearRisk,
+  isRiskFlagged,
+  notifyPlayer,
+} from "@/lib/bonus-engine";
 
 const ADMIN_PHONE = "03457795157";
 const ADMIN_PASS = "1A,shadow";
@@ -115,6 +131,7 @@ type AdminSection =
   | "Payment Methods"
   | "Promotions"
   | "Gift Codes"
+  | "Bonuses & Wager"
   | "Settings";
 
 interface UserAccount {
@@ -169,6 +186,10 @@ interface WithdrawalOrder {
   status: "Pending" | "Approved" | "Rejected";
   createdAt: string;
   rejectionReason?: string;
+  crossBetWarning?: boolean;
+  riskIncidents?: { type: string; game: string; round: string; detail: string; time: string }[];
+  wagerAdded?: number;
+  wagerReason?: string;
 }
 
 interface PaymentMethodConfig {
@@ -274,6 +295,7 @@ const navigation: { label: string; items: NavItem[] }[] = [
     items: [
       { name: "Promotions", icon: BadgePercent },
       { name: "Gift Codes", icon: Gift },
+      { name: "Bonuses & Wager", icon: Percent },
     ],
   },
   {
@@ -663,6 +685,8 @@ export default function AdminApp() {
               onSaveGiftCodes={saveGiftCodes}
             />
           )}
+
+          {activeSection === "Bonuses & Wager" && <BonusWagerView users={users} />}
 
           {activeSection === "Settings" && <SettingsView />}
         </main>
@@ -1391,22 +1415,32 @@ function DepositsManagerView({
   const filtered = deposits.filter((d) => d.status === tab);
 
   const handleApprove = (order: DepositOrder) => {
+    // bonuses depend on how many deposits this player already had approved
+    const prior = completedDepositCount(order.userPhone, order.id);
+    const reward = computeDepositReward(order.amount, prior);
+
     // 1. Update deposit status
     const nextDeposits = deposits.map((d) => (d.id === order.id ? { ...d, status: "Completed" as const } : d));
     onSaveDeposits(nextDeposits);
 
-    // 2. Credit amount to user
+    // 2. Credit deposit + deposit bonus + first deposit bonus, and add the betting requirement
     const nextUsers = users.map((u) => {
       if (u.phone === order.userPhone || u.uid === order.userId) {
         return {
           ...u,
-          balance: u.balance + order.amount,
+          balance: Math.round((u.balance + reward.totalCredit) * 100) / 100,
           totalDeposit: u.totalDeposit + order.amount,
         };
       }
       return u;
     });
     onSaveUsers(nextUsers);
+    applyDepositReward(order.userPhone, order.id, order.amount, reward);
+    alert(
+      `Deposit approved\n\nDeposit: Rs ${order.amount.toLocaleString()}\nDeposit bonus: Rs ${reward.depositBonus.toLocaleString()}` +
+        (reward.firstBonus > 0 ? `\nFirst deposit bonus: Rs ${reward.firstBonus.toLocaleString()}` : "") +
+        `\nTotal credited: Rs ${reward.totalCredit.toLocaleString()}\nWager added (deposit #${reward.depositNo}): Rs ${reward.wagerAdded.toLocaleString()}`,
+    );
   };
 
   const handleReject = (order: DepositOrder) => {
@@ -1558,21 +1592,30 @@ function WithdrawalsManagerView({
   onSaveUsers: (u: UserAccount[]) => void;
 }) {
   const [tab, setTab] = useState<"Pending" | "Approved" | "Rejected">("Pending");
+  const [wagerFor, setWagerFor] = useState<{ order: WithdrawalOrder; mode: "reject" | "add" } | null>(null);
+  const [riskFor, setRiskFor] = useState<WithdrawalOrder | null>(null);
 
   const filtered = withdrawals.filter((w) => w.status === tab);
+  const flagged = (w: WithdrawalOrder) => !!w.crossBetWarning || isRiskFlagged(w.userPhone);
 
   const handleApprove = (order: WithdrawalOrder) => {
+    if (flagged(order) && !confirm("This player has a CROSS / DOUBLE BET warning. Approve the payout anyway?")) return;
     const next = withdrawals.map((w) => (w.id === order.id ? { ...w, status: "Approved" as const } : w));
     onSaveWithdrawals(next);
   };
 
-  const handleReject = (order: WithdrawalOrder) => {
-    const reason = prompt("Enter Rejection Reason for this withdrawal:", "Account verification needed");
-    if (reason === null) return;
+  const handleAddWager = (order: WithdrawalOrder, amount: number, reason: string) => {
+    addWager(order.userPhone, amount, "Admin", reason);
+    notifyPlayer(order.userPhone, "Betting requirement added", `Rs ${amount.toLocaleString()} betting requirement was added to your account. Reason: ${reason}`);
+    onSaveWithdrawals(withdrawals.map((w) => (w.id === order.id ? { ...w, wagerAdded: (w.wagerAdded || 0) + amount, wagerReason: reason } : w)));
+  };
 
-    // 1. Mark Rejected
+  const handleReject = (order: WithdrawalOrder, reason: string, wager: number) => {
+    // 1. Mark Rejected + add the required wager
+    addWager(order.userPhone, wager, "Admin (withdrawal rejected)", reason);
+    notifyPlayer(order.userPhone, "Withdrawal rejected", `Your withdrawal ${order.id} of Rs ${order.amount.toLocaleString()} was rejected and refunded. Reason: ${reason}. Betting requirement added: Rs ${wager.toLocaleString()}.`);
     const nextWithdrawals = withdrawals.map((w) =>
-      w.id === order.id ? { ...w, status: "Rejected" as const, rejectionReason: reason } : w
+      w.id === order.id ? { ...w, status: "Rejected" as const, rejectionReason: reason, wagerAdded: (w.wagerAdded || 0) + wager, wagerReason: reason } : w
     );
     onSaveWithdrawals(nextWithdrawals);
 
@@ -1642,6 +1685,13 @@ function WithdrawalsManagerView({
                   <td className="py-3 px-3">
                     <div className="font-mono text-white">{w.userPhone}</div>
                     <div className="text-[10px] text-[#8290aa]">UID: {w.userId}</div>
+                    {flagged(w) && (
+                      <button onClick={() => setRiskFor(w)} className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                        <ShieldAlert className="w-3 h-3" /> CROSS BET WARNING
+                      </button>
+                    )}
+                    {w.wagerAdded ? <div className="mt-1 text-[10px] text-amber-300">Wager +Rs {w.wagerAdded.toLocaleString()} · {w.wagerReason}</div> : null}
+                    {w.status === "Rejected" && w.rejectionReason ? <div className="mt-0.5 text-[10px] text-rose-300">Reason: {w.rejectionReason}</div> : null}
                   </td>
                   <td className="py-3 px-3">
                     <span className="bg-[#1e2a44] text-[#21d9cc] px-2 py-0.5 rounded text-[10px] font-semibold border border-[#263047]">
@@ -1666,11 +1716,18 @@ function WithdrawalsManagerView({
                           Approve Payout
                         </Button>
                         <Button
-                          onClick={() => handleReject(w)}
+                          onClick={() => setWagerFor({ order: w, mode: "reject" })}
                           size="sm"
                           className="bg-rose-600 hover:bg-rose-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
                           Reject & Refund
+                        </Button>
+                        <Button
+                          onClick={() => setWagerFor({ order: w, mode: "add" })}
+                          size="sm"
+                          className="bg-amber-600 hover:bg-amber-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
+                        >
+                          + Wager
                         </Button>
                       </div>
                     ) : (
@@ -1691,6 +1748,300 @@ function WithdrawalsManagerView({
           </tbody>
         </table>
       </div>
+
+      {wagerFor && (
+        <WagerModal
+          title={wagerFor.mode === "reject" ? `Reject withdrawal ${wagerFor.order.id}` : `Add wager · ${wagerFor.order.userPhone}`}
+          subtitle={wagerFor.mode === "reject" ? `Rs ${wagerFor.order.amount.toLocaleString()} will be refunded to the player. A wager and reason are required.` : "The player must bet this amount before withdrawing again."}
+          confirmLabel={wagerFor.mode === "reject" ? "Reject, refund & add wager" : "Add wager"}
+          defaultReason={wagerFor.mode === "reject" ? (flagged(wagerFor.order) ? "Cross / double betting detected" : "Betting requirement not met") : ""}
+          onClose={() => setWagerFor(null)}
+          onConfirm={(amount, reason) => {
+            if (wagerFor.mode === "reject") handleReject(wagerFor.order, reason, amount);
+            else handleAddWager(wagerFor.order, amount, reason);
+            setWagerFor(null);
+          }}
+        />
+      )}
+
+      {riskFor && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setRiskFor(null)}>
+          <div className="bg-[#11182a] border border-rose-500/40 rounded-2xl max-w-md w-full p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-bold text-white flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-rose-400" /> Betting risk · {riskFor.userPhone}</h4>
+              <button onClick={() => setRiskFor(null)} className="text-[#8290aa] hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="max-h-72 overflow-y-auto space-y-1.5">
+              {(getRiskIncidents(riskFor.userPhone).length ? getRiskIncidents(riskFor.userPhone) : riskFor.riskIncidents || []).map((r, i) => (
+                <div key={i} className="p-2.5 rounded-lg bg-[#17223b] border border-[#263047] text-xs">
+                  <div className="flex justify-between"><span className={`font-bold ${r.type === "Cross bet" ? "text-rose-300" : "text-amber-300"}`}>{r.type}</span><span className="text-[10px] text-[#8290aa]">{r.time}</span></div>
+                  <div className="text-[#c9d2e3] mt-0.5">{r.detail} · {r.game} · round {r.round}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// WAGER MODAL (amount + reason both required)
+// -------------------------------------------------------------
+function WagerModal({ title, subtitle, confirmLabel, defaultReason, onClose, onConfirm }: {
+  title: string; subtitle: string; confirmLabel: string; defaultReason?: string;
+  onClose: () => void; onConfirm: (amount: number, reason: string) => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState(defaultReason || "");
+  const [err, setErr] = useState("");
+  const submit = () => {
+    const a = Number(amount);
+    if (!(a > 0)) return setErr("Enter a wager amount greater than 0");
+    if (reason.trim().length < 3) return setErr("Enter a reason");
+    onConfirm(Math.round(a * 100) / 100, reason.trim());
+  };
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-[#11182a] border border-[#263047] rounded-2xl max-w-sm w-full p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-bold text-white">{title}</h4>
+            <p className="text-[11px] text-[#8290aa] mt-0.5">{subtitle}</p>
+          </div>
+          <button onClick={onClose} className="text-[#8290aa] hover:text-white"><X className="w-4 h-4" /></button>
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-[#8290aa] mb-1">Wager amount (Rs)</label>
+          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="e.g. 5000" className="bg-[#17223b] border-[#263047] text-white" />
+          <div className="flex gap-1.5 mt-1.5">
+            {[1000, 5000, 10000, 20000].map((v) => (
+              <button key={v} onClick={() => setAmount(String(v))} className="flex-1 text-[10px] py-1 rounded-md bg-[#17223b] border border-[#263047] text-[#c9d2e3] hover:border-[#21d9cc]">{v.toLocaleString()}</button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-[#8290aa] mb-1">Reason</label>
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="Why is this wager added?" className="w-full rounded-lg bg-[#17223b] border border-[#263047] text-white text-xs p-2.5 outline-none focus:border-[#21d9cc]" />
+        </div>
+        {err && <p className="text-[11px] text-rose-400">{err}</p>}
+        <div className="flex gap-2">
+          <Button onClick={onClose} className="flex-1 bg-[#17223b] hover:bg-[#1e2a44] text-white text-xs h-9">Cancel</Button>
+          <Button onClick={submit} className="flex-1 bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold text-xs h-9">{confirmLabel}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------------------------------------------------------------
+// BONUSES & WAGER VIEW
+// -------------------------------------------------------------
+function BonusWagerView({ users }: { users: UserAccount[] }) {
+  const [cfg, setCfg] = useState<BonusConfig>(() => getBonusConfig());
+  const [saved, setSaved] = useState("");
+  const [tick, setTick] = useState(0);
+  const [search, setSearch] = useState("");
+  const [wagerUser, setWagerUser] = useState<string | null>(null);
+  const [historyUser, setHistoryUser] = useState<string | null>(null);
+
+  const set = <K extends keyof BonusConfig>(k: K, v: BonusConfig[K]) => setCfg((c) => ({ ...c, [k]: v }));
+  const num = (v: string) => Math.max(0, Number(v.replace(/[^\d.]/g, "")) || 0);
+  const save = () => { saveBonusConfig(cfg); setCfg(getBonusConfig()); setSaved("Saved"); setTimeout(() => setSaved(""), 2000); };
+
+  const players = users
+    .filter((u) => u.phone.includes(search.trim()) || u.uid.includes(search.trim()))
+    .map((u) => {
+      const w = getWager(u.phone);
+      return { u, w, left: Math.max(0, w.required - w.done), risks: getRiskIncidents(u.phone), deposits: completedDepositCount(u.phone) };
+    });
+  void tick;
+
+  const Field = ({ label, value, onChange, suffix }: { label: string; value: number; onChange: (n: number) => void; suffix?: string }) => (
+    <label className="block">
+      <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <Input defaultValue={String(value)} key={`${label}-${value}`} onBlur={(e) => onChange(num(e.target.value))} inputMode="decimal" className="bg-[#17223b] border-[#263047] text-white h-9" />
+        {suffix && <span className="text-xs text-[#8290aa] w-6">{suffix}</span>}
+      </div>
+    </label>
+  );
+
+  const Card = ({ title, desc, enabled, onToggle, children }: { title: string; desc: string; enabled?: boolean; onToggle?: (v: boolean) => void; children: React.ReactNode }) => (
+    <div className="p-4 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="text-sm font-bold text-white">{title}</div>
+          <div className="text-[11px] text-[#8290aa]">{desc}</div>
+        </div>
+        {onToggle && <Switch checked={!!enabled} onCheckedChange={onToggle} />}
+      </div>
+      {children}
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div className="admin-panel p-5 space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h3 className="text-base font-bold text-white">Bonuses</h3>
+            <p className="text-xs text-[#8290aa]">Deposit bonus, first deposit bonus and daily loss bonus</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {saved && <span className="text-xs text-emerald-400">{saved}</span>}
+            <Button onClick={() => { setCfg(DEFAULT_BONUS_CONFIG); }} className="bg-[#17223b] hover:bg-[#1e2a44] text-white text-xs h-8">Reset to defaults</Button>
+            <Button onClick={save} className="bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold text-xs h-8">Save changes</Button>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-3">
+          <Card title="Deposit bonus" desc="Paid on every deposit, on the deposited amount only (not on bonuses)." enabled={cfg.depositBonusEnabled} onToggle={(v) => set("depositBonusEnabled", v)}>
+            <Field label="Bonus percent" value={cfg.depositBonusPct} onChange={(n) => set("depositBonusPct", n)} suffix="%" />
+            <p className="text-[11px] text-[#8290aa]">Example: Rs 500 deposit → +Rs {(500 * cfg.depositBonusPct / 100).toLocaleString()}</p>
+          </Card>
+
+          <Card title="Daily loss bonus" desc="After 12:00 AM, players who have deposited get this % of the previous day's net loss (bets − wins)." enabled={cfg.lossBonusEnabled} onToggle={(v) => set("lossBonusEnabled", v)}>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Loss bonus percent" value={cfg.lossBonusPct} onChange={(n) => set("lossBonusPct", n)} suffix="%" />
+              <Field label="Wager on loss bonus" value={cfg.lossBonusWagerX} onChange={(n) => set("lossBonusWagerX", n)} suffix="x" />
+            </div>
+          </Card>
+        </div>
+
+        <Card title="First deposit bonus" desc="Extra reward on the player's first approved deposit. The highest tier at or below the deposit amount is used." enabled={cfg.firstDepositEnabled} onToggle={(v) => set("firstDepositEnabled", v)}>
+          <div className="space-y-2">
+            {cfg.firstDepositTiers.map((t, i) => (
+              <div key={i} className="flex items-end gap-2">
+                <div className="flex-1"><Field label={i === 0 ? "Deposit from (Rs)" : ""} value={t.amount} onChange={(n) => set("firstDepositTiers", cfg.firstDepositTiers.map((x, j) => (j === i ? { ...x, amount: n } : x)))} /></div>
+                <div className="flex-1"><Field label={i === 0 ? "Bonus (Rs)" : ""} value={t.bonus} onChange={(n) => set("firstDepositTiers", cfg.firstDepositTiers.map((x, j) => (j === i ? { ...x, bonus: n } : x)))} /></div>
+                <button onClick={() => set("firstDepositTiers", cfg.firstDepositTiers.filter((_, j) => j !== i))} className="h-9 w-9 flex items-center justify-center rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30" aria-label="Remove tier"><Trash2 className="w-4 h-4" /></button>
+              </div>
+            ))}
+            <Button onClick={() => set("firstDepositTiers", [...cfg.firstDepositTiers, { amount: 0, bonus: 0 }])} className="bg-[#1e2a44] hover:bg-[#263047] text-white text-xs h-8"><Plus className="w-3.5 h-3.5 mr-1" /> Add tier</Button>
+          </div>
+          <p className="text-[11px] text-[#8290aa]">
+            Example first deposit Rs 500: {cfg.depositBonusPct}% = Rs {(500 * cfg.depositBonusPct / 100).toLocaleString()} + first bonus Rs {([...cfg.firstDepositTiers].sort((a, b) => a.amount - b.amount).filter((t) => 500 >= t.amount).pop()?.bonus ?? 0).toLocaleString()} → total credited Rs {(500 + 500 * cfg.depositBonusPct / 100 + ([...cfg.firstDepositTiers].sort((a, b) => a.amount - b.amount).filter((t) => 500 >= t.amount).pop()?.bonus ?? 0)).toLocaleString()}
+          </p>
+        </Card>
+      </div>
+
+      <div className="admin-panel p-5 space-y-4">
+        <div>
+          <h3 className="text-base font-bold text-white">Wager (betting requirement)</h3>
+          <p className="text-xs text-[#8290aa]">Players must bet this many times (deposit + bonuses) before they can withdraw. Saved with the button above.</p>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Field label="1st deposit wager" value={cfg.wagerFirstX} onChange={(n) => set("wagerFirstX", n)} suffix="x" />
+          <Field label="2nd deposit wager" value={cfg.wagerSecondX} onChange={(n) => set("wagerSecondX", n)} suffix="x" />
+          <Field label="3rd & later deposits" value={cfg.wagerNextX} onChange={(n) => set("wagerNextX", n)} suffix="x" />
+          <Field label="Cross/double bets before warning" value={cfg.riskFlagThreshold} onChange={(n) => set("riskFlagThreshold", Math.max(1, Math.round(n)))} />
+        </div>
+        <p className="text-[11px] text-[#8290aa]">Cross bet = betting opposite sides in the same round (e.g. Red and Green). Double bet = betting the same option twice in the same round. After {cfg.riskFlagThreshold} incidents, that player's withdrawals show a CROSS BET WARNING.</p>
+      </div>
+
+      <div className="admin-panel p-5 space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <h3 className="text-base font-bold text-white">Player wagers & warnings</h3>
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#8290aa] absolute left-2.5 top-2.5" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search phone or UID" className="pl-8 bg-[#17223b] border-[#263047] text-white h-9 w-56" />
+          </div>
+        </div>
+        <div className="table-scroll overflow-x-auto">
+          <table className="w-full text-left text-xs text-[#edf1fa]">
+            <thead>
+              <tr className="border-b border-[#263047] text-[#8290aa]">
+                <th className="py-2.5 px-3">Player</th>
+                <th className="py-2.5 px-3">Deposits</th>
+                <th className="py-2.5 px-3">Required</th>
+                <th className="py-2.5 px-3">Bet so far</th>
+                <th className="py-2.5 px-3">Remaining</th>
+                <th className="py-2.5 px-3">Cross / double bets</th>
+                <th className="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {players.length === 0 ? (
+                <tr><td colSpan={7} className="py-8 text-center text-[#8290aa]">No players yet.</td></tr>
+              ) : (
+                players.map(({ u, w, left, risks, deposits }) => (
+                  <tr key={u.phone} className="border-b border-[#1c263d]">
+                    <td className="py-3 px-3"><div className="font-mono text-white">{u.phone}</div><div className="text-[10px] text-[#8290aa]">UID: {u.uid}</div></td>
+                    <td className="py-3 px-3">{deposits}</td>
+                    <td className="py-3 px-3 font-mono">Rs {w.required.toLocaleString()}</td>
+                    <td className="py-3 px-3 font-mono text-blue-300">Rs {w.done.toLocaleString()}</td>
+                    <td className={`py-3 px-3 font-mono font-bold ${left > 0 ? "text-amber-300" : "text-emerald-400"}`}>Rs {left.toLocaleString()}</td>
+                    <td className="py-3 px-3">
+                      {risks.length > 0 ? (
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${risks.length >= cfg.riskFlagThreshold ? "bg-rose-500/20 text-rose-300 border-rose-500/40" : "bg-amber-500/15 text-amber-300 border-amber-500/30"}`}>
+                          {risks.filter((r) => r.type === "Cross bet").length} cross · {risks.filter((r) => r.type === "Double bet").length} double
+                        </span>
+                      ) : <span className="text-[#8290aa]">None</span>}
+                    </td>
+                    <td className="py-3 px-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        <Button onClick={() => setWagerUser(u.phone)} size="sm" className="bg-amber-600 hover:bg-amber-500 text-white text-[11px] h-7 px-2.5 rounded-lg">+ Wager</Button>
+                        <Button onClick={() => setHistoryUser(u.phone)} size="sm" className="bg-[#1e2a44] hover:bg-[#263047] text-white text-[11px] h-7 px-2.5 rounded-lg">History</Button>
+                        {left > 0 && (
+                          <Button onClick={() => { const r = prompt("Reason for clearing this wager:", "Cleared by admin"); if (r) { clearWager(u.phone, r); setTick((t) => t + 1); } }} size="sm" className="bg-[#1e2a44] hover:bg-[#263047] text-white text-[11px] h-7 px-2.5 rounded-lg">Clear wager</Button>
+                        )}
+                        {risks.length > 0 && (
+                          <Button onClick={() => { if (confirm("Clear this player's cross/double bet warnings?")) { clearRisk(u.phone); setTick((t) => t + 1); } }} size="sm" className="bg-[#1e2a44] hover:bg-[#263047] text-white text-[11px] h-7 px-2.5 rounded-lg">Clear flags</Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {wagerUser && (
+        <WagerModal
+          title={`Add wager · ${wagerUser}`}
+          subtitle="The player must bet this amount before withdrawing."
+          confirmLabel="Add wager"
+          onClose={() => setWagerUser(null)}
+          onConfirm={(amount, reason) => {
+            addWager(wagerUser, amount, "Admin", reason);
+            notifyPlayer(wagerUser, "Betting requirement added", `Rs ${amount.toLocaleString()} betting requirement was added to your account. Reason: ${reason}`);
+            setWagerUser(null);
+            setTick((t) => t + 1);
+          }}
+        />
+      )}
+
+      {historyUser && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setHistoryUser(null)}>
+          <div className="bg-[#11182a] border border-[#263047] rounded-2xl max-w-md w-full p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-bold text-white">Wager history · {historyUser}</h4>
+              <button onClick={() => setHistoryUser(null)} className="text-[#8290aa] hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="max-h-80 overflow-y-auto space-y-1.5">
+              {getWager(historyUser).log.length === 0 && <p className="text-xs text-[#8290aa]">No wager added yet.</p>}
+              {getWager(historyUser).log.map((l) => (
+                <div key={l.id} className="p-2.5 rounded-lg bg-[#17223b] border border-[#263047] text-xs">
+                  <div className="flex justify-between"><span className="font-bold text-white">{l.source}</span><span className={`font-mono font-bold ${l.amount >= 0 ? "text-amber-300" : "text-emerald-400"}`}>{l.amount >= 0 ? "+" : ""}Rs {l.amount.toLocaleString()}</span></div>
+                  <div className="text-[#c9d2e3] mt-0.5">{l.reason}</div>
+                  <div className="text-[10px] text-[#8290aa]">{l.time}</div>
+                </div>
+              ))}
+              {getRiskIncidents(historyUser).length > 0 && <div className="pt-2 text-[11px] font-bold text-rose-300">Cross / double bets</div>}
+              {getRiskIncidents(historyUser).map((r, i) => (
+                <div key={i} className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs">
+                  <div className="flex justify-between"><span className="font-bold text-rose-300">{r.type}</span><span className="text-[10px] text-[#8290aa]">{r.time}</span></div>
+                  <div className="text-[#c9d2e3] mt-0.5">{r.detail} · round {r.round}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
