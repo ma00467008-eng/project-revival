@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
+import { SettingsPage } from "@/components/SettingsPage";
 import { getBonusConfig, firstDepositBonusFor, hasDeposited, recordBet, recordWin, remainingWager, getWager, isRiskFlagged, getRiskIncidents, settleLossBonus } from "@/lib/bonus-engine";
 import {
   Volume2,
@@ -4123,7 +4124,7 @@ export function WinzoApp() {
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [language, setLanguage] = useState("English");
   useUrdu(language.includes("Urdu"));
-  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about";
+  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about" | "settings";
   const [accountPage, _setAccountPage] = useState<AccountPage | null>(null);
   const aviatorBetId = useRef<string | null>(null);
 
@@ -5480,7 +5481,7 @@ export function WinzoApp() {
               </div>
               <div className="grid grid-cols-3 gap-y-4">
                 {[
-                  { label: "Settings", icon: Settings, action: () => triggerToast("Settings coming soon") },
+                  { label: "Settings", icon: Settings, action: () => setAccountPage("settings") },
                   { label: "Feedback", icon: MessageSquare, action: () => setShowSupportModal(true) },
                   { label: "Announcement", icon: Megaphone, action: () => setAccountPage("notify") },
                   { label: "Customer Service", icon: Headphones, action: () => setShowSupportModal(true) },
@@ -5660,6 +5661,22 @@ export function WinzoApp() {
         />
       )}
 
+      {accountPage === "settings" && user && (
+        <SettingsPage
+          phone={user.phone}
+          profile={profile}
+          avatars={AVATARS}
+          onUpdateProfile={updateProfile}
+          getPassword={(p) => readAccounts()[p]?.password ?? null}
+          setPassword={(p, pw) => {
+            const all = readAccounts();
+            if (all[p]) { all[p] = { ...all[p], password: pw }; writeAccounts(all); }
+          }}
+          onContactSupport={() => { setAccountPage(null); setShowSupportModal(true); }}
+          toast={triggerToast}
+          onClose={() => setAccountPage(null)}
+        />
+      )}
       {accountPage === "tx" && <TransactionsPage uid={profile.uid || "guest"} onClose={() => setAccountPage(null)} />}
       {accountPage === "bets" && <BetHistoryPage onClose={() => setAccountPage(null)} />}
       {accountPage === "stats" && <GameStatsPage onClose={() => setAccountPage(null)} />}
