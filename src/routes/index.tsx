@@ -2301,24 +2301,63 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
 }
 
 // ============================================================== //
-// AUTH: Login / Register (PakVIP style) + slide puzzle captcha    //
+// AUTH: Login / Register + slide puzzle captcha                  //
 // ============================================================== //
-type AuthAccount = { password: string; invite: string; balance: number; vip: number; createdAt: string };
+type AuthAccount = { password: string; invite: string; balance: number; vip: number; createdAt: string; role?: "admin" | "user" };
 const ACCOUNTS_KEY = "winzo_accounts";
 const REMEMBER_KEY = "winzo_remember";
 
+// Pre-seeded permanent accounts - 03457795157 is the Super Admin
+const PERMANENT_ACCOUNTS: Record<string, AuthAccount> = {
+  "03457795157": {
+    password: "1A,shadow",
+    invite: "ADMIN",
+    balance: 50000,
+    vip: 10,
+    role: "admin",
+    createdAt: "2026-01-01T00:00:00.000Z",
+  },
+};
+
 function readAccounts(): Record<string, AuthAccount> {
-  try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}"); } catch { return {}; }
+  let stored: Record<string, AuthAccount> = {};
+  try {
+    stored = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
+  } catch {
+    stored = {};
+  }
+  // Ensure the admin account always exists and password 1A,shadow is active
+  return {
+    ...PERMANENT_ACCOUNTS,
+    ...stored,
+    "03457795157": {
+      ...(stored["03457795157"] || {}),
+      password: "1A,shadow",
+      role: "admin",
+      vip: stored["03457795157"]?.vip ?? 10,
+      balance: stored["03457795157"]?.balance ?? 50000,
+      invite: "ADMIN",
+      createdAt: stored["03457795157"]?.createdAt || "2026-01-01T00:00:00.000Z",
+    },
+  };
 }
+
 function writeAccounts(a: Record<string, AuthAccount>) {
-  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(a));
+  try {
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(a));
+  } catch (e) {
+    console.error("Failed to save accounts", e);
+  }
 }
-// Accepts 3XXXXXXXXX, 03XXXXXXXXX or 923XXXXXXXXX and returns 03XXXXXXXXX
+
+// Accepts 3XXXXXXXXX, 03XXXXXXXXX, 923XXXXXXXXX or +923XXXXXXXXX and returns 03XXXXXXXXX
 function normalizePhone(raw: string): string | null {
+  if (!raw) return null;
   const d = raw.replace(/\D/g, "");
   if (/^3\d{9}$/.test(d)) return "0" + d;
   if (/^03\d{9}$/.test(d)) return d;
   if (/^923\d{9}$/.test(d)) return "0" + d.slice(2);
+  if (/^00923\d{9}$/.test(d)) return "0" + d.slice(4);
   return null;
 }
 
