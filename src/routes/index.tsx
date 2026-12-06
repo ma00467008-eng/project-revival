@@ -986,6 +986,10 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   const b = BRAND[method];
   const isWallet = method === "easypaisa" || method === "jazzcash";
   const valid = amount >= DEPOSIT_MIN && amount <= DEPOSIT_MAX;
+  const fdTiers = [...bonusCfg.firstDepositTiers].filter((t) => t.amount > 0).sort((x, y) => x.amount - y.amount);
+  const fd0 = fdTiers[0] ?? { amount: 0, bonus: 0 };
+  const fdMax = fdTiers.reduce((m, t) => Math.max(m, t.bonus), 0);
+  const fdCurrent = [...fdTiers].reverse().find((t) => amount >= t.amount);
   const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtTime = (d: Date) => {
     const p = (x: number) => String(x).padStart(2, "0");
@@ -1123,6 +1127,70 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                   <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Zap className="w-3 h-3 text-[#FFD54A]" /> Fast</span>
                 </div>
               </div>
+
+              {/* First deposit bonus */}
+              {isFirstDeposit && !isUsdt && bonusCfg.firstDepositEnabled && fdTiers.length > 0 && (
+                <div className="relative overflow-hidden rounded-2xl p-[1.5px] shadow-[0_12px_34px_rgba(255,170,40,0.28)]" style={{ background: "linear-gradient(135deg, #FFE27A 0%, #FF9A3C 45%, #FF4F7B 100%)" }}>
+                  <div className="relative overflow-hidden rounded-[15px] p-3.5" style={{ background: "linear-gradient(160deg, #3A1D12 0%, #2A1530 55%, #1C1730 100%)" }}>
+                    <div className="pointer-events-none absolute -top-14 -right-10 w-44 h-44 rounded-full bg-[#FFB74A]/20 blur-2xl" />
+                    <div className="pointer-events-none absolute -bottom-16 -left-10 w-40 h-40 rounded-full bg-[#FF4F7B]/20 blur-2xl" />
+                    <div className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent" style={{ animation: "dpShimmer 3.2s ease-in-out infinite" }} />
+
+                    {/* header */}
+                    <div className="relative flex items-center gap-3">
+                      <div className="relative w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-[0_6px_18px_rgba(255,170,40,0.45)]" style={{ background: "linear-gradient(135deg, #FFE27A 0%, #FF9A3C 100%)", animation: "dpPulse 2.4s ease-in-out infinite" }}>
+                        <Gift className="w-8 h-8 text-[#7A2E00]" />
+                        <span className="absolute -top-1.5 -right-1.5 px-1.5 py-[1px] rounded-full bg-[#FF3B5C] text-[8.5px] font-black text-white border border-white/70">NEW</span>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-black tracking-[0.18em] text-[#FFB74A]">NEW MEMBER EXCLUSIVE</div>
+                        <div className="text-[19px] leading-tight font-black bg-clip-text text-transparent" style={{ backgroundImage: "linear-gradient(90deg, #FFF3C4 0%, #FFD54A 50%, #FF9A3C 100%)" }}>FIRST DEPOSIT BONUS</div>
+                        <div className="text-[11px] text-white/75">Up to <b className="text-[#FFD54A]">Rs {fdMax.toLocaleString()}</b> extra + {bonusPct}% on every deposit</div>
+                      </div>
+                    </div>
+
+                    {/* tiers */}
+                    <div className="relative mt-3.5 grid grid-cols-4 gap-1.5">
+                      {fdTiers.map((t) => {
+                        const on = valid && amount >= t.amount && fdCurrent?.amount === t.amount;
+                        return (
+                          <button
+                            key={t.amount}
+                            onClick={() => { setAmount(t.amount); setCustom(String(t.amount)); }}
+                            className="relative rounded-xl pt-2 pb-1.5 text-center border transition active:scale-95"
+                            style={on
+                              ? { background: "linear-gradient(160deg, #FFE27A 0%, #FF9A3C 100%)", borderColor: "#FFF3C4", boxShadow: "0 0 16px rgba(255,190,70,0.6)" }
+                              : { background: "rgba(255,255,255,0.05)", borderColor: "rgba(255,213,74,0.25)" }}
+                          >
+                            {on && <CheckCircle2 className="absolute -top-1.5 -right-1.5 w-4 h-4 text-[#17B15E] bg-white rounded-full" />}
+                            <div className={`text-[9.5px] font-semibold ${on ? "text-[#7A2E00]" : "text-white/60"}`}>Deposit</div>
+                            <div className={`text-[12px] font-black ${on ? "text-[#4A1B00]" : "text-white"}`}>{t.amount >= 1000 ? `${t.amount / 1000}K` : t.amount}+</div>
+                            <div className={`mt-0.5 mx-1 rounded-md py-[2px] text-[11.5px] font-black ${on ? "bg-white/70 text-[#C2410C]" : "bg-[#FFD54A]/15 text-[#FFD54A]"}`}>+{t.bonus}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* live calculation */}
+                    <div className="relative mt-3 rounded-xl p-2.5 border border-white/10 bg-black/25">
+                      {valid && fdCurrent ? (
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <div className="text-center"><div className="text-white/55">Deposit</div><div className="font-black text-white">Rs {amount.toLocaleString()}</div></div>
+                          <span className="text-white/40 font-black">+</span>
+                          <div className="text-center"><div className="text-white/55">{bonusPct}% bonus</div><div className="font-black text-[#7CE7FF]">Rs {money(amount * DEPOSIT_BONUS)}</div></div>
+                          <span className="text-white/40 font-black">+</span>
+                          <div className="text-center"><div className="text-white/55">1st bonus</div><div className="font-black text-[#FFD54A]">Rs {fdCurrent.bonus.toLocaleString()}</div></div>
+                          <span className="text-white/40 font-black">=</span>
+                          <div className="text-center px-2 py-1 rounded-lg" style={{ background: "linear-gradient(135deg, #17B15E 0%, #21D9CC 100%)" }}><div className="text-[9.5px] text-white/85">You get</div><div className="font-black text-white text-[12.5px]">Rs {money(amount * (1 + DEPOSIT_BONUS) + fdCurrent.bonus)}</div></div>
+                        </div>
+                      ) : (
+                        <div className="text-center text-[11.5px] text-white/80">Deposit at least <b className="text-[#FFD54A]">Rs {fd0.amount.toLocaleString()}</b> to unlock <b className="text-[#FFD54A]">+Rs {fd0.bonus.toLocaleString()}</b> bonus. Tap a level to choose it.</div>
+                      )}
+                    </div>
+                    <p className="relative mt-2 text-[10px] leading-snug text-white/55">You get the bonus of the highest level your deposit reaches. Example: Rs {(fdTiers[1]?.amount ? Math.round((fd0.amount + fdTiers[1].amount) / 2) : fd0.amount).toLocaleString()} gets +Rs {fd0.bonus}. Paid once, on your first approved deposit.</p>
+                  </div>
+                </div>
+              )}
 
               {/* Payment methods */}
               <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
@@ -1293,20 +1361,6 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                   <div className="py-2 rounded-lg bg-[#FF5C5C]/10"><div className="text-[10px] text-[#9EA2A8]">Bonus {bonusPct}%{isFirstDeposit ? " + 1st" : ""}</div><div className="text-[12px] font-black text-[#FF6B6B]">+Rs {valid ? money(amount * DEPOSIT_BONUS + firstBonus(amount)) : "0.00"}</div></div>
                   <div className="py-2 rounded-lg bg-[#2BD06D]/10"><div className="text-[10px] text-[#9EA2A8]">You get</div><div className="text-[12px] font-black text-[#2BD06D]">Rs {valid ? money(amount * (1 + DEPOSIT_BONUS) + firstBonus(amount)) : "0.00"}</div></div>
                 </div>
-                {isFirstDeposit && bonusCfg.firstDepositEnabled && bonusCfg.firstDepositTiers.length > 0 && (
-                  <div className="mt-3 rounded-xl p-3 border border-[#FFD54A]/30" style={{ background: "linear-gradient(135deg, rgba(255,213,74,0.14) 0%, rgba(255,92,92,0.10) 100%)" }}>
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-black text-[#FFD54A]"><Gift className="w-4 h-4" /> First deposit bonus</div>
-                    <p className="mt-0.5 text-[10.5px] text-[#C9CCD4]">Extra reward on your first deposit, plus the {bonusPct}% deposit bonus.</p>
-                    <div className="mt-2 grid grid-cols-4 gap-1.5">
-                      {[...bonusCfg.firstDepositTiers].sort((x, y) => x.amount - y.amount).map((t) => (
-                        <div key={t.amount} className={`rounded-lg py-1.5 text-center border ${valid && firstBonus(amount) === t.bonus && amount >= t.amount ? "border-[#FFD54A] bg-[#FFD54A]/15" : "border-white/10 bg-black/20"}`}>
-                          <div className="text-[10px] text-[#9EA2A8]">Rs {t.amount >= 1000 ? `${t.amount / 1000}K` : t.amount}</div>
-                          <div className="text-[11.5px] font-black text-[#FFD54A]">+{t.bonus}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
                 {!valid && custom && <p className="mt-2 text-[11px] text-[#F2554F]">Enter an amount between Rs {DEPOSIT_MIN} and Rs {DEPOSIT_MAX.toLocaleString()}</p>}
                 <button
                   onClick={startDeposit}
