@@ -283,24 +283,6 @@
   flex-shrink: 0;
 }
 
-.metric-card:nth-child(2) .metric-icon {
-  background: rgba(33, 217, 204, 0.15);
-  border-color: rgba(33, 217, 204, 0.3);
-  color: #21d9cc;
-}
-
-.metric-card:nth-child(3) .metric-icon {
-  background: rgba(255, 222, 48, 0.15);
-  border-color: rgba(255, 222, 48, 0.3);
-  color: #ffde30;
-}
-
-.metric-card:nth-child(4) .metric-icon {
-  background: rgba(186, 104, 255, 0.15);
-  border-color: rgba(186, 104, 255, 0.3);
-  color: #ba68ff;
-}
-
 .metric-card > div {
   display: flex;
   flex-direction: column;
@@ -320,7 +302,7 @@
 }
 
 .metric-card strong {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
   color: #fff;
   font-family: monospace;
