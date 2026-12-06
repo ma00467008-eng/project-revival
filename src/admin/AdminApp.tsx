@@ -64,6 +64,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import "./admin.css";
 import LiveSupportView, { useLiveSupportBadge } from "./LiveSupportView";
+import GamesManager from "./GamesManager";
 import {
   type BonusConfig,
   getBonusConfig,
@@ -370,8 +371,6 @@ export default function AdminApp() {
       const pmList: PaymentMethodConfig[] = storedPM ? JSON.parse(storedPM) : DEFAULT_PAYMENTS;
       setPaymentMethods(pmList.map((pm) => (pm.qrCodeUrl.includes("api.qrserver.com") ? { ...pm, qrCodeUrl: "" } : pm)));
 
-      const storedGames = localStorage.getItem(GAMES_CONFIG_KEY);
-      setGames(storedGames ? JSON.parse(storedGames) : DEFAULT_GAMES);
 
       const storedHomeBanners = localStorage.getItem(`${PROMOS_KEY}_home`);
       setHomeBanners(storedHomeBanners ? JSON.parse(storedHomeBanners) : DEFAULT_HOME_BANNERS);
@@ -440,11 +439,6 @@ export default function AdminApp() {
   const savePaymentMethods = (updated: PaymentMethodConfig[]) => {
     setPaymentMethods(updated);
     localStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(updated));
-  };
-
-  const saveGames = (updated: GameItem[]) => {
-    setGames(updated);
-    localStorage.setItem(GAMES_CONFIG_KEY, JSON.stringify(updated));
   };
 
   const saveHomeBanners = (updated: RectangularBanner[]) => {
@@ -643,10 +637,7 @@ export default function AdminApp() {
           )}
 
           {activeSection === "Games" && (
-            <GamesView
-              games={games}
-              onSelectGame={(g) => setSelectedGame(g)}
-            />
+            <GamesManager />
           )}
 
           {activeSection === "Deposits" && (
@@ -710,19 +701,6 @@ export default function AdminApp() {
             const next = users.map((u) => (u.phone === updatedUser.phone ? updatedUser : u));
             saveUsers(next);
             setSelectedUser(null);
-          }}
-        />
-      )}
-
-      {/* Game Edit Modal */}
-      {selectedGame && (
-        <GameEditModal
-          game={selectedGame}
-          onClose={() => setSelectedGame(null)}
-          onSave={(updatedGame) => {
-            const next = games.map((g) => (g.id === updatedGame.id ? updatedGame : g));
-            saveGames(next);
-            setSelectedGame(null);
           }}
         />
       )}
@@ -1226,176 +1204,6 @@ function UserDetailModal({
             className="bg-[#21d9cc] hover:bg-[#1bc4b8] text-[#0b1021] font-bold text-xs px-5 py-2 rounded-xl"
           >
             Save User Changes
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// -------------------------------------------------------------
-// 3. GAMES MANAGEMENT VIEW
-// -------------------------------------------------------------
-function GamesView({
-  games,
-  onSelectGame,
-}: {
-  games: GameItem[];
-  onSelectGame: (g: GameItem) => void;
-}) {
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
-
-  const categories = ["All", "Slots", "Live Casino", "Lottery", "Fishing", "Sports", "PVC"];
-
-  const filtered = selectedCategory === "All" ? games : games.filter((g) => g.category === selectedCategory);
-
-  return (
-    <div className="admin-panel p-5 space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h3 className="text-base font-bold text-white">Game Catalog & Provider Management</h3>
-          <p className="text-xs text-[#8290aa]">Select category, customize game thumbnails, toggle maintenance mode or temporary hide</p>
-        </div>
-      </div>
-
-      {/* Category Pills */}
-      <div className="flex gap-2 overflow-x-auto pb-2 border-b border-[#263047]">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-              selectedCategory === cat
-                ? "bg-[#21d9cc] text-[#0b1021]"
-                : "bg-[#17223b] text-[#8290aa] hover:text-white hover:bg-[#1f2d4e]"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {/* Game Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 pt-2">
-        {filtered.map((game) => (
-          <div
-            key={game.id}
-            onClick={() => onSelectGame(game)}
-            className="bg-[#17223b] border border-[#263047] rounded-xl p-3 flex flex-col justify-between hover:border-[#21d9cc]/60 cursor-pointer transition-all hover:scale-[1.02]"
-          >
-            <div>
-              <div className="relative aspect-square rounded-lg overflow-hidden mb-2 bg-[#0d1424]">
-                <img src={game.icon} alt={game.name} className="w-full h-full object-cover" />
-                {game.isMaintenance && (
-                  <div className="absolute inset-0 bg-red-950/80 flex items-center justify-center text-center p-1">
-                    <span className="text-[10px] font-bold text-red-300">MAINTENANCE</span>
-                  </div>
-                )}
-                {game.isHidden && (
-                  <div className="absolute top-1 right-1 bg-black/70 p-1 rounded-md text-amber-400">
-                    <EyeOff className="w-3.5 h-3.5" />
-                  </div>
-                )}
-              </div>
-              <h4 className="text-xs font-bold text-white truncate">{game.name}</h4>
-              <div className="text-[10px] text-[#8290aa]">{game.provider} • {game.category}</div>
-            </div>
-
-            <div className="mt-3 pt-2 border-t border-[#263047] flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 font-semibold">{game.winRate}% RTP</span>
-              <span className="text-[#21d9cc] hover:underline">Edit →</span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// Game Edit Modal
-function GameEditModal({
-  game,
-  onClose,
-  onSave,
-}: {
-  game: GameItem;
-  onClose: () => void;
-  onSave: (g: GameItem) => void;
-}) {
-  const [currentGame, setCurrentGame] = useState<GameItem>({ ...game });
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#11182a] border border-[#263047] rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
-        <div className="p-5 border-b border-[#263047] flex items-center justify-between">
-          <h3 className="font-bold text-white text-base flex items-center gap-2">
-            <Edit3 className="w-4 h-4 text-[#21d9cc]" /> Edit Game: {currentGame.name}
-          </h3>
-          <button onClick={onClose} className="text-[#8290aa] hover:text-white">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4">
-          <div>
-            <label className="text-xs text-[#8290aa] block mb-1">Game Name</label>
-            <input
-              type="text"
-              value={currentGame.name}
-              onChange={(e) => setCurrentGame({ ...currentGame, name: e.target.value })}
-              className="w-full bg-[#17223b] border border-[#263047] rounded-xl px-3 py-2 text-xs text-white"
-            />
-          </div>
-
-          <div>
-            <label className="text-xs text-[#8290aa] block mb-1">Game Photo / Thumbnail URL</label>
-            <input
-              type="text"
-              value={currentGame.icon}
-              onChange={(e) => setCurrentGame({ ...currentGame, icon: e.target.value })}
-              className="w-full bg-[#17223b] border border-[#263047] rounded-xl px-3 py-2 text-xs text-white"
-            />
-            {currentGame.icon && (
-              <div className="mt-2 w-20 h-20 rounded-xl overflow-hidden border border-[#263047]">
-                <img src={currentGame.icon} alt="Preview" className="w-full h-full object-cover" />
-              </div>
-            )}
-          </div>
-
-          <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs font-semibold text-white">Maintenance Mode</div>
-                <div className="text-[10px] text-[#8290aa]">Display "Under Maintenance" badge on game card</div>
-              </div>
-              <Switch
-                checked={currentGame.isMaintenance}
-                onCheckedChange={(c) => setCurrentGame({ ...currentGame, isMaintenance: c })}
-              />
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-[#263047]">
-              <div>
-                <div className="text-xs font-semibold text-white">Temporary Disappear / Hide</div>
-                <div className="text-[10px] text-[#8290aa]">Hide this game tile completely from website catalog</div>
-              </div>
-              <Switch
-                checked={currentGame.isHidden}
-                onCheckedChange={(c) => setCurrentGame({ ...currentGame, isHidden: c })}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 border-t border-[#263047] bg-[#0d1424] flex justify-end gap-3">
-          <Button onClick={onClose} variant="ghost" className="text-xs text-[#8290aa]">
-            Cancel
-          </Button>
-          <Button
-            onClick={() => onSave(currentGame)}
-            className="bg-[#21d9cc] hover:bg-[#1bc4b8] text-[#0b1021] font-bold text-xs rounded-xl"
-          >
-            Save Game Settings
           </Button>
         </div>
       </div>
