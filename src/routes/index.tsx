@@ -2574,31 +2574,35 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
   const finish = () => {
     setShowCaptcha(false);
     setLoading(true);
-    const wait = 2000 + Math.floor(Math.random() * 3000);
+    const wait = 1000 + Math.floor(Math.random() * 500);
     setTimeout(() => {
       setLoading(false);
-      const ph = normalizePhone(phone)!;
+      const ph = normalizePhone(phone);
+      if (!ph) {
+        setError("Please enter a valid phone number");
+        return;
+      }
       const accounts = readAccounts();
       if (mode === "register") {
         const now = new Date().toISOString();
-        accounts[ph] = { password, invite: invite.trim(), balance: 0, vip: 0, createdAt: now };
+        accounts[ph] = { password, invite: invite.trim(), balance: 0, vip: 0, createdAt: now, role: "user" };
         writeAccounts(accounts);
-        if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone, password }));
+        if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone: ph, password }));
         onAuth({ phone: ph, balance: 0, vip: 0, isNew: true });
         return;
       }
-      const acc = accounts[ph];
+      // Look up account flexibly with or without leading 0
+      const altPh = ph.replace(/^0/, "");
+      const acc = accounts[ph] || accounts[altPh];
       if (!acc || acc.password !== password) {
         setError("Incorrect phone number or password");
         return;
       }
-      if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone, password }));
+      if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone: ph, password }));
       else localStorage.removeItem(REMEMBER_KEY);
       onAuth({ phone: ph, balance: acc.balance, vip: acc.vip });
     }, wait);
   };
-
-  const isLogin = mode === "login";
 
   return (
     <div className="min-h-screen w-full bg-[#0B0A10]">
@@ -5128,6 +5132,29 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {activeTab === "account" && (
           <div className="pb-4 animate-in fade-in duration-200">
+                        {/* Super Admin Access Banner (Visible only to 03457795157) */}
+            {user?.phone === "03457795157" && (
+              <div className="mb-4 mx-1 p-3.5 rounded-2xl bg-gradient-to-r from-[#FFDE30]/25 via-[#21D9CC]/20 to-[#1BB8AD]/20 border border-[#FFDE30]/60 flex items-center justify-between shadow-lg">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#FFDE30] text-[#15131E] flex items-center justify-center font-black shadow">
+                    🛡️
+                  </div>
+                  <div>
+                    <div className="text-[13px] font-bold text-white flex items-center gap-1.5">
+                      <span>Operator Console</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#FFDE30] text-black font-black">ADMIN</span>
+                    </div>
+                    <div className="text-[11px] text-[#9EA2A8]">Full site control enabled</div>
+                  </div>
+                </div>
+                <a
+                  href="/admin"
+                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#21D9CC] to-[#BED921] text-[#15131E] font-black text-[12px] shadow hover:brightness-110 active:scale-95 transition"
+                >
+                  Open →
+                </a>
+              </div>
+            )}
             {/* 1. Profile header */}
             <div className="relative overflow-hidden rounded-3xl px-4 pt-5 pb-16 bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)]">
               <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10" />
