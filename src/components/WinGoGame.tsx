@@ -307,7 +307,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
     const last = [...byPeriod.entries()].pop();
     if (last) {
       const [period, a] = last;
-      setPopup({ won: a.anyWon, total: Math.round(a.win * 100) / 100, period, result: a.result, label: modeOf(a.mode).label });
+      setPopup({ won: a.anyWon, total: Math.round(a.win * 100) / 100, period, result: a.result, label: modeOf(a.mode).short });
     }
   }, [phone]);
 
@@ -709,33 +709,80 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
       )}
 
       {/* Win / loss popup */}
-      {popup && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-6" onClick={() => setPopup(null)}>
-          <div className="w-full max-w-xs rounded-3xl overflow-hidden text-center relative animate-[wgpop_.35s_ease-out]" onClick={(e) => e.stopPropagation()}
-            style={{ background: popup.won ? "linear-gradient(180deg,#FFB547,#F36F21)" : "linear-gradient(180deg,#8FA3C8,#4B5D82)" }}>
-            <div className="pt-8 px-5 pb-5 text-white">
-              <div className="text-5xl mb-1">{popup.won ? "🏆" : "😔"}</div>
-              <div className="text-2xl font-black">{popup.won ? "Congratulations" : "Sorry"}</div>
-              <div className="mt-3 flex items-center justify-center gap-2 text-xs">
-                <span>Lottery results</span>
-                <span className="px-2 py-0.5 rounded-md font-bold" style={{ background: ballBg(popup.result) }}>{colorsOf(popup.result).map((c) => selLabel(c)).join(" ")}</span>
-                <Ball n={popup.result} size={30} />
-                <span className="px-2 py-0.5 rounded-md font-bold" style={{ backgroundColor: isBig(popup.result) ? C.big : C.small }}>{isBig(popup.result) ? "Big" : "Small"}</span>
+      {popup && (() => {
+        const w = popup.won;
+        const t = w
+          ? { card: "linear-gradient(180deg,#FF8A4C 0%,#F2553A 100%)", rim: "#F7A15E", slot: "#C9442E", title: "#FFFFFF", sub: "#FFFFFF", medal1: "#FFC24A", medal2: "#F08A1C", medalIn: "#F7A531", wing: "#FBE3D0", ribbon1: "#F7A15E", ribbon2: "#E0702F", ticketTxt: "#F2553A" }
+          : { card: "linear-gradient(180deg,#DCE6F5 0%,#B4C6E2 100%)", rim: "#EAF1FB", slot: "#8EA3C6", title: "#6C7FA6", sub: "#7486A8", medal1: "#C7D5EC", medal2: "#8FA4C8", medalIn: "#A9BBDB", wing: "#E3ECF8", ribbon1: "#C9D7EE", ribbon2: "#94A9CB", ticketTxt: "#8A93A6" };
+        return (
+          <div className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-black/60 px-8" onClick={() => setPopup(null)}>
+            <div className="relative w-full max-w-[300px] animate-[wgpop_.35s_ease-out]" onClick={(e) => e.stopPropagation()}>
+              {/* medal + wings + ribbon */}
+              <svg viewBox="0 0 300 150" className="absolute left-1/2 -translate-x-1/2 -top-[92px] w-[118%] max-w-none pointer-events-none z-10">
+                <path d="M118 52 C92 20 70 22 58 40 C76 40 84 50 88 62 C72 58 62 66 60 78 C80 72 96 78 106 92 Z" fill={t.wing} />
+                <path d="M182 52 C208 20 230 22 242 40 C224 40 216 50 212 62 C228 58 238 66 240 78 C220 72 204 78 194 92 Z" fill={t.wing} />
+                <path d="M10 112 C40 92 70 100 100 108 L100 136 C70 128 44 124 24 140 C30 128 22 118 10 112 Z" fill={t.ribbon2} />
+                <path d="M290 112 C260 92 230 100 200 108 L200 136 C230 128 256 124 276 140 C270 128 278 118 290 112 Z" fill={t.ribbon2} />
+                <path d="M40 104 C90 84 120 112 150 112 C180 112 210 84 260 104 L262 124 C212 106 182 132 150 132 C118 132 88 106 38 124 Z" fill={t.ribbon1} />
+                <circle cx="150" cy="70" r="52" fill={t.medal2} />
+                <circle cx="150" cy="70" r="45" fill={t.medal1} />
+                <circle cx="150" cy="70" r="36" fill={t.medalIn} stroke="#ffffff55" strokeWidth="2" />
+                <path d="M150 40 C162 50 166 64 164 82 L136 82 C134 64 138 50 150 40 Z" fill="#fff" />
+                <path d="M136 74 L126 88 L138 86 Z M164 74 L174 88 L162 86 Z" fill="#fff" />
+                <path d="M143 86 L157 86 L150 98 Z" fill="#fff" opacity=".85" />
+                <circle cx="150" cy="62" r="7" fill={t.medalIn} />
+                <path d="M151 57 L146 63 L150 63 L148 68 L154 61 L150 61 Z" fill="#fff" />
+              </svg>
+
+              {/* card */}
+              <div className="rounded-[28px] pt-16 pb-5 px-5 text-center shadow-2xl" style={{ background: t.card, boxShadow: `inset 0 0 0 3px ${t.rim}55` }}>
+                <div className="text-[28px] font-black tracking-tight" style={{ color: t.title }}>{w ? "Congratulations" : "Sorry"}</div>
+
+                <div className="mt-4 flex items-center justify-center gap-2">
+                  <span className="text-[12px] leading-tight text-left" style={{ color: t.sub }}>Lottery<br />results</span>
+                  {colorsOf(popup.result).map((c) => (
+                    <span key={c} className="px-3 py-1 rounded-md text-[13px] font-bold text-white" style={{ backgroundColor: c === "green" ? "#3DBB6E" : c === "red" ? "#F0463C" : "#9B5CF6" }}>{selLabel(c)}</span>
+                  ))}
+                  <span className="w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-bold text-white" style={{ background: ballBg(popup.result) }}>{popup.result}</span>
+                  <span className="px-3 py-1 rounded-md text-[13px] font-bold text-white" style={{ backgroundColor: isBig(popup.result) ? "#F5A623" : "#3DBB6E" }}>{isBig(popup.result) ? "Big" : "Small"}</span>
+                </div>
+
+                {/* ticket coming out of the slot */}
+                <div className="relative mt-5">
+                  <div className="h-6 rounded-full mx-0" style={{ backgroundColor: t.slot, boxShadow: `0 0 0 4px ${t.rim}` }} />
+                  <div className="relative -mt-3 mx-3 bg-white pt-4 pb-3 px-3 shadow-md"
+                    style={{ clipPath: "polygon(0 0,100% 0,100% 88%,97% 100%,92% 92%,86% 100%,80% 93%,73% 100%,66% 92%,58% 100%,50% 93%,42% 100%,34% 92%,27% 100%,20% 93%,14% 100%,8% 92%,3% 100%,0 88%)" }}>
+                    {w ? (
+                      <>
+                        <div className="text-[14px] font-semibold" style={{ color: t.ticketTxt }}>Bonus</div>
+                        <div className="text-[28px] font-black leading-tight" style={{ color: t.ticketTxt }}>Rs{money(popup.total)}</div>
+                        <div className="text-[12px] text-gray-400">Period: {popup.label}</div>
+                        <div className="text-[12px] text-gray-400 pb-2">{popup.period}</div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-[30px] font-black leading-tight" style={{ color: t.ticketTxt }}>Lose</div>
+                        <div className="text-[12px] mt-1" style={{ color: t.sub }}>Period {popup.label}</div>
+                        <div className="text-[12px] pb-2" style={{ color: t.sub }}>{popup.period}</div>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <button onClick={() => setAutoClose((a) => !a)} className="mt-5 flex items-center gap-2 text-[13px]" style={{ color: w ? "#fff" : t.sub }}>
+                  <span className="w-6 h-6 rounded-full border-2 flex items-center justify-center" style={{ borderColor: w ? "#fff" : t.sub }}>{autoClose && <Check className="w-3.5 h-3.5" />}</span>
+                  3 seconds auto close
+                </button>
               </div>
-              <div className="mt-4 rounded-2xl bg-white py-4" style={{ color: popup.won ? "#F36F21" : "#4B5D82" }}>
-                <div className="text-sm font-bold">{popup.won ? "Bonus" : "Lose"}</div>
-                {popup.won && <div className="text-2xl font-black">Rs {money(popup.total)}</div>}
-                <div className="text-[11px] mt-1 text-gray-500">Period: {popup.label} {popup.period}</div>
-              </div>
-              <button onClick={() => setAutoClose((a) => !a)} className="mt-3 flex items-center justify-center gap-1.5 text-xs w-full">
-                <span className="w-4 h-4 rounded-full border border-white flex items-center justify-center">{autoClose && <Check className="w-3 h-3" />}</span>
-                3 seconds auto close
-              </button>
             </div>
-            <button onClick={() => setPopup(null)} className="absolute top-3 right-3 w-7 h-7 rounded-full bg-black/20 flex items-center justify-center"><X className="w-4 h-4 text-white" /></button>
+
+            {/* close button under the card */}
+            <button onClick={() => setPopup(null)} className="mt-5 w-11 h-11 rounded-full border-2 border-white flex items-center justify-center" aria-label="Close">
+              <X className="w-6 h-6 text-white" />
+            </button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Rules */}
       {showRules && (
