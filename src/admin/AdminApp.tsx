@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import * as SW from "@/lib/server-wallet";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -84,7 +85,6 @@ import {
 } from "@/lib/bonus-engine";
 
 const ADMIN_PHONE = "03457795157";
-const ADMIN_PASS = "1A,shadow";
 
 const ACCOUNTS_KEY = "winzo_accounts";
 const DEPOSITS_KEY = "winzo_admin_deposits";
@@ -151,6 +151,12 @@ interface UserAccount {
   depositRestricted?: boolean;
   withdrawRestricted?: boolean;
   notes?: string;
+  depositCount?: number;
+  wagerRequired?: number;
+  wagerDone?: number;
+  riskCount?: number;
+  risks?: { type: string; game: string; round: string; detail: string; time: string }[];
+  wagerLog?: { source: string; amount: number; reason: string; time: string }[];
 }
 
 interface GameItem {
@@ -342,11 +348,9 @@ async function publishAllSettings(keys: string[]): Promise<{ ok: number; failed:
 // and withdrawal approve / reject). Only a hash is kept here; the     //
 // PIN itself is never displayed.                                      //
 // ================================================================== //
-const ACTION_PIN_HASH = "e7faa8b075ab5b412691a8b097ebfee4bb5fd87c448bfffc35ed519a449702ce";
-async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+// The PIN is checked by the server. The last correct PIN is kept in memory only
+// (never saved, never shown) so the server can re-check it on each money action.
+let lastPin = "";
 type PinRequest = { label: string; resolve: (ok: boolean) => void };
 let openPinDialog: ((req: PinRequest) => void) | null = null;
 /** Ask the admin for the action PIN. Resolves true only when the PIN is correct. */
@@ -357,8 +361,8 @@ function requireActionPin(label: string): Promise<boolean> {
   });
 }
 /** Runs `fn` only after the correct PIN is entered. */
-async function withPin(label: string, fn: () => void) {
-  if (await requireActionPin(label)) fn();
+async function withPin(label: string, fn: (pin: string) => void) {
+  if (await requireActionPin(label)) fn(lastPin);
 }
 
 function ActionPinHost() {
@@ -384,9 +388,14 @@ function ActionPinHost() {
     }
     if (!pin) return setError("Enter the PIN.");
     setBusy(true);
-    const ok = (await sha256Hex(pin)) === ACTION_PIN_HASH;
+    const r = await SW.adminCheckPin(pin);
     setBusy(false);
-    if (ok) { setTries(0); close(true); return; }
+    if (r.ok) { lastPin = pin; setTries(0); close(true); return; }
+    if (r.error === "PIN_LOCKED" || r.error === "PIN_NOT_SET" || r.error === "NOT_ADMIN" || r.error === "SESSION_EXPIRED" || r.error === "NETWORK" || r.error === "SERVER_NOT_READY") {
+      setPin("");
+      setError(r.message || "Could not check the PIN");
+      return;
+    }
     const n = tries + 1;
     setTries(n);
     setPin("");
@@ -518,38 +527,55 @@ export default function AdminApp() {
   const [previewScreenshot, setPreviewScreenshot] = useState<string | null>(null);
 
   // Initialize from LocalStorage or Defaults
+  // Admin access is checked by the server (the account must be marked admin there)
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("winzo_user") || "null");
-      const phone = String(saved?.phone || "").replace(/\D/g, "");
-      if (phone === ADMIN_PHONE || phone === ADMIN_PHONE.slice(1)) setIsAdminAuth(true);
-    } catch {}
+    (async () => {
+      if (await SW.adminSession()) { setIsAdminAuth(true); return; }
+      const playerToken = SW.getToken();
+      if (playerToken) {
+        SW.setAdminToken(playerToken);
+        if (await SW.adminSession()) { setIsAdminAuth(true); return; }
+        SW.adminLogout();
+      }
+    })();
   }, []);
 
+  // Live data from the server: users, deposits and withdrawals refresh every 4 seconds
+  const loadLive = async () => {
+    const [pl, deps, wds] = await Promise.all([SW.adminPlayers(), SW.adminDeposits(), SW.adminWithdrawals()]);
+    if (pl) setUsers(pl.map((p) => ({
+      phone: p.phone, uid: p.uid, balance: p.balance, totalDeposit: p.total_deposit, totalWithdraw: p.total_withdraw,
+      vipLevel: p.vip, registeredAt: p.created_at ? new Date(p.created_at).toISOString().slice(0, 16).replace("T", " ") : "-",
+      isSuspended: p.suspended, depositRestricted: p.deposit_restricted, withdrawRestricted: p.withdraw_restricted,
+      notes: p.notes || (p.is_admin ? "Admin" : ""), depositCount: p.deposit_count, wagerRequired: p.wager_required,
+      wagerDone: p.wager_done, riskCount: p.risk_count, risks: p.risks || [],
+      wagerLog: (p.wager_log || []).map((l) => ({ ...l, amount: Number(l.amount) })),
+    })));
+    const stamp = (iso: string) => (iso ? new Date(iso).toLocaleString("en-GB", { hour12: false }).replace(",", "") : "-");
+    if (deps) setDeposits(deps.map((d: any) => ({
+      id: d.id, userId: d.uid, userPhone: d.phone, method: d.method === "jazzcash" ? "JazzCash" : d.method === "easypaisa" ? "EasyPaisa" : d.method,
+      senderAccountTitle: "", senderAccountNumber: d.sender, trxId: d.trx, amount: Number(d.amount), screenshotUrl: d.proof || "",
+      status: d.status, createdAt: stamp(d.created_at), rejectionReason: d.reason || undefined,
+    })));
+    if (wds) setWithdrawals(wds.map((w: any) => ({
+      id: w.id, userId: w.uid, userPhone: w.phone, method: w.method === "jazzcash" ? "JazzCash" : "EasyPaisa",
+      accountTitle: w.account_name, accountNumber: w.account_number, amount: Number(w.amount), status: w.status,
+      createdAt: stamp(w.created_at), rejectionReason: w.reason || undefined, crossBetWarning: !!w.risk_flag,
+      riskIncidents: w.risks || [], wagerAdded: Number(w.wager_added) || 0, wagerReason: w.reason || undefined,
+    })));
+  };
+  useEffect(() => {
+    if (!isAdminAuth) return;
+    const stop = SW.poll(() => { loadLive(); }, 4000);
+    const now = () => { loadLive(); };
+    window.addEventListener(SW.ADMIN_REFRESH_EVENT, now);
+    return () => { stop(); window.removeEventListener(SW.ADMIN_REFRESH_EVENT, now); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdminAuth]);
+
   useEffect(() => {
     try {
-      const storedAccounts = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
-      const userList: UserAccount[] = Object.entries(storedAccounts).map(([phone, data]: [string, any], idx) => ({
-        phone,
-        uid: data.uid || `${204800 + idx}`,
-        balance: data.balance ?? 0,
-        totalDeposit: data.totalDeposit ?? 0,
-        totalWithdraw: data.totalWithdraw ?? 0,
-        vipLevel: data.vip ?? 0,
-        registeredAt: data.createdAt ? new Date(data.createdAt).toISOString().slice(0, 16).replace("T", " ") : "-",
-        isSuspended: !!data.isSuspended,
-        depositRestricted: !!data.depositRestricted,
-        withdrawRestricted: !!data.withdrawRestricted,
-        notes: data.notes || (phone === ADMIN_PHONE ? "Master Super Admin" : "Active Player"),
-      }));
-
-      setUsers(userList.filter((u) => !DEMO_PHONES.has(u.phone)));
-
-      const storedDeposits = localStorage.getItem(DEPOSITS_KEY);
-      setDeposits(storedDeposits ? stripDemo(JSON.parse(storedDeposits)) : []);
-
-      const storedWithdrawals = localStorage.getItem(WITHDRAWALS_KEY);
-      setWithdrawals(storedWithdrawals ? stripDemo(JSON.parse(storedWithdrawals)) : []);
+      // users, deposits and withdrawals now come from the server (see loadLive)
 
       const storedPM = localStorage.getItem(PAYMENT_METHODS_KEY);
       const pmList: PaymentMethodConfig[] = storedPM ? JSON.parse(storedPM) : DEFAULT_PAYMENTS;
@@ -682,14 +708,16 @@ export default function AdminApp() {
     syncToCloud(GIFT_CODES_KEY, updated);
   };
 
-  const handleAdminLogin = (e: React.FormEvent) => {
+  const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanPhone = loginPhone.replace(/\D/g, "");
-    if ((cleanPhone === "03457795157" || cleanPhone === "3457795157") && loginPass === ADMIN_PASS) {
+    const d = loginPhone.replace(/\D/g, "");
+    const phone = /^3\d{9}$/.test(d) ? "0" + d : /^923\d{9}$/.test(d) ? "0" + d.slice(2) : d;
+    const r = await SW.adminLogin(phone, loginPass);
+    if (r.ok) {
       setIsAdminAuth(true);
       setLoginError("");
     } else {
-      setLoginError("Invalid admin phone or password.");
+      setLoginError(r.message || "Invalid admin phone or password.");
     }
   };
 
@@ -953,10 +981,16 @@ export default function AdminApp() {
         <UserDetailModal
           user={selectedUser}
           onClose={() => setSelectedUser(null)}
-          onSave={(updatedUser) => {
-            const next = users.map((u) => (u.phone === updatedUser.phone ? updatedUser : u));
-            saveUsers(next);
+          onSave={async (updatedUser) => {
+            const r = await SW.adminUpdatePlayer(updatedUser.phone, {
+              suspended: !!updatedUser.isSuspended,
+              depositRestricted: !!updatedUser.depositRestricted,
+              withdrawRestricted: !!updatedUser.withdrawRestricted,
+              notes: updatedUser.notes || "",
+            });
+            if (!r.ok) { alert(r.message || "Could not save"); return; }
             setSelectedUser(null);
+            SW.adminRefreshNow();
           }}
         />
       )}
@@ -1277,25 +1311,27 @@ function UserDetailModal({
   const [adjustReason, setAdjustReason] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
 
-  const handleAddBalance = () => {
+  const adjust = async (pin: string, delta: number) => {
+    const r = await SW.adminAdjustBalance(pin, currentUser.phone, delta, adjustReason || (delta > 0 ? "Direct adjustment" : "Direct deduction"));
+    if (!r.ok) { setFeedback(r.message || "Failed"); return; }
+    const p = r.player;
+    setCurrentUser({ ...currentUser, balance: Number(p?.balance ?? currentUser.balance), notes: p?.notes ?? currentUser.notes });
+    setAdjustAmount("");
+    setAdjustReason("");
+    setFeedback(`Done. Rs ${Math.abs(delta).toLocaleString()} ${delta > 0 ? "added to" : "deducted from"} balance. Saved instantly.`);
+    SW.adminRefreshNow();
+  };
+
+  const handleAddBalance = (pin: string) => {
     const amt = parseFloat(adjustAmount);
     if (isNaN(amt) || amt <= 0) {
       setFeedback("Please enter a valid amount to add.");
       return;
     }
-    const newBal = currentUser.balance + amt;
-    const updated = {
-      ...currentUser,
-      balance: newBal,
-      notes: `${currentUser.notes || ""}\n[+Rs ${amt} by Admin: ${adjustReason || "Direct adjustment"}]`.trim(),
-    };
-    setCurrentUser(updated);
-    setAdjustAmount("");
-    setAdjustReason("");
-    setFeedback(`Successfully added Rs ${amt.toLocaleString()} to balance.`);
+    adjust(pin, amt);
   };
 
-  const handleDeductBalance = () => {
+  const handleDeductBalance = (pin: string) => {
     const amt = parseFloat(adjustAmount);
     if (isNaN(amt) || amt <= 0) {
       setFeedback("Please enter a valid amount to deduct.");
@@ -1305,16 +1341,7 @@ function UserDetailModal({
       setFeedback("Deduct amount exceeds current user balance!");
       return;
     }
-    const newBal = currentUser.balance - amt;
-    const updated = {
-      ...currentUser,
-      balance: newBal,
-      notes: `${currentUser.notes || ""}\n[-Rs ${amt} by Admin: ${adjustReason || "Direct deduction"}]`.trim(),
-    };
-    setCurrentUser(updated);
-    setAdjustAmount("");
-    setAdjustReason("");
-    setFeedback(`Successfully deducted Rs ${amt.toLocaleString()} from balance.`);
+    adjust(pin, -amt);
   };
 
   return (
@@ -1487,42 +1514,24 @@ function DepositsManagerView({
 
   const filtered = deposits.filter((d) => d.status === tab);
 
-  const handleApprove = (order: DepositOrder) => {
-    // bonuses depend on how many deposits this player already had approved
-    const prior = completedDepositCount(order.userPhone, order.id);
-    const reward = computeDepositReward(order.amount, prior);
-
-    // 1. Update deposit status
-    const nextDeposits = deposits.map((d) => (d.id === order.id ? { ...d, status: "Completed" as const } : d));
-    onSaveDeposits(nextDeposits);
-
-    // 2. Credit deposit + deposit bonus + first deposit bonus, and add the betting requirement
-    const nextUsers = users.map((u) => {
-      if (u.phone === order.userPhone || u.uid === order.userId) {
-        return {
-          ...u,
-          balance: Math.round((u.balance + reward.totalCredit) * 100) / 100,
-          totalDeposit: u.totalDeposit + order.amount,
-        };
-      }
-      return u;
-    });
-    onSaveUsers(nextUsers);
-    applyDepositReward(order.userPhone, order.id, order.amount, reward);
+  // Approve / reject runs on the server right away: no Publish needed
+  const handleApprove = async (pin: string, order: DepositOrder) => {
+    const r = await SW.adminDecideDeposit(pin, order.id, true);
+    if (!r.ok) { alert(r.message || "Could not approve"); return; }
+    SW.adminRefreshNow();
     alert(
-      `Deposit approved\n\nDeposit: Rs ${order.amount.toLocaleString()}\nDeposit bonus: Rs ${reward.depositBonus.toLocaleString()}` +
-        (reward.firstBonus > 0 ? `\nFirst deposit bonus: Rs ${reward.firstBonus.toLocaleString()}` : "") +
-        `\nTotal credited: Rs ${reward.totalCredit.toLocaleString()}\nWager added (deposit #${reward.depositNo}): Rs ${reward.wagerAdded.toLocaleString()}`,
+      `Deposit approved\n\nDeposit: Rs ${Number(r['deposit']).toLocaleString()}\nDeposit bonus: Rs ${Number(r['bonus']).toLocaleString()}` +
+        (Number(r['first_bonus']) > 0 ? `\nFirst deposit bonus: Rs ${Number(r['first_bonus']).toLocaleString()}` : "") +
+        `\nTotal credited: Rs ${Number(r['total']).toLocaleString()}\nWager added (deposit #${r['deposit_no']}): Rs ${Number(r['wager']).toLocaleString()}`,
     );
   };
 
-  const handleReject = (order: DepositOrder) => {
+  const handleReject = async (pin: string, order: DepositOrder) => {
     const reason = prompt("Enter Rejection Reason for this deposit:", "Incorrect TID or payment unverified");
     if (reason === null) return;
-    const nextDeposits = deposits.map((d) =>
-      d.id === order.id ? { ...d, status: "Rejected" as const, rejectionReason: reason } : d
-    );
-    onSaveDeposits(nextDeposits);
+    const r = await SW.adminDecideDeposit(pin, order.id, false, reason);
+    if (!r.ok) { alert(r.message || "Could not reject"); return; }
+    SW.adminRefreshNow();
   };
 
   return (
@@ -1614,14 +1623,14 @@ function DepositsManagerView({
                     {d.status === "Pending" ? (
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
-                          onClick={() => withPin(`Approve deposit ${d.id} (Rs ${d.amount.toLocaleString()})`, () => handleApprove(d))}
+                          onClick={() => withPin(`Approve deposit ${d.id} (Rs ${d.amount.toLocaleString()})`, (pin) => handleApprove(pin, d))}
                           size="sm"
                           className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
                           Approve
                         </Button>
                         <Button
-                          onClick={() => withPin(`Reject deposit ${d.id}`, () => handleReject(d))}
+                          onClick={() => withPin(`Reject deposit ${d.id}`, (pin) => handleReject(pin, d))}
                           size="sm"
                           className="bg-rose-600 hover:bg-rose-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
@@ -1669,40 +1678,26 @@ function WithdrawalsManagerView({
   const [riskFor, setRiskFor] = useState<WithdrawalOrder | null>(null);
 
   const filtered = withdrawals.filter((w) => w.status === tab);
-  const flagged = (w: WithdrawalOrder) => !!w.crossBetWarning || isRiskFlagged(w.userPhone);
+  const flagged = (w: WithdrawalOrder) => !!w.crossBetWarning || (users.find((u) => u.phone === w.userPhone)?.riskCount ?? 0) >= 2;
 
-  const handleApprove = (order: WithdrawalOrder) => {
+  const handleApprove = async (pin: string, order: WithdrawalOrder) => {
     if (flagged(order) && !confirm("This player has a CROSS / DOUBLE BET warning. Approve the payout anyway?")) return;
-    const next = withdrawals.map((w) => (w.id === order.id ? { ...w, status: "Approved" as const } : w));
-    onSaveWithdrawals(next);
+    const r = await SW.adminDecideWithdrawal(pin, order.id, true);
+    if (!r.ok) { alert(r.message || "Could not approve"); return; }
+    SW.adminRefreshNow();
   };
 
-  const handleAddWager = (order: WithdrawalOrder, amount: number, reason: string) => {
-    addWager(order.userPhone, amount, "Admin", reason);
-    notifyPlayer(order.userPhone, "Betting requirement added", `Rs ${amount.toLocaleString()} betting requirement was added to your account. Reason: ${reason}`);
-    onSaveWithdrawals(withdrawals.map((w) => (w.id === order.id ? { ...w, wagerAdded: (w.wagerAdded || 0) + amount, wagerReason: reason } : w)));
+  const handleAddWager = async (order: WithdrawalOrder, amount: number, reason: string) => {
+    const r = await SW.adminAddWager(order.userPhone, amount, reason);
+    if (!r.ok) { alert(r.message || "Could not add wager"); return; }
+    SW.adminRefreshNow();
   };
 
-  const handleReject = (order: WithdrawalOrder, reason: string, wager: number) => {
-    // 1. Mark Rejected + add the required wager
-    addWager(order.userPhone, wager, "Admin (withdrawal rejected)", reason);
-    notifyPlayer(order.userPhone, "Withdrawal rejected", `Your withdrawal ${order.id} of Rs ${order.amount.toLocaleString()} was rejected and refunded. Reason: ${reason}. Betting requirement added: Rs ${wager.toLocaleString()}.`);
-    const nextWithdrawals = withdrawals.map((w) =>
-      w.id === order.id ? { ...w, status: "Rejected" as const, rejectionReason: reason, wagerAdded: (w.wagerAdded || 0) + wager, wagerReason: reason } : w
-    );
-    onSaveWithdrawals(nextWithdrawals);
-
-    // 2. Refund balance back to user
-    const nextUsers = users.map((u) => {
-      if (u.phone === order.userPhone || u.uid === order.userId) {
-        return {
-          ...u,
-          balance: u.balance + order.amount,
-        };
-      }
-      return u;
-    });
-    onSaveUsers(nextUsers);
+  // reject = refund to the player + required wager, all on the server
+  const handleReject = async (pin: string, order: WithdrawalOrder, reason: string, wager: number) => {
+    const r = await SW.adminDecideWithdrawal(pin, order.id, false, reason, wager);
+    if (!r.ok) { alert(r.message || "Could not reject"); return; }
+    SW.adminRefreshNow();
   };
 
   return (
@@ -1782,7 +1777,7 @@ function WithdrawalsManagerView({
                     {w.status === "Pending" ? (
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
-                          onClick={() => withPin(`Approve withdrawal ${w.id} (Rs ${w.amount.toLocaleString()})`, () => handleApprove(w))}
+                          onClick={() => withPin(`Approve withdrawal ${w.id} (Rs ${w.amount.toLocaleString()})`, (pin) => handleApprove(pin, w))}
                           size="sm"
                           className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
@@ -1830,7 +1825,7 @@ function WithdrawalsManagerView({
           defaultReason={wagerFor.mode === "reject" ? (flagged(wagerFor.order) ? "Cross / double betting detected" : "Betting requirement not met") : ""}
           onClose={() => setWagerFor(null)}
           onConfirm={(amount, reason) => {
-            if (wagerFor.mode === "reject") { const o = wagerFor.order; withPin(`Reject withdrawal ${o.id} (Rs ${o.amount.toLocaleString()})`, () => handleReject(o, reason, amount)); }
+            if (wagerFor.mode === "reject") { const o = wagerFor.order; withPin(`Reject withdrawal ${o.id} (Rs ${o.amount.toLocaleString()})`, (pin) => handleReject(pin, o, reason, amount)); }
             else handleAddWager(wagerFor.order, amount, reason);
             setWagerFor(null);
           }}
@@ -1912,6 +1907,19 @@ function WagerModal({ title, subtitle, confirmLabel, defaultReason, onClose, onC
 // BONUSES & WAGER VIEW
 // -------------------------------------------------------------
 function BonusWagerView({ users }: { users: UserAccount[] }) {
+  // wager and cross/double bet data now come from the server (live, every device)
+  const byPhone = (ph: string) => users.find((u) => u.phone === ph);
+  const getWager = (ph: string) => {
+    const u = byPhone(ph);
+    return { required: u?.wagerRequired ?? 0, done: u?.wagerDone ?? 0, log: (u?.wagerLog ?? []).map((l, i) => ({ id: `${ph}-${i}`, ...l })) };
+  };
+  const getRiskIncidents = (ph: string) => byPhone(ph)?.risks ?? [];
+  const completedDepositCount = (ph: string) => byPhone(ph)?.depositCount ?? 0;
+  const done = (r: { ok: boolean; message?: string }) => { if (!r.ok) alert(r.message || "Failed"); SW.adminRefreshNow(); };
+  const clearWager = (ph: string, reason: string) => { SW.adminClearWager(ph, reason).then(done); };
+  const clearRisk = (ph: string) => { SW.adminClearRisk(ph).then(done); };
+  const addWager = (ph: string, amount: number, _source: string, reason: string) => { SW.adminAddWager(ph, amount, reason).then(done); };
+  const notifyPlayer = (..._args: unknown[]) => {};
   const [cfg, setCfg] = useState<BonusConfig>(() => getBonusConfig());
   const [saved, setSaved] = useState("");
   const [tick, setTick] = useState(0);
@@ -2141,13 +2149,15 @@ function PaymentMethodsView({
   const [pinError, setPinError] = useState("");
 
   const handleVerifyPin = async () => {
-    if ((await sha256Hex(pinInput)) === ACTION_PIN_HASH) {
+    const r = await SW.adminCheckPin(pinInput);
+    if (r.ok) {
+      lastPin = pinInput;
       setEditingMethod(securityPinPrompt);
       setSecurityPinPrompt(null);
       setPinInput("");
       setPinError("");
     } else {
-      setPinError("Wrong PIN. Please try again.");
+      setPinError(r.message || "Wrong PIN. Please try again.");
     }
   };
 
