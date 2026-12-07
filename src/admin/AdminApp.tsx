@@ -345,7 +345,6 @@ export default function AdminApp() {
   const [withdrawals, setWithdrawals] = useState<WithdrawalOrder[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodConfig[]>([]);
   const [games, setGames] = useState<GameItem[]>([]);
-  const [gameOverrides, setGameOverrides] = useState<Record<string, GameOverride>>({});
   const [homeBanners, setHomeBanners] = useState<RectangularBanner[]>(DEFAULT_HOME_BANNERS);
   const [promoBanners, setPromoBanners] = useState<RectangularBanner[]>(DEFAULT_PROMO_BANNERS);
   const [portraitPopups, setPortraitPopups] = useState<PortraitPopup[]>(DEFAULT_PORTRAIT_POPUPS);
@@ -366,6 +365,7 @@ export default function AdminApp() {
   const [gameModalIcon, setGameModalIcon] = useState("");
   const [createGiftModal, setCreateGiftModal] = useState(false);
   const [testPopupIndex, setTestPopupIndex] = useState<number | null>(null);
+  const [previewScreenshot, setPreviewScreenshot] = useState<string | null>(null);
 
   // Initialize from LocalStorage or Defaults
   useEffect(() => {
@@ -386,6 +386,7 @@ export default function AdminApp() {
         totalDeposit: data.totalDeposit ?? 0,
         totalWithdraw: data.totalWithdraw ?? 0,
         vipLevel: data.vip ?? 0,
+        registeredAt: data.createdAt ? new Date(data.createdAt).toISOString().slice(0, 16).replace("T", " ") : "-",
         isSuspended: !!data.isSuspended,
         depositRestricted: !!data.depositRestricted,
         withdrawRestricted: !!data.withdrawRestricted,
@@ -423,6 +424,10 @@ export default function AdminApp() {
         .then(({ data }: any) => {
           if (data && Array.isArray(data)) {
             data.forEach((row: any) => {
+              if (row.key === "winzo_admin_bonus_config" || row.key === GAMES_CONFIG_KEY) {
+                try { localStorage.setItem(row.key, JSON.stringify(row.value)); } catch {}
+                window.dispatchEvent(new Event("winzo-games-config"));
+              }
               if (row.key === `${PROMOS_KEY}_home` && Array.isArray(row.value)) {
                 setHomeBanners(row.value);
                 localStorage.setItem(`${PROMOS_KEY}_home`, JSON.stringify(row.value));
