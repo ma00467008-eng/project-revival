@@ -528,16 +528,17 @@ export default function FiveDGame({
 
         {tab === "history" && (
           <div className="mx-3.5 mt-3 rounded-2xl overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <div className="grid grid-cols-[1.7fr_2.2fr_1fr] text-[11px] font-bold py-2.5 px-2 text-center" style={{ background: GRAD, color: "#000" }}>
+            <div className="grid grid-cols-[1.6fr_2.1fr_1.3fr] text-[11px] font-bold py-2.5 px-2 text-center" style={{ background: GRAD, color: "#000" }}>
               <span>Period</span><span>Result</span><span>Total</span>
             </div>
             {rows.map((h) => (
-              <div key={h.id} className="grid grid-cols-[1.7fr_2.2fr_1fr] items-center text-center py-2.5 px-2 border-b text-xs" style={{ borderColor: C.border }}>
+              <div key={h.id} className="grid grid-cols-[1.6fr_2.1fr_1.3fr] items-center text-center py-2.5 px-2 border-b text-xs" style={{ borderColor: C.border }}>
                 <span className="font-semibold text-[10px] break-all">{h.id}</span>
                 <span className="flex items-center justify-center gap-1">{h.digits.map((d, i) => <Ball key={i} n={d} size={22} />)}</span>
-                <span className="flex flex-col items-center leading-tight">
-                  <span className="font-black text-sm" style={{ color: h.sum >= 23 ? C.big : C.small }}>{h.sum}</span>
-                  <span className="text-[9px] font-bold" style={{ color: C.text2 }}>{h.sum >= 23 ? "Big" : "Small"} · {h.sum % 2 ? "Odd" : "Even"}</span>
+                <span className="flex items-center justify-center gap-1">
+                  <span className="font-black text-sm w-5 text-center" style={{ color: C.text }}>{h.sum}</span>
+                  <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black text-white" style={{ background: h.sum >= 23 ? C.big : C.small }}>{h.sum >= 23 ? "B" : "S"}</span>
+                  <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black text-white" style={{ background: h.sum % 2 ? C.red : C.green }}>{h.sum % 2 ? "O" : "E"}</span>
                 </span>
               </div>
             ))}
