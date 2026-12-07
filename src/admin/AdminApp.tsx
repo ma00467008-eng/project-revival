@@ -412,9 +412,9 @@ export default function AdminApp() {
                 setPortraitPopups(row.value);
                 localStorage.setItem(POPUPS_KEY, JSON.stringify(row.value));
               }
-              if (row.key === PAYMENT_METHODS_KEY && Array.isArray(row.value)) {
-                setPaymentMethods(row.value);
-                localStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(row.value));
+                         if (row.key === GIFT_CODES_KEY && Array.isArray(row.value)) {
+                setGiftCodes(row.value);
+                localStorage.setItem(GIFT_CODES_KEY, JSON.stringify(row.value));
               }
             });
           }
@@ -515,6 +515,7 @@ export default function AdminApp() {
   const saveGiftCodes = (updated: GiftCode[]) => {
     setGiftCodes(updated);
     localStorage.setItem(GIFT_CODES_KEY, JSON.stringify(updated));
+    syncToCloud(GIFT_CODES_KEY, updated);
   };
 
   const handleAdminLogin = (e: React.FormEvent) => {
@@ -1721,7 +1722,13 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
 
   const set = <K extends keyof BonusConfig>(k: K, v: BonusConfig[K]) => setCfg((c) => ({ ...c, [k]: v }));
   const num = (v: string) => Math.max(0, Number(v.replace(/[^\d.]/g, "")) || 0);
-  const save = () => { saveBonusConfig(cfg); setCfg(getBonusConfig()); setSaved("Saved"); setTimeout(() => setSaved(""), 2000); };
+    const save = () => { 
+    saveBonusConfig(cfg); 
+    setCfg(getBonusConfig()); 
+    syncToCloud("winzo_admin_bonus_config", cfg);
+    setSaved("Saved"); 
+    setTimeout(() => setSaved(""), 2000); 
+  };
 
   const players = users
     .filter((u) => u.phone.includes(search.trim()) || u.uid.includes(search.trim()))
