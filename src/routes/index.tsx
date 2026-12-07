@@ -3481,14 +3481,30 @@ function GiftPage({ onClose, onCredit, toast }: { onClose: () => void; onCredit:
     const c = code.trim().toUpperCase();
     if (!c) return toast("Please enter the gift code");
     load(() => {
-      const amount = GIFT_CODES[c];
-      if (!amount) return toast("Invalid gift code");
-      if (claims.some((x) => x.code === c)) return toast("This gift code has already been used");
-      const next = [{ code: c, amount, time: nowStamp() }, ...claims];
-      setClaims(next); writeList("winzo_gifts", next);
-      setCode("");
+      // Check admin-created gift codes synced from the cloud
+      let adminCodes: Array<{ code: string; bonusAmount: number; isActive: boolean }> = [];
+      try {
+        adminCodes = JSON.parse(localStorage.getItem("winzo_admin_gift_codes") || "[]");
+      } catch {}
+
+      const matched = adminCodes.find((g) => g.code.toUpperCase() === c && g.isActive);
+      const amount = matched ? matched.bonusAmount : GIFT_CODES[c];
+
+      if (!amount) {
+        toast("Invalid or expired gift code");
+        return;
+      }
+      if (claims.some((x) => x.code === c)) {
+        toast("You have already claimed this gift code");
+        return;
+      }
+
       onCredit(amount, c);
-      toast(`Received Rs ${amount}!`);
+      const next = [{ code: c, amount, time: nowStamp() }, ...claims];
+      setClaims(next);
+      writeList("winzo_gifts", next);
+      toast(`Successfully claimed Rs ${amount.toLocaleString()}!`);
+      setCode("");
     });
   };
 
