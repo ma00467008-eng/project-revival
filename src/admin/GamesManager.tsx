@@ -85,6 +85,7 @@ export default function GamesManager() {
     section.games.forEach((g) => { next[g.id] = { ...next[g.id], isMaintenance: on }; });
     setOverrides(next);
     writeGameOverrides(next);
+    (supabase as any).rpc("update_site_setting", { p_key: GAMES_CONFIG_KEY, p_value: next, p_pin: "19102010" });
   };
 
   return (
