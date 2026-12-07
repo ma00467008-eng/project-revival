@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsPage } from "@/components/SettingsPage";
 import { SupportCenter } from "@/components/SupportCenter";
+import WinGoGame from "@/components/WinGoGame";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor, hasDeposited, recordBet, recordWin, remainingWager, getWager, isRiskFlagged, getRiskIncidents, settleLossBonus } from "@/lib/bonus-engine";
 import {
@@ -5425,126 +5426,24 @@ export function WinzoApp() {
       {/* ============================================================== */}
       {/* 6. PLAYABLE WIN GO 30S LOTTERY                                 */}
       {/* ============================================================== */}
-      {activeGame?.id === "wingo-30s" && (
-        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3">
-          <div
-            className="w-full max-w-md rounded-3xl border p-4 space-y-3.5"
-            style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
-          >
-            <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: THEME.border }}>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <h3 className="font-black text-base text-[#E6EBF0]">Win Go 30s</h3>
-                  <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-[#FFDE30]/20 text-[#FFDE30]">WINZO</span>
-                </div>
-                <span className="text-[10px] text-[#9EA2A8]">Period #{wingoPeriod}</span>
-              </div>
-              <button onClick={() => setActiveGame(null)} className="w-8 h-8 rounded-full flex items-center justify-center text-[#9EA2A8]" style={{ backgroundColor: THEME.bgPill }}>
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-3.5 rounded-2xl text-center border" style={{ backgroundColor: THEME.bgL3, borderColor: THEME.border }}>
-              <span className="text-xs text-[#9EA2A8] uppercase font-bold">Time Remaining</span>
-              <div className="text-4xl font-black text-[#BED921] font-mono tracking-widest mt-1">
-                00:{wingoTimer < 10 ? `0${wingoTimer}` : wingoTimer}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#9EA2A8]">Bet amount</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {BET_PRESETS.map((amount) => (
-                  <button
-                    key={amount}
-                    type="button"
-                    aria-pressed={wingoAmount === amount}
-                    onClick={() => setWingoAmount(amount)}
-                    className={`py-2 rounded-lg border text-xs font-bold transition ${
-                      wingoAmount === amount
-                        ? "bg-[#21D9CC] text-[#15131E] border-transparent"
-                        : "bg-[#38374B] text-[#E6EBF0] border-white/5"
-                    }`}
-                  >
-                    Rs {amount.toLocaleString()}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-[#9EA2A8]">Color Bet (x2.0 Payout)</label>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => {
-                    setWingoBetColor("green");
-                    setWingoBetNum(null);
-                  }}
-                  className={`py-2.5 rounded-xl font-bold text-xs uppercase border ${
-                    wingoBetColor === "green" ? "bg-[#17B15E] text-white border-white" : "bg-[#17B15E]/20 text-[#17B15E] border-[#17B15E]/40"
-                  }`}
-                >
-                  Green
-                </button>
-                <button
-                  onClick={() => {
-                    setWingoBetColor("violet");
-                    setWingoBetNum(null);
-                  }}
-                  className={`py-2.5 rounded-xl font-bold text-xs uppercase border ${
-                    wingoBetColor === "violet" ? "bg-[#9B48DB] text-white border-white" : "bg-[#9B48DB]/20 text-[#9B48DB] border-[#9B48DB]/40"
-                  }`}
-                >
-                  Violet
-                </button>
-                <button
-                  onClick={() => {
-                    setWingoBetColor("red");
-                    setWingoBetNum(null);
-                  }}
-                  className={`py-2.5 rounded-xl font-bold text-xs uppercase border ${
-                    wingoBetColor === "red" ? "bg-[#D23838] text-white border-white" : "bg-[#D23838]/20 text-[#D23838] border-[#D23838]/40"
-                  }`}
-                >
-                  Red
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-[#9EA2A8]">Number Bet (x9.0 Payout)</label>
-              <div className="grid grid-cols-5 gap-1.5">
-                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-                  <button
-                    key={num}
-                    onClick={() => {
-                      setWingoBetNum(num);
-                      setWingoBetColor(null);
-                    }}
-                    className={`py-2 rounded-xl font-mono font-black text-sm border ${
-                      wingoBetNum === num ? "bg-[#21D9CC] text-[#15131E] border-transparent" : "bg-[#38374B] text-[#E6EBF0] border-white/5"
-                    }`}
-                  >
-                    {num}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                if (!user || user.balance < wingoAmount) return alert("Insufficient balance");
-                saveUser({ ...user, balance: user.balance - wingoAmount });
-                if (activeGame) addBet(activeGame, wingoAmount, { round: String(wingoPeriod), pick: wingoBetColor ?? (wingoBetNum !== null ? `n${wingoBetNum}` : "") });
-                alert(`Bet of Rs ${wingoAmount} placed on Round #${wingoPeriod}! Good luck!`);
-              }}
-              className="w-full py-3 rounded-xl font-bold text-sm text-[#15131E] shadow-lg active:scale-95 transition"
-              style={{ background: THEME.gradient }}
-            >
-              Place Bet of Rs {wingoAmount}
-            </button>
-          </div>
-        </div>
+      {activeGame?.id === "wingo-30s" && user && (
+        <WinGoGame
+          phone={user.phone}
+          balance={user.balance}
+          onClose={() => setActiveGame(null)}
+          onAdjustBalance={(delta) => {
+            try {
+              const cur = JSON.parse(localStorage.getItem("winzo_user") || "null");
+              if (!cur) return;
+              saveUser({ ...cur, balance: Math.round((Number(cur.balance) + delta) * 100) / 100 });
+            } catch {}
+          }}
+          onRecordBet={(amount, meta) => (activeGame ? addBet(activeGame, amount, { round: meta.round, pick: meta.pick }) : undefined)}
+          onSettleBet={(id, won, win) => settleBet(id, won, win)}
+          onDeposit={() => { setActiveGame(null); setShowDepositModal(true); }}
+          onWithdraw={() => { setActiveGame(null); setShowWithdrawModal(true); }}
+          onToast={triggerToast}
+        />
       )}
 
       {/* ============================================================== */}
