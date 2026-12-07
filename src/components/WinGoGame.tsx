@@ -3,9 +3,10 @@ import { ArrowLeft, Volume2, VolumeX, RefreshCw, Wallet, Megaphone, BookOpen, X,
 
 // ============================================================== //
 // WIN GO (30s / 1Min / 3Min / 5Min)                               //
-// Results are GLOBAL: every device computes the same period number //
-// and the same result from the period id, so all players see the  //
-// same draw, history and trend. Periods reset at 00:00 Pakistan.   //
+// Results are GLOBAL: periods and results come from the public     //
+// WinGo draw feed (same feed other WinGo sites use). Periods reset  //
+// at 00:00 UTC (05:00 Pakistan). If the feed can't be reached, a    //
+// period falls back to a locally computed result after 90 seconds.  //
 // ============================================================== //
 
 type ModeKey = "30s" | "1m" | "3m" | "5m";
@@ -18,7 +19,7 @@ export const WINGO_MODES: Mode[] = [
 ];
 const modeOf = (k: ModeKey) => WINGO_MODES.find((m) => m.key === k)!;
 
-const PK_OFFSET = 5 * 3600 * 1000;
+const PK_OFFSET = 0; // global WinGo periods count from 00:00 UTC
 const DAY = 86400000;
 const SALT = "winzo-wingo-global-v1";
 const FEE = 0.02; // 2% service fee, same as WinGo: Rs 100 bet -> Rs 98 contract
@@ -80,6 +81,51 @@ function cyrb53(str: string) {
   return 4294967296 * (2097151 & h2) + (h1 >>> 0);
 }
 export const wingoResult = (periodId: string) => cyrb53(`${SALT}:${periodId}`) % 10;
+
+// ---------- global draw feed ----------
+const FEED_BASE = "https://draw.ar-lottery01.com/WinGo/";
+const FEED_PATH: Record<ModeKey, string> = { "30s": "WinGo_30S", "1m": "WinGo_1M", "3m": "WinGo_3M", "5m": "WinGo_5M" };
+const FALLBACK_AFTER = 90_000; // use the local result only if the feed still hasn't got this period after 90s
+const feedKey = (m: ModeKey) => `winzo_wingo_feed_${m}`;
+const feedCache: Partial<Record<ModeKey, Record<string, number>>> = {};
+function loadFeed(m: ModeKey): Record<string, number> {
+  if (!feedCache[m]) {
+    try { feedCache[m] = typeof window === "undefined" ? {} : JSON.parse(localStorage.getItem(feedKey(m)) || "{}"); } catch { feedCache[m] = {}; }
+  }
+  return feedCache[m]!;
+}
+function saveFeed(m: ModeKey) {
+  const c = loadFeed(m);
+  const out: Record<string, number> = {};
+  Object.keys(c).sort().reverse().slice(0, 600).forEach((k) => { out[k] = c[k]!; });
+  feedCache[m] = out;
+  try { localStorage.setItem(feedKey(m), JSON.stringify(out)); } catch {}
+}
+async function fetchFeed(m: ModeKey): Promise<boolean> {
+  try {
+    const res = await fetch(`${FEED_BASE}${FEED_PATH[m]}/GetHistoryIssuePage.json?ts=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return false;
+    const json = await res.json();
+    const list = json?.data?.list;
+    if (!Array.isArray(list)) return false;
+    const c = loadFeed(m);
+    let added = false;
+    for (const it of list) {
+      const id = String(it?.issueNumber ?? "");
+      const n = Number(it?.number);
+      if (/^\d{15,}$/.test(id) && Number.isInteger(n) && n >= 0 && n <= 9 && c[id] !== n) { c[id] = n; added = true; }
+    }
+    if (added) saveFeed(m);
+    return true;
+  } catch { return false; }
+}
+function resultFor(m: ModeKey, periodId: string, endAt: number, now: number): number | undefined {
+  const c = loadFeed(m);
+  if (periodId in c) return c[periodId];
+  if (now - endAt > FALLBACK_AFTER) return wingoResult(periodId);
+  return undefined;
+}
+
 const isBig = (n: number) => n >= 5;
 const colorsOf = (n: number): ("green" | "red" | "violet")[] =>
   n === 0 ? ["red", "violet"] : n === 5 ? ["green", "violet"] : n % 2 === 1 ? ["green"] : ["red"];
@@ -162,45 +208,38 @@ const BALL_HEX: Record<string, [string, string, string]> = {
 };
 function Ball({ n, size = 28, plain = false }: { n: number; size?: number; plain?: boolean }) {
   const cols = colorsOf(n);
-  const a = BALL_HEX[cols[0]!]!;
-  const b = BALL_HEX[(cols[1] || cols[0])!]!;
-  const uid = `b${n}${plain ? "p" : ""}`;
-  const numFill = cols.length > 1 ? `url(#${uid}t)` : a[1];
+  const a = BALL_HEX[cols[0]!]![1];
+  const b = BALL_HEX[(cols[1] || cols[0])!]![1];
+  const uid = `b${n}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" className="shrink-0 drop-shadow-[0_3px_3px_rgba(0,0,0,.35)]">
+    <svg width={size} height={size} viewBox="0 0 100 100" className="shrink-0">
       <defs>
-        <linearGradient id={`${uid}r`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={a[0]} /><stop offset=".5" stopColor={a[2]} />
-          <stop offset=".5" stopColor={b[0]} /><stop offset="1" stopColor={b[2]} />
+        <linearGradient id={`${uid}h`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset=".5" stopColor={a} /><stop offset=".5" stopColor={b} />
         </linearGradient>
-        <linearGradient id={`${uid}t`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset=".5" stopColor={a[1]} /><stop offset=".5" stopColor={b[1]} />
-        </linearGradient>
-        <radialGradient id={`${uid}f`} cx=".38" cy=".32" r=".75">
-          <stop offset="0" stopColor="#FFFFFF" /><stop offset=".7" stopColor="#F1F1F4" /><stop offset="1" stopColor="#CFCFD8" />
-        </radialGradient>
       </defs>
-      <circle cx="50" cy="50" r="48" fill={`url(#${uid}r)`} />
-      <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="2" />
+      <circle cx="50" cy="50" r="48" fill={`url(#${uid}h)`} />
       {plain ? (
-        <text x="50" y="52" textAnchor="middle" dominantBaseline="central" fontSize="52" fontWeight="900" fill="#fff" fontFamily="Arial Black, Arial, sans-serif">{n}</text>
+        <text x="50" y="52" textAnchor="middle" dominantBaseline="central" fontSize="54" fontWeight="800" fill="#fff" fontFamily="Arial, sans-serif">{n}</text>
       ) : (
         <>
-          <circle cx="50" cy="50" r="33" fill={`url(#${uid}f)`} />
-          <text x="50" y="53" textAnchor="middle" dominantBaseline="central" fontSize="42" fontWeight="900" fill={numFill} fontFamily="Arial Black, Arial, sans-serif">{n}</text>
+          <circle cx="50" cy="50" r="35" fill="#fff" />
+          <text x="50" y="53" textAnchor="middle" dominantBaseline="central" fontSize="44" fontWeight="800" fill={`url(#${uid}h)`} fontFamily="Arial, sans-serif">{n}</text>
         </>
       )}
-      <ellipse cx="36" cy="22" rx="18" ry="8" fill="rgba(255,255,255,.45)" transform="rotate(-25 36 22)" />
     </svg>
   );
 }
 
-function BigSmallChip({ big, size = 22 }: { big: boolean; size?: number }) {
+function HistNum({ n }: { n: number }) {
+  const cols = colorsOf(n);
+  const a = BALL_HEX[cols[0]!]![1];
+  const b = BALL_HEX[(cols[1] || cols[0])!]![1];
   return (
-    <span className="inline-flex items-center justify-center rounded-full font-black text-white"
-      style={{ width: size, height: size, fontSize: size * 0.5, background: big ? "linear-gradient(180deg,#FFC25C,#F08A00)" : "linear-gradient(180deg,#7DB0F5,#3A6FC0)", boxShadow: "inset 0 -2px 0 rgba(0,0,0,.2)" }}>
-      {big ? "B" : "S"}
-    </span>
+    <svg width="26" height="30" viewBox="0 0 26 30">
+      <defs><linearGradient id={`hn${n}`} x1="0" y1="0" x2="1" y2="1"><stop offset=".5" stopColor={a} /><stop offset=".5" stopColor={b} /></linearGradient></defs>
+      <text x="13" y="16" textAnchor="middle" dominantBaseline="central" fontSize="26" fontWeight="900" fill={`url(#hn${n})`} fontFamily="Arial, sans-serif">{n}</text>
+    </svg>
   );
 }
 
@@ -222,6 +261,9 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
   const [autoClose, setAutoClose] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [feedVer, setFeedVer] = useState(0);
+  const lastFetch = useRef(0);
+  const fetching = useRef(false);
   const lastBeep = useRef<number>(-1);
   const lastPeriod = useRef<string>("");
   const soundRef = useRef(soundOn);
@@ -245,7 +287,8 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
     const byPeriod = new Map<string, { win: number; anyWon: boolean; mode: ModeKey; result: number }>();
     for (const b of list) {
       if (b.status !== "pending" || b.endAt > t) continue;
-      const r = wingoResult(b.period);
+      const r = resultFor(b.mode, b.period, b.endAt, t);
+      if (r === undefined) continue; // waiting for the global result
       const mult = payoutMultiple(b.select, r);
       const win = Math.round(b.contract * mult * 100) / 100;
       b.result = r;
@@ -254,7 +297,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
       changed = true;
       if (b.win > 0) cb.current.onAdjustBalance(b.win);
       if (b.hostId) cb.current.onSettleBet?.(b.hostId, b.win > 0, b.win);
-      if (live && t - b.endAt < 10000) {
+      if (live && t - b.endAt < 60000) {
         const agg = byPeriod.get(b.period) || { win: 0, anyWon: false, mode: b.mode, result: r };
         agg.win += b.win; agg.anyWon = agg.anyWon || b.win > 0;
         byPeriod.set(b.period, agg);
@@ -269,6 +312,21 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
   }, [phone]);
 
   useEffect(() => { settle(false); }, [settle]);
+
+  // ---- poll the global draw feed (faster right after a draw) ----
+  const pullFeed = useCallback(async (modes: ModeKey[]) => {
+    if (fetching.current) return;
+    fetching.current = true;
+    lastFetch.current = Date.now();
+    await Promise.all(modes.map((m) => fetchFeed(m)));
+    fetching.current = false;
+    setFeedVer((v) => v + 1);
+    settle(true);
+  }, [settle]);
+  useEffect(() => {
+    const pendingModes = Array.from(new Set(readBets(phone).filter((b) => b.status === "pending").map((b) => b.mode)));
+    pullFeed(Array.from(new Set<ModeKey>([mode.key, ...pendingModes])));
+  }, [mode.key, phone, pullFeed]);
 
   // ---- clock: countdown, last-5s beeps, settle on period change ----
   useEffect(() => {
@@ -285,10 +343,16 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
         lastBeep.current = -1;
       }
       lastPeriod.current = p.id;
+      const sinceDraw = mode.sec - p.remaining;
+      const gap = sinceDraw <= 6 ? 1000 : 4000;
+      if (Date.now() - lastFetch.current >= gap) {
+        const pendingModes = readBets(phone).filter((b) => b.status === "pending" && b.endAt <= t).map((b) => b.mode);
+        pullFeed(Array.from(new Set<ModeKey>([mode.key, ...pendingModes])));
+      }
       settle(true);
     }, 250);
     return () => clearInterval(iv);
-  }, [mode, settle]);
+  }, [mode, settle, pullFeed, phone]);
 
   // close the bet sheet when the last 5 seconds start
   useEffect(() => { if (inLock && sheet) setSheet(null); }, [inLock, sheet]);
@@ -302,23 +366,28 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
 
   // ---- global history for this mode ----
   const history = useMemo(() => {
+    const c = loadFeed(mode.key);
+    const fromFeed = Object.keys(c).filter((id) => id < cur.id).sort().reverse().slice(0, 500).map((id) => ({ id, n: c[id]! }));
+    if (fromFeed.length) return fromFeed;
+    // feed not reachable yet: show locally computed results
     const out: { id: string; n: number }[] = [];
-    for (let i = 1; i <= 500; i++) {
+    for (let i = 1; i <= 100; i++) {
       const { id } = periodAt(mode, cur.dayStart, cur.idx - i);
       out.push({ id, n: wingoResult(id) });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode.key, cur.id]);
+  }, [mode.key, cur.id, feedVer]);
 
   const stats = useMemo(() => {
     const last100 = history.slice(0, 100).map((h) => h.n);
+    const total = last100.length;
     return Array.from({ length: 10 }, (_, d) => {
       const freq = last100.filter((x) => x === d).length;
-      const missing = last100.indexOf(d) === -1 ? 100 : last100.indexOf(d);
+      const missing = last100.indexOf(d) === -1 ? total : last100.indexOf(d);
       let maxC = 0, c = 0;
       for (const x of last100) { if (x === d) { c++; maxC = Math.max(maxC, c); } else c = 0; }
-      const avg = Math.floor((100 - freq) / (freq + 1));
+      const avg = Math.floor((total - freq) / (freq + 1));
       return { d, freq, missing, maxC, avg };
     });
   }, [history]);
@@ -360,7 +429,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
   const digits = [mm[0], mm[1], ":", ss[0], ss[1]];
   const pageSize = 10;
   const modeBets = myBets.filter((b) => b.mode === mode.key);
-  const totalPages = tab === "mine" ? Math.max(1, Math.ceil(modeBets.length / pageSize)) : Math.ceil(history.length / pageSize);
+  const totalPages = tab === "mine" ? Math.max(1, Math.ceil(modeBets.length / pageSize)) : Math.max(1, Math.ceil(history.length / pageSize));
   const rows = history.slice((page - 1) * pageSize, page * pageSize);
 
   return (
@@ -416,7 +485,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
         </div>
 
         {/* Timer card */}
-        <div className="mx-3 mt-3 rounded-2xl p-3 flex justify-between relative overflow-hidden" style={{ background: `linear-gradient(135deg, ${C.cyan}, ${C.lime})`, color: "#000", boxShadow: `0 6px 18px ${C.cyan}33` }}>
+        <div className="mx-3 mt-3 rounded-2xl p-3 flex justify-between relative overflow-hidden" style={{ background: `linear-gradient(135deg, ${C.cyan}, ${C.lime})`, color: "#000", }}>
           <span className="absolute left-1/2 -top-3 w-6 h-6 rounded-full -translate-x-1/2" style={{ backgroundColor: C.bg }} />
           <span className="absolute left-1/2 -bottom-3 w-6 h-6 rounded-full -translate-x-1/2" style={{ backgroundColor: C.bg }} />
           <span className="absolute left-1/2 top-4 bottom-4 border-l-2 border-dashed border-black/25" />
@@ -433,7 +502,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
               {digits.map((d, i) => d === ":" ? (
                 <span key={i} className="font-black text-xl">:</span>
               ) : (
-                <span key={`${i}${d}`} className="w-6 h-8 rounded-md flex items-center justify-center font-black text-lg animate-[wgflip_.25s_ease-out]" style={{ background: "linear-gradient(180deg,#fff 50%,#EDEDED 50%)", boxShadow: "0 2px 0 rgba(0,0,0,.2)" }}>{d}</span>
+                <span key={`${i}${d}`} className="w-6 h-8 rounded-md flex items-center justify-center font-black text-lg animate-[wgflip_.25s_ease-out]" style={{ backgroundColor: "#fff" }}>{d}</span>
               ))}
             </div>
             <span className="text-[13px] font-black tracking-wide">{cur.id}</span>
@@ -445,14 +514,14 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
           <div className="grid grid-cols-3 gap-2.5">
             {(["green", "violet", "red"] as Select[]).map((s) => (
               <button key={s} onClick={() => openSheet(s)} className="py-3 font-black text-white text-sm active:scale-95 transition"
-                style={{ background: `linear-gradient(180deg, ${BALL_HEX[s]![0]}, ${BALL_HEX[s]![1]} 55%, ${BALL_HEX[s]![2]})`, borderRadius: s === "green" ? "0 12px 0 12px" : s === "red" ? "12px 0 12px 0" : 12, boxShadow: `0 4px 10px ${BALL_HEX[s]![1]}55, inset 0 1px 0 rgba(255,255,255,.35)` }}>
+                style={{ backgroundColor: BALL_HEX[s]![1], borderRadius: s === "green" ? "0 12px 0 12px" : s === "red" ? "12px 0 12px 0" : 12 }}>
                 {selLabel(s)}
               </button>
             ))}
           </div>
-          <div className="mt-3 rounded-2xl p-3 grid grid-cols-5 gap-2.5 place-items-center" style={{ background: `linear-gradient(180deg, ${C.card2}, #1B1926)`, boxShadow: "inset 0 2px 6px rgba(0,0,0,.35)" }}>
+          <div className="mt-3 rounded-2xl p-3 grid grid-cols-5 gap-2.5 place-items-center" style={{ backgroundColor: C.card2 }}>
             {Array.from({ length: 10 }, (_, n) => (
-              <button key={n} onClick={() => openSheet(String(n) as Select)} className="active:scale-90 hover:-translate-y-0.5 transition"><Ball n={n} size={54} /></button>
+              <button key={n} onClick={() => openSheet(String(n) as Select)} className="active:scale-90 transition"><Ball n={n} size={54} /></button>
             ))}
           </div>
           <div className="mt-3 flex items-center gap-1.5">
@@ -462,11 +531,11 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                 style={presetQty === x ? { backgroundColor: C.green, color: "#fff" } : { backgroundColor: C.pill, color: C.text2 }}>X{x}</button>
             ))}
           </div>
-          <div className="mt-3 grid grid-cols-2 rounded-full overflow-hidden" style={{ boxShadow: "0 4px 12px rgba(0,0,0,.35)" }}>
+          <div className="mt-3 grid grid-cols-2 rounded-full overflow-hidden">
             <button onClick={() => openSheet("big")} className="py-3 font-black text-white text-base tracking-wide active:brightness-90 relative"
-              style={{ background: "linear-gradient(180deg,#FFC25C,#FFA82E 50%,#E88600)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)" }}>Big</button>
+              style={{ backgroundColor: C.big }}>Big</button>
             <button onClick={() => openSheet("small")} className="py-3 font-black text-white text-base tracking-wide active:brightness-90 relative"
-              style={{ background: "linear-gradient(180deg,#7DB0F5,#5088D3 50%,#3666B0)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)" }}>Small</button>
+              style={{ backgroundColor: C.small }}>Small</button>
           </div>
 
           {/* Last 5 seconds lock */}
@@ -474,7 +543,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
             <div className="absolute inset-0 rounded-2xl flex items-center justify-center gap-3 z-10" style={{ backgroundColor: "rgba(0,0,0,0.72)" }}>
               {pad(cur.remaining, 2).split("").map((d, i) => (
                 <span key={i} className="w-24 h-32 rounded-2xl flex items-center justify-center font-black text-[90px] leading-none"
-                  style={{ background: `linear-gradient(180deg, ${C.card2} 50%, #22202F 50%)`, color: C.lime, boxShadow: `0 0 30px ${C.cyan}55, inset 0 0 0 2px ${C.cyan}44`, textShadow: `0 0 18px ${C.lime}AA` }}>{d}</span>
+                  style={{ backgroundColor: C.card2, color: C.lime }}>{d}</span>
               ))}
             </div>
           )}
@@ -496,9 +565,9 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
             {rows.map((h) => (
               <div key={h.id} className="grid grid-cols-[1.6fr_.8fr_.9fr_.8fr] items-center text-center py-2.5 px-3 border-b" style={{ borderColor: C.border }}>
                 <span className="text-xs" style={{ color: C.text2 }}>{h.id}</span>
-                <span className="text-2xl font-black" style={h.n === 0 || h.n === 5 ? { background: ballBg(h.n), WebkitBackgroundClip: "text", color: "transparent" } : { color: ballBg(h.n) }}>{h.n}</span>
-                <span className="text-sm flex items-center justify-center gap-1"><BigSmallChip big={isBig(h.n)} />{isBig(h.n) ? "Big" : "Small"}</span>
-                <span className="flex justify-center gap-1">{colorsOf(h.n).map((c) => <span key={c} className="w-3 h-3 rounded-full" style={{ background: `radial-gradient(circle at 35% 30%, ${BALL_HEX[c]![0]}, ${BALL_HEX[c]![2]})` }} />)}</span>
+                <span className="flex justify-center"><HistNum n={h.n} /></span>
+                <span className="text-sm font-semibold" style={{ color: isBig(h.n) ? C.big : C.small }}>{isBig(h.n) ? "Big" : "Small"}</span>
+                <span className="flex justify-center gap-1">{colorsOf(h.n).map((c) => <span key={c} className="w-3 h-3 rounded-full" style={{ backgroundColor: C[c] }} />)}</span>
               </div>
             ))}
           </div>
@@ -511,7 +580,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
             </div>
             {page === 1 && (
               <div className="px-3 py-2.5 border-b text-[10px]" style={{ borderColor: C.border, color: C.text2 }}>
-                <div className="font-bold mb-1.5" style={{ color: C.text }}>Statistic (last 100 Periods)</div>
+                <div className="font-bold mb-1.5" style={{ color: C.text }}>Statistic (last {Math.min(100, history.length)} Periods)</div>
                 {([["Winning number", (s: any) => s.d], ["Missing", (s: any) => s.missing], ["Avg missing", (s: any) => s.avg], ["Frequency", (s: any) => s.freq], ["Max consecutive", (s: any) => s.maxC]] as const).map(([label, f]) => (
                   <div key={label} className="grid grid-cols-[1.3fr_2.7fr] items-center py-0.5">
                     <span>{label}</span>
@@ -549,7 +618,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
             {modeBets.slice((page - 1) * pageSize, page * pageSize).map((b) => (
               <div key={b.id} className="rounded-2xl p-3" style={{ backgroundColor: C.card }}>
                 <button className="w-full flex items-center gap-3" onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
-                  {/^\d$/.test(b.select) ? <Ball n={Number(b.select)} size={44} /> : <span className="w-11 h-11 rounded-xl flex items-center justify-center font-bold text-white text-sm" style={{ background: b.select === "big" || b.select === "small" ? selColor(b.select) : `linear-gradient(180deg, ${BALL_HEX[b.select]![0]}, ${BALL_HEX[b.select]![2]})` }}>{selLabel(b.select)}</span>}
+                  {/^\d$/.test(b.select) ? <Ball n={Number(b.select)} size={44} /> : <span className="w-11 h-11 rounded-xl flex items-center justify-center font-bold text-white text-sm" style={{ background: b.select === "big" || b.select === "small" ? selColor(b.select) : BALL_HEX[b.select]![1] }}>{selLabel(b.select)}</span>}
                   <div className="flex-1 text-left">
                     <div className="text-xs font-bold">{b.period}</div>
                     <div className="text-[10px]" style={{ color: C.text2 }}>{b.time}</div>
@@ -678,7 +747,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
             <div className="p-4 text-xs leading-relaxed space-y-2 max-h-[60vh] overflow-y-auto" style={{ color: C.text2 }}>
               {showRules === "how" ? (
                 <>
-                  <p>{mode.label}: one period every {mode.sec >= 60 ? `${mode.sec / 60} minute${mode.sec > 60 ? "s" : ""}` : `${mode.sec} seconds`}. The last 5 seconds of each period are closed for betting. Periods restart every day at 00:00.</p>
+                  <p>{mode.label}: one period every {mode.sec >= 60 ? `${mode.sec / 60} minute${mode.sec > 60 ? "s" : ""}` : `${mode.sec} seconds`}. The last 5 seconds of each period are closed for betting. Periods restart every day at 00:00 UTC (05:00 Pakistan time).</p>
                   <p>A 2% service fee is taken from each bet. For a Rs 100 bet, the contract amount is Rs 98.</p>
                   <p><b style={{ color: C.green }}>Select green:</b> if the result is 1, 3, 7 or 9 you get (98×2) Rs 196. If the result is 5 you get (98×1.5) Rs 147.</p>
                   <p><b style={{ color: C.red }}>Select red:</b> if the result is 2, 4, 6 or 8 you get (98×2) Rs 196. If the result is 0 you get (98×1.5) Rs 147.</p>
@@ -692,7 +761,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                   <p>To keep the platform fair, every player agrees to these rules before placing a bet.</p>
                   <p>1. A bet is final once it is placed and can't be cancelled.</p>
                   <p>2. Betting closes in the last 5 seconds of every period.</p>
-                  <p>3. Results are produced by the system and are the same for every player.</p>
+                  <p>3. Results come from the global WinGo draw and are the same for every player.</p>
                   <p>4. Using bugs, multiple accounts or other unfair methods leads to account suspension and loss of winnings.</p>
                 </>
               )}
