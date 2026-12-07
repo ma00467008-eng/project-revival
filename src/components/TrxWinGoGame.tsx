@@ -110,28 +110,28 @@ const colorsOf = (n: number): BetColor[] => {
 
 // PakVIP authentic palette
 const C = {
-  bg: "#0B1528",
-  card: "#15243E",
-  card2: "#1C3052",
-  card3: "#0F1C33",
-  border: "#243B66",
-  text: "#FFFFFF",
-  text2: "#7D92B5",
-  text3: "#4F6488",
-  green: "#17B15E",
-  red: "#D23838",
-  violet: "#9B48DB",
-  big: "#DD9138",
-  small: "#4A90E2",
+  bg: "#15131E",
+  card: "#201D2B",
+  card2: "#282537",
+  card3: "#1A1824",
+  border: "rgba(255,255,255,0.08)",
+  text: "#E6EBF0",
+  text2: "#9EA2A8",
+  text3: "#6B6F78",
+  green: "#18B660",
+  red: "#FD565C",
+  violet: "#B659FE",
+  big: "#FFA82E",
+  small: "#5088D3",
   cyan: "#21D9CC",
   lime: "#BED921",
-  gold: "#FFB039",
+  gold: "#FFA82E",
 };
 
 const BALL_HEX: Record<BetColor, [string, string]> = {
-  green: ["#40ad72", "#17B15E"],
-  violet: ["#a56bff", "#9B48DB"],
-  red: ["#f85050", "#D23838"],
+  green: ["#3BE08A", "#18B660"],
+  violet: ["#D9A3FF", "#B659FE"],
+  red: ["#FF8A8E", "#FD565C"],
 };
 
 function selLabel(s: Select): string {
@@ -632,9 +632,8 @@ export default function TrxWinGoGame({
                 style={
                   on
                     ? {
-                        background: "linear-gradient(180deg, #21D9CC 0%, rgba(33, 217, 204, 0.12) 100%)",
-                        border: "1px solid #21D9CC",
-                        color: "#FFFFFF",
+                        background: `linear-gradient(180deg, ${C.cyan}, ${C.lime})`,
+                        color: "#000000",
                       }
                     : {
                         backgroundColor: C.card3,
@@ -644,12 +643,12 @@ export default function TrxWinGoGame({
               >
                 <div className="w-10 h-10 rounded-full flex items-center justify-center border"
                   style={{
-                    borderColor: on ? C.cyan : C.border,
-                    backgroundColor: on ? "rgba(33, 217, 204, 0.2)" : "transparent",
+                    borderColor: on ? "rgba(0,0,0,0.35)" : C.border,
+                    backgroundColor: on ? "rgba(255,255,255,0.25)" : "transparent",
                   }}>
                   <svg viewBox="0 0 24 24" className="w-5 h-5">
-                    <circle cx="12" cy="12" r="9" stroke={on ? C.cyan : C.text2} strokeWidth="2" fill="none" />
-                    <path d="M12 7v5l3 2" stroke={on ? C.cyan : C.text2} strokeWidth="2" strokeLinecap="round" />
+                    <circle cx="12" cy="12" r="9" stroke={on ? "#000" : C.text2} strokeWidth="2" fill="none" />
+                    <path d="M12 7v5l3 2" stroke={on ? "#000" : C.text2} strokeWidth="2" strokeLinecap="round" />
                   </svg>
                 </div>
                 <span className="text-[11px] font-bold leading-tight text-center">
@@ -665,12 +664,13 @@ export default function TrxWinGoGame({
           className="mx-3.5 mt-3 rounded-2xl p-3.5 relative overflow-hidden border shadow-lg flex flex-col justify-between"
           style={{
             height: "192px",
-            background: "linear-gradient(135deg, #1B2C4E 0%, #0F1C33 100%)",
-            borderColor: C.border,
+            background: `linear-gradient(135deg, ${C.cyan}, ${C.lime})`,
+            borderColor: "transparent",
+            color: "#000000",
           }}
         >
           {/* Subtle Tron Network Watermark */}
-          <div className="absolute right-2 -bottom-4 text-7xl font-black text-white/[0.03] pointer-events-none select-none">
+          <div className="absolute right-2 -bottom-4 text-7xl font-black text-black/[0.06] pointer-events-none select-none">
             TRON
           </div>
 
@@ -678,13 +678,13 @@ export default function TrxWinGoGame({
           <div className="flex items-center justify-between text-xs font-semibold relative z-10">
             <div className="flex items-center gap-1.5">
               <span className="h-6 px-2.5 rounded border flex items-center text-[11px] font-bold"
-                style={{ borderColor: C.text2, color: C.text2 }}>
+                style={{ borderColor: "rgba(0,0,0,0.5)", color: "#000" }}>
                 Period
               </span>
               <button
                 onClick={() => setShowRules("how")}
                 className="h-6 px-2.5 rounded-full flex items-center gap-1 text-[11px] font-bold border hover:brightness-110 active:scale-95 transition"
-                style={{ backgroundColor: C.card2, borderColor: C.cyan, color: C.cyan }}
+                style={{ backgroundColor: "rgba(0,0,0,0.12)", borderColor: "rgba(0,0,0,0.35)", color: "#000" }}
               >
                 <BookOpen className="w-3 h-3" /> How to play
               </button>
@@ -694,7 +694,7 @@ export default function TrxWinGoGame({
               target="_blank"
               rel="noreferrer"
               className="h-6 px-2.5 rounded-full flex items-center gap-1 text-[11px] font-bold border hover:brightness-110 active:scale-95 transition"
-              style={{ backgroundColor: C.card2, borderColor: C.cyan, color: C.cyan }}
+              style={{ backgroundColor: "rgba(0,0,0,0.12)", borderColor: "rgba(0,0,0,0.35)", color: "#000" }}
             >
               Public Chain Query <ExternalLink className="w-3 h-3" />
             </a>
@@ -702,21 +702,21 @@ export default function TrxWinGoGame({
 
           {/* Banner Middle Row: Period Number (left) & Draw Time (right with digit boxes) */}
           <div className="flex items-center justify-between my-1 relative z-10">
-            <div className="font-extrabold text-sm tracking-wider" style={{ color: C.text }}>
+            <div className="font-extrabold text-sm tracking-wider" style={{ color: "#000" }}>
               {cur.id}
             </div>
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-bold mr-1" style={{ color: C.text2 }}>Draw time</span>
+              <span className="text-[11px] font-bold mr-1" style={{ color: "#000" }}>Draw time</span>
               {digits.map((d, i) => d === ":" ? (
-                <span key={i} className="font-black text-sm px-0.5" style={{ color: C.cyan }}>:</span>
+                <span key={i} className="font-black text-sm px-0.5" style={{ color: "#000" }}>:</span>
               ) : (
                 <span
                   key={`${i}${d}`}
                   className="w-5 h-6 rounded flex items-center justify-center font-black text-sm border animate-[wgflip_.25s_ease-out]"
                   style={{
-                    backgroundColor: C.card2,
-                    borderColor: C.cyan,
-                    color: C.cyan,
+                    backgroundColor: "#000000",
+                    borderColor: "#000000",
+                    color: C.lime,
                   }}
                 >
                   {d}
@@ -742,9 +742,9 @@ export default function TrxWinGoGame({
                           boxShadow: "0 0 12px rgba(255,255,255,0.3)",
                         }
                       : {
-                          backgroundColor: C.card2,
-                          borderColor: C.border,
-                          color: C.text2,
+                          backgroundColor: "rgba(0,0,0,0.78)",
+                          borderColor: "rgba(0,0,0,0.2)",
+                          color: "#FFFFFF",
                         }
                   }
                 >
@@ -1146,8 +1146,8 @@ export default function TrxWinGoGame({
             onClick={(e) => e.stopPropagation()}
             style={{
               background: popup.won
-                ? "linear-gradient(180deg, #F9561B 0%, #D83416 100%)"
-                : "linear-gradient(180deg, #7190B4 0%, #4B637E 100%)",
+                ? "linear-gradient(180deg,#FFB547,#F36F21)"
+                : "linear-gradient(180deg,#8FA3C8,#4B5D82)",
               color: "#FFFFFF",
             }}
           >
@@ -1175,7 +1175,7 @@ export default function TrxWinGoGame({
 
             {/* Inner White/Gray Card: Bonus / Lose amount + Period */}
             <div className="rounded-2xl bg-white py-4 px-3 text-center shadow-lg"
-              style={{ color: popup.won ? "#F9561B" : "#4B637E" }}>
+              style={{ color: popup.won ? "#F36F21" : "#4B5D82" }}>
               <div className="text-sm font-bold uppercase tracking-wider">
                 {popup.won ? "Bonus" : "Lose"}
               </div>
