@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -389,8 +390,35 @@ export default function AdminApp() {
       const storedPopups = localStorage.getItem(POPUPS_KEY);
       setPortraitPopups(storedPopups ? stripDemo(JSON.parse(storedPopups)) : DEFAULT_PORTRAIT_POPUPS);
 
-      const storedGiftCodes = localStorage.getItem(GIFT_CODES_KEY);
+         const storedGiftCodes = localStorage.getItem(GIFT_CODES_KEY);
       setGiftCodes(storedGiftCodes ? stripDemo(JSON.parse(storedGiftCodes)) : DEFAULT_GIFT_CODES);
+
+      // Load latest synced settings from Cloud
+      (supabase as any)
+        .from("site_settings")
+        .select("*")
+        .then(({ data }: any) => {
+          if (data && Array.isArray(data)) {
+            data.forEach((row: any) => {
+              if (row.key === `${PROMOS_KEY}_home` && Array.isArray(row.value)) {
+                setHomeBanners(row.value);
+                localStorage.setItem(`${PROMOS_KEY}_home`, JSON.stringify(row.value));
+              }
+              if (row.key === `${PROMOS_KEY}_promo` && Array.isArray(row.value)) {
+                setPromoBanners(row.value);
+                localStorage.setItem(`${PROMOS_KEY}_promo`, JSON.stringify(row.value));
+              }
+              if (row.key === POPUPS_KEY && Array.isArray(row.value)) {
+                setPortraitPopups(row.value);
+                localStorage.setItem(POPUPS_KEY, JSON.stringify(row.value));
+              }
+              if (row.key === PAYMENT_METHODS_KEY && Array.isArray(row.value)) {
+                setPaymentMethods(row.value);
+                localStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(row.value));
+              }
+            });
+          }
+        });
     } catch (e) {
       console.error("Initialization error:", e);
     }
@@ -444,24 +472,28 @@ export default function AdminApp() {
     } catch {}
   };
 
-  const savePaymentMethods = (updated: PaymentMethodConfig[]) => {
+    const savePaymentMethods = (updated: PaymentMethodConfig[]) => {
     setPaymentMethods(updated);
     localStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(updated));
+    (supabase as any).from("site_settings").upsert({ key: PAYMENT_METHODS_KEY, value: updated, updated_at: new Date().toISOString() });
   };
 
   const saveHomeBanners = (updated: RectangularBanner[]) => {
     setHomeBanners(updated);
     localStorage.setItem(`${PROMOS_KEY}_home`, JSON.stringify(updated));
+    (supabase as any).from("site_settings").upsert({ key: `${PROMOS_KEY}_home`, value: updated, updated_at: new Date().toISOString() });
   };
 
   const savePromoBanners = (updated: RectangularBanner[]) => {
     setPromoBanners(updated);
     localStorage.setItem(`${PROMOS_KEY}_promo`, JSON.stringify(updated));
+    (supabase as any).from("site_settings").upsert({ key: `${PROMOS_KEY}_promo`, value: updated, updated_at: new Date().toISOString() });
   };
 
   const savePortraitPopups = (updated: PortraitPopup[]) => {
     setPortraitPopups(updated);
     localStorage.setItem(POPUPS_KEY, JSON.stringify(updated));
+    (supabase as any).from("site_settings").upsert({ key: POPUPS_KEY, value: updated, updated_at: new Date().toISOString() });
   };
 
   const saveGiftCodes = (updated: GiftCode[]) => {
