@@ -1126,9 +1126,6 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                 <div className="relative mx-auto mt-3 w-56 h-56 p-[3px] rounded-[22px]" style={{ background: b.grad, animation: "dpGlow 2.4s ease-in-out infinite" }}>
                   <div className="relative w-full h-full rounded-[19px] bg-white p-3">
                     {m.qrImage ? <img src={m.qrImage} alt="Payment QR" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />}
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <div className="p-1 rounded-xl bg-white shadow"><MethodLogo id={method} size={38} /></div>
-                    </div>
                   </div>
                 </div>
 
@@ -2577,7 +2574,7 @@ function settleBet(id: string, won: boolean, win: number) {
 }
 function ensureSeeded() {
   if (readList<UserMsg>("winzo_msgs").length === 0) {
-    writeList<UserMsg>("winzo_msgs", [{ id: genId("M"), title: "Welcome to WinZO", content: "Your account is ready. Make your first deposit to get a 100% first recharge bonus, and check My Top-up Coupons for extra rewards.", time: nowStamp(), read: false }]);
+    writeList<UserMsg>("winzo_msgs", [{ id: genId("M"), title: "Welcome to WinZO", content: "Your account is ready. Make your first deposit to get an exclusive first recharge bonus, and check My Top-up Coupons for extra rewards.", time: nowStamp(), read: false }]);
   }
   if (!localStorage.getItem(`winzo_coupons_${curPhone()}`)) {
     const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
@@ -2903,7 +2900,7 @@ function GameStatsPage({ onClose }: { onClose: () => void }) {
 // ============================================================== //
 const SITE_INFO: { title: string; content: string; time: string }[] = [
   { title: "Fast JazzCash & Easypaisa payments", content: "JazzCash and Easypaisa deposit and withdrawal channels are running 24/7 with 0% fee.", time: "2026-12-01 10:00:00" },
-  { title: "First recharge bonus", content: "First-time depositors receive an instant 100% matching cash bonus up to Rs 20,000.", time: "2026-11-28 12:00:00" },
+  { title: "First recharge bonus", content: "Get an exclusive bonus on your first deposit.", time: "2026-11-28 12:00:00" },
   { title: "Beware of fraud", content: "WinZO staff will never ask for your password or OTP. Only use the official deposit page for payments.", time: "2026-11-20 09:30:00" },
 ];
 
@@ -3750,9 +3747,6 @@ export function WinzoApp() {
     setTimeout(() => { fn(); setPageLoading(false); loadingRef.current = false; }, randomLoadMs());
   };
 
-  // Progressive Jackpot live ticker
-  const [jackpot, setJackpot] = useState(88492150.8);
-
   // Win Go State
   const [wingoTimer, setWingoTimer] = useState(30);
   const [wingoPeriod, setWingoPeriod] = useState(20261125091);
@@ -3920,14 +3914,6 @@ export function WinzoApp() {
     const t = setInterval(() => setActiveBanner((prev) => (prev + 1) % homeSlides.length), 4000);
     return () => clearInterval(t);
   }, [homeSlides.length]);
-
-  // Progressive Jackpot incrementer
-  useEffect(() => {
-    const t = setInterval(() => {
-      setJackpot((prev) => +(prev + (Math.random() * 0.4 + 0.1)).toFixed(2));
-    }, 1200);
-    return () => clearInterval(t);
-  }, []);
 
   // Win Go countdown
   useEffect(() => {
@@ -4324,32 +4310,6 @@ export function WinzoApp() {
                   </button>
                 );
               })}
-            </section>
-
-            {/* Super Progressive Jackpot Pool (pakvip21 bigaward) */}
-            <section
-              className="p-3 rounded-2xl border space-y-1 relative overflow-hidden bg-gradient-to-r from-[#201D2B] via-[#282537] to-[#201D2B]"
-              style={{ borderColor: THEME.border }}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Crown className="w-4 h-4 text-[#BED921] animate-bounce" />
-                  <span className="text-[10px] font-black uppercase tracking-wider text-[#BED921]">
-                    Super Progressive Jackpot
-                  </span>
-                </div>
-                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-[#BED921]/20 text-[#BED921] font-bold">
-                  LIVE POOL
-                </span>
-              </div>
-              <div className="text-center py-1">
-                <div className="font-mono font-black text-2xl text-transparent bg-clip-text bg-gradient-to-r from-[#BED921] via-[#21D9CC] to-[#BED921] tracking-wider">
-                  PKR {jackpot.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </div>
-                <p className="text-[9px] text-[#9EA2A8] mt-0.5">
-                  Play any JILI Slot or Win Go round to qualify for the Mega Drop
-                </p>
-              </div>
             </section>
 
             {/* Section 1: Recommended Games */}
@@ -5783,7 +5743,7 @@ export function WinzoApp() {
                 1. JazzCash and EasyPaisa automatic deposit and withdrawal channels are running at 100% capacity with 0% fee.
               </p>
               <p>
-                2. First recharge players receive an instant 100% matching cash bonus up to Rs 20,000.
+                2. Get an exclusive bonus on your first deposit.
               </p>
               <p>
                 3. Download the official WinZO Android APK from the homepage for faster loading and exclusive daily check-in gifts.
