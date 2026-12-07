@@ -5,7 +5,9 @@ import { SettingsPage } from "@/components/SettingsPage";
 import { SupportCenter } from "@/components/SupportCenter";
 import WinGoGame from "@/components/WinGoGame";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
-import { getBonusConfig, firstDepositBonusFor, hasDeposited, recordBet, recordWin, remainingWager, getWager, isRiskFlagged, getRiskIncidents, settleLossBonus } from "@/lib/bonus-engine";
+import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
+import * as SW from "@/lib/server-wallet";
+import type { ServerPlayer } from "@/lib/server-wallet";
 import {
   Volume2,
   Gamepad2,
@@ -109,6 +111,32 @@ const adminStamp = (d = new Date()) => {
 const sessionPhone = (): string => {
   try { return JSON.parse(localStorage.getItem("winzo_user") || "null")?.phone || ""; } catch { return ""; }
 };
+// ---- server data helpers (orders live in the database, not this browser) ----
+const stampOf = (iso: string) => {
+  const d = new Date(iso);
+  const p = (x: number) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+async function loadMyDeposits(): Promise<DepositOrder[]> {
+  const list = await SW.myDeposits();
+  return list.map((d) => ({
+    orderNo: d.id, amount: d.amount, method: d.method as DepositMethodId, time: stampOf(d.created_at),
+    status: d.status === "Pending" ? "Processing" : d.status, fromAccount: d.sender, txId: d.trx,
+  }));
+}
+async function loadMyWithdrawals(): Promise<WithdrawOrder[]> {
+  const list = await SW.myWithdrawals();
+  return list.map((w) => ({
+    orderNo: w.id, amount: w.amount, method: w.method as WithdrawMethodId, account: w.account, time: stampOf(w.created_at),
+    status: w.status === "Pending" ? "Processing" : w.status === "Approved" ? "Completed" : "Rejected",
+  }));
+}
+// live copy of the logged-in player from the server
+function useServerMe(): ServerPlayer | null {
+  const [me, setMe] = useState<ServerPlayer | null>(SW.getMe());
+  useEffect(() => SW.onMe(setMe), []);
+  return me;
+}
 
 // Promotion banners: add as many as you like, they stack vertically
 const PROMO_BANNERS: {
@@ -562,7 +590,8 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   const bonusCfg = getBonusConfig();
   const DEPOSIT_BONUS = bonusCfg.depositBonusEnabled ? bonusCfg.depositBonusPct / 100 : 0;
   const bonusPct = bonusCfg.depositBonusEnabled ? bonusCfg.depositBonusPct : 0;
-  const isFirstDeposit = !hasDeposited(sessionPhone());
+  const srvMe = useServerMe();
+  const isFirstDeposit = (srvMe?.deposit_count ?? 0) === 0;
   const firstBonus = (a: number) => (isFirstDeposit ? firstDepositBonusFor(a, bonusCfg) : 0);
   const C = { bg: "#15131E", card: "#201D2B", card2: "#282537", border: "rgba(255,255,255,0.08)", grad: "linear-gradient(90deg, #21D9CC 0%, #BED921 100%)" };
   const AMOUNT_COLORS = ["#21D9CC", "#3FA2FF", "#A06BFF", "#FF6FB5", "#FFB300", "#FF7A45", "#2BD06D", "#F2554F", "#FFD54A"];
@@ -594,12 +623,8 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("winzo_deposit_orders");
-      if (raw) setOrders(JSON.parse(raw));
-    } catch {}
-  }, []);
+  // deposit history comes from the server and refreshes by itself
+  useEffect(() => SW.poll(() => { loadMyDeposits().then(setOrders); }, 5000), []);
 
   // Keep the page width/zoom stable: lock background scroll without shifting the layout
   useEffect(() => {
@@ -620,10 +645,6 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
     if (step !== "proof") scrollRef.current?.scrollTo({ top: 0 });
   }, [step]);
 
-  const saveOrders = (list: DepositOrder[]) => {
-    setOrders(list);
-    localStorage.setItem("winzo_deposit_orders", JSON.stringify(list));
-  };
 
   // 10-minute QR countdown
   useEffect(() => {
@@ -686,25 +707,20 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
     setStep("qr");
   };
 
-  const submitProof = () => {
+  const submitProof = async () => {
     if (txId.trim().length < 4) return toast("Please enter the transaction ID");
     if (!shot) return toast("Please upload the payment screenshot");
     setStep("submitting");
-    setTimeout(() => {
-      saveOrders([
-        { orderNo, amount, method, time: fmtTime(new Date()), status: "Processing", fromAccount: fromAccount.trim(), txId: txId.trim() },
-        ...orders,
-      ]);
-      // send to the admin Deposits queue
-      const ph = sessionPhone();
-      pushAdminOrder("winzo_admin_deposits", {
-        id: orderNo, userId: ph, userPhone: ph,
-        method: method === "jazzcash" ? "JazzCash" : "EasyPaisa",
-        senderAccountTitle: "", senderAccountNumber: fromAccount.trim(), trxId: txId.trim(),
-        amount, screenshotUrl: shot, status: "Pending", createdAt: adminStamp(),
-      });
-      setStep("done");
-    }, 10000);
+    const started = Date.now();
+    // the order goes straight to the admin Deposits queue on the server
+    const r = await SW.createDeposit({ id: orderNo, method, amount, sender: fromAccount.trim(), trx: txId.trim(), proof: shot });
+    if (!r.ok) {
+      setStep("proof");
+      return toast(r.message || "Could not submit the order. Please try again.");
+    }
+    loadMyDeposits().then(setOrders);
+    const wait = Math.max(0, 10000 - (Date.now() - started));
+    setTimeout(() => setStep("done"), wait);
   };
 
   const statusColor = (s: DepositOrder["status"]) => (s === "Completed" ? "#17B15E" : s === "Rejected" ? "#F2554F" : "#FFB300");
@@ -914,20 +930,24 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
               <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
                 <SectionTitle icon={DollarSign} title="Deposit amount" color="#FFB300" />
                 <div className="grid grid-cols-3 gap-2">
-                  {DEPOSIT_AMOUNTS.map((a, i) => {
+                  {DEPOSIT_AMOUNTS.map((a) => {
                     const active = a === amount;
-                    const col = AMOUNT_COLORS[i % AMOUNT_COLORS.length];
+                    const bonus = Math.round(a * DEPOSIT_BONUS) + firstBonus(a);
                     return (
                       <button
                         key={a}
                         onClick={() => { setAmount(a); setCustom(String(a)); }}
-                        className="relative py-2.5 rounded-xl border transition active:scale-95 overflow-hidden"
-                        style={active ? { background: `linear-gradient(135deg, ${col} 0%, ${col}AA 100%)`, borderColor: col, boxShadow: `0 4px 14px ${col}55` } : { backgroundColor: C.card2, borderColor: `${col}40` }}
+                        className="relative pt-1.5 pb-2 rounded-xl border transition active:scale-95"
+                        style={active ? { backgroundColor: "rgba(33,217,204,0.12)", borderColor: "#21D9CC" } : { backgroundColor: C.card2, borderColor: C.border }}
                       >
-                        <div className={`text-[15px] font-black ${active ? "text-[#15131E]" : "text-white"}`}>
+                        {bonus > 0 && (
+                          <div className="flex items-center justify-center gap-0.5 text-[10px] font-bold text-[#FFB300]">
+                            <Gift className="w-3 h-3" /> +{bonus}
+                          </div>
+                        )}
+                        <div className={`text-[15px] font-black ${active ? "text-[#21D9CC]" : "text-white"}`}>
                           <span className="text-[10px] mr-0.5">Rs</span>{a >= 1000 ? `${a / 1000}K` : a}
                         </div>
-                        <div className="text-[9.5px] font-bold" style={{ color: active ? "rgba(21,19,30,0.75)" : col }}>+{bonusPct}% Rs {Math.round(a * DEPOSIT_BONUS)}{firstBonus(a) > 0 ? ` +${firstBonus(a)}` : ""}</div>
                       </button>
                     );
                   })}
@@ -956,20 +976,6 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                   <div className="py-2 rounded-lg bg-[#FF5C5C]/10"><div className="text-[10px] text-[#9EA2A8]">Bonus {bonusPct}%{isFirstDeposit ? " + 1st" : ""}</div><div className="text-[12px] font-black text-[#FF6B6B]">+Rs {valid ? money(amount * DEPOSIT_BONUS + firstBonus(amount)) : "0.00"}</div></div>
                   <div className="py-2 rounded-lg bg-[#2BD06D]/10"><div className="text-[10px] text-[#9EA2A8]">You get</div><div className="text-[12px] font-black text-[#2BD06D]">Rs {valid ? money(amount * (1 + DEPOSIT_BONUS) + firstBonus(amount)) : "0.00"}</div></div>
                 </div>
-                {isFirstDeposit && bonusCfg.firstDepositEnabled && bonusCfg.firstDepositTiers.length > 0 && (
-                  <div className="mt-3 rounded-xl p-3 border border-[#FFD54A]/30" style={{ background: "linear-gradient(135deg, rgba(255,213,74,0.14) 0%, rgba(255,92,92,0.10) 100%)" }}>
-                    <div className="flex items-center gap-1.5 text-[12.5px] font-black text-[#FFD54A]"><Gift className="w-4 h-4" /> First deposit bonus</div>
-                    <p className="mt-0.5 text-[10.5px] text-[#C9CCD4]">Extra reward on your first deposit, plus the {bonusPct}% deposit bonus.</p>
-                    <div className="mt-2 grid grid-cols-4 gap-1.5">
-                      {[...bonusCfg.firstDepositTiers].sort((x, y) => x.amount - y.amount).map((t) => (
-                        <div key={t.amount} className={`rounded-lg py-1.5 text-center border ${valid && firstBonus(amount) === t.bonus && amount >= t.amount ? "border-[#FFD54A] bg-[#FFD54A]/15" : "border-white/10 bg-black/20"}`}>
-                          <div className="text-[10px] text-[#9EA2A8]">Rs {t.amount >= 1000 ? `${t.amount / 1000}K` : t.amount}</div>
-                          <div className="text-[11.5px] font-black text-[#FFD54A]">+{t.bonus}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
                 {!valid && custom && <p className="mt-2 text-[11px] text-[#F2554F]">Enter an amount between Rs {DEPOSIT_MIN} and Rs {DEPOSIT_MAX.toLocaleString()}</p>}
                 <button
                   onClick={startDeposit}
@@ -1211,7 +1217,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                           className="hidden"
                           onChange={(e) => {
                             const f = e.target.files?.[0];
-                            if (f) setShot(URL.createObjectURL(f));
+                            if (f) SW.imageToDataUrl(f).then(setShot).catch(() => toast("Could not read this image. Please choose another one."));
                           }}
                         />
                       </label>
@@ -1296,9 +1302,7 @@ const BIND_REGISTRY_KEY = "winzo_bind_registry"; // { "easypaisa:03001234567": "
 
 function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: number; uid: string; onClose: () => void; onWithdraw: (amount: number, method: WithdrawMethodId) => void; toast: (m: string) => void }) {
   const C = { card: "#201D2B", card2: "#282537", border: "rgba(255,255,255,0.08)", grad: "linear-gradient(90deg, #21D9CC 0%, #BED921 100%)" };
-  const accKey = `winzo_bound_accounts_${uid}`;
-  const nameKey = `winzo_bound_name_${uid}`;
-  const ordKey = `winzo_withdraw_orders_${uid}`;
+  const srvMe = useServerMe();
 
   const [screen, setScreen] = useState<"main" | "bind" | "loading" | "done">("main");
   const [method, setMethod] = useState<WithdrawMethodId>("easypaisa");
@@ -1312,13 +1316,19 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
   const [lastOrder, setLastOrder] = useState<WithdrawOrder | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    try {
-      setAccounts(JSON.parse(localStorage.getItem(accKey) || "[]"));
-      setLockedName(localStorage.getItem(nameKey) || "");
-      setOrders(JSON.parse(localStorage.getItem(ordKey) || "[]"));
-    } catch {}
-  }, [uid]);
+  // bound accounts and withdrawal records come from the server
+  const loadAccounts = async () => {
+    const list = await SW.myAccounts();
+    const mapped: BoundAccount[] = list.map((a) => ({
+      method: a.method as WithdrawMethodId,
+      bank: WITHDRAW_METHODS.find((m) => m.id === a.method)?.label ?? a.method,
+      name: a.name, account: a.account, boundAt: stampOf(a.created_at),
+    }));
+    setAccounts(mapped);
+    setLockedName(mapped[0]?.name || "");
+  };
+  useEffect(() => { loadAccounts(); }, [uid]);
+  useEffect(() => SW.poll(() => { loadMyWithdrawals().then(setOrders); }, 5000), [uid]);
 
   useEffect(() => {
     const body = document.body;
@@ -1339,7 +1349,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 
   const pm = WITHDRAW_METHODS.find((x) => x.id === method)!;
   const b = BRAND[pm.logo];
-  const wagerInfo = getWager(sessionPhone());
+  const wagerInfo = { required: srvMe?.wager_required ?? 0, done: srvMe?.wager_done ?? 0, log: [] as { source: string; reason: string }[] };
   const wagerLeft = Math.max(0, wagerInfo.required - wagerInfo.done);
   const wagerPct = wagerInfo.required > 0 ? Math.min(100, (wagerInfo.done / wagerInfo.required) * 100) : 100;
   const bound = accounts.find((a) => a.method === method);
@@ -1366,32 +1376,27 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
     setScreen("bind");
   };
 
-  const saveBind = () => {
+  const [binding, setBinding] = useState(false);
+  const saveBind = async () => {
     const name = (lockedName || bindName).trim().replace(/\s+/g, " ");
     const acc = bindAccount.trim();
     if (name.length < 3) return setBindError("Please enter your full name as on your account");
     if (!/^03\d{9}$/.test(acc)) return setBindError(`Please enter a valid ${pm.label} number (03XXXXXXXXX)`);
     if (accounts.some((a) => a.method === method)) return setBindError(`A ${pm.label} account is already bound to this game account`);
-    let registry: Record<string, string> = {};
-    try { registry = JSON.parse(localStorage.getItem(BIND_REGISTRY_KEY) || "{}"); } catch {}
-    const key = `${method}:${acc}`;
-    if (registry[key] && registry[key] !== uid) return setBindError("This account is already bound to a different game account");
-    registry[key] = uid;
-    localStorage.setItem(BIND_REGISTRY_KEY, JSON.stringify(registry));
-    const next = [...accounts, { method, bank: pm.label, name, account: acc, boundAt: fmtTime(new Date()) }];
-    setAccounts(next);
-    localStorage.setItem(accKey, JSON.stringify(next));
-    if (!lockedName) {
-      setLockedName(name);
-      localStorage.setItem(nameKey, name);
-    }
+    if (binding) return;
+    setBinding(true);
+    // the server checks the account number against every game account
+    const r = await SW.bindAccount(method, name, acc);
+    setBinding(false);
+    if (!r.ok) return setBindError(r.message || "Could not bind this account");
+    await loadAccounts();
     toast(`${pm.label} account bound successfully`);
     setScreen("main");
   };
 
-  const submitWithdraw = () => {
+  const submitWithdraw = async () => {
     if (!bound) return toast(`Please bind a ${pm.label} account first`);
-    const wagerLeftNow = remainingWager(sessionPhone());
+    const wagerLeftNow = wagerLeft;
     if (wagerLeftNow > 0) return toast(`Complete your betting requirement first. Rs ${money(wagerLeftNow)} left to bet`);
     if (amount < WITHDRAW_MIN || amount > WITHDRAW_MAX) return toast(`Withdrawal amount must be Rs ${WITHDRAW_MIN} - Rs ${WITHDRAW_MAX.toLocaleString()}`);
     if (amount > balance) return toast("Insufficient withdrawable balance");
@@ -1406,24 +1411,20 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
       status: "Processing",
     };
     setScreen("loading");
+    const started = Date.now();
+    // the server checks balance, wager and daily limit, takes the money and sends the order to admin
+    const r = await SW.createWithdrawal(order.orderNo, method, amount);
+    if (!r.ok) {
+      setScreen("main");
+      return toast(r.error === "WAGER_LEFT" ? `Complete your betting requirement first. Rs ${money(Number(r.left) || 0)} left to bet` : (r.message || "Withdrawal failed"));
+    }
+    loadMyWithdrawals().then(setOrders);
     setTimeout(() => {
-      const next = [order, ...orders];
-      setOrders(next);
-      localStorage.setItem(ordKey, JSON.stringify(next));
-      const ph = sessionPhone();
-      pushAdminOrder("winzo_admin_withdrawals", {
-        id: order.orderNo, userId: uid, userPhone: ph,
-        method: method === "jazzcash" ? "JazzCash" : "EasyPaisa",
-        accountTitle: lockedName || bound.name || "", accountNumber: bound.account,
-        amount, status: "Pending", createdAt: adminStamp(d),
-        crossBetWarning: isRiskFlagged(ph),
-        riskIncidents: getRiskIncidents(ph).slice(0, 10),
-      });
       onWithdraw(amount, method);
       setLastOrder(order);
       setAmountStr("");
       setScreen("done");
-    }, 6000);
+    }, Math.max(0, 6000 - (Date.now() - started)));
   };
 
   const TopBar = ({ title, onBack, brand }: { title: string; onBack: () => void; brand?: boolean }) => (
@@ -1847,10 +1848,10 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
     fn(); // instant: loaders only run on login / logout / register
   };
 
-  useEffect(() => {
-    try { setDeposits(JSON.parse(localStorage.getItem("winzo_deposit_orders") || "[]")); } catch {}
-    try { setWithdraws(JSON.parse(localStorage.getItem(`winzo_withdraw_orders_${uid}`) || "[]")); } catch {}
-  }, [uid, type]);
+  useEffect(() => SW.poll(() => {
+    loadMyDeposits().then(setDeposits);
+    loadMyWithdrawals().then(setWithdraws);
+  }, 6000), [uid, type]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -2075,39 +2076,14 @@ type AuthAccount = { password: string; invite: string; balance: number; vip: num
 const ACCOUNTS_KEY = "winzo_accounts";
 const REMEMBER_KEY = "winzo_remember";
 
-// Pre-seeded permanent accounts - 03457795157 is the Super Admin
-const PERMANENT_ACCOUNTS: Record<string, AuthAccount> = {
-  "03457795157": {
-    password: "1A,shadow",
-    invite: "ADMIN",
-    balance: 50000,
-    vip: 10,
-    role: "admin",
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-};
+// Accounts now live on the server (see src/lib/server-wallet.ts). Nothing is pre-seeded here.
 
 function readAccounts(): Record<string, AuthAccount> {
-  let stored: Record<string, AuthAccount> = {};
   try {
-    stored = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
+    return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
   } catch {
-    stored = {};
+    return {};
   }
-  // Ensure the admin account always exists and password 1A,shadow is active
-  return {
-    ...PERMANENT_ACCOUNTS,
-    ...stored,
-    "03457795157": {
-      ...(stored["03457795157"] || {}),
-      password: "1A,shadow",
-      role: "admin",
-      vip: stored["03457795157"]?.vip ?? 10,
-      balance: stored["03457795157"]?.balance ?? 50000,
-      invite: "ADMIN",
-      createdAt: stored["03457795157"]?.createdAt || "2026-01-01T00:00:00.000Z",
-    },
-  };
 }
 
 function writeAccounts(a: Record<string, AuthAccount>) {
@@ -2296,7 +2272,7 @@ function PhoneInput({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
-function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; vip: number; isNew?: boolean }) => void }) {
+function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; vip: number; uid?: string; isNew?: boolean }) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -2329,7 +2305,6 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
     if (mode === "register") {
       if (password !== confirm) return "The two passwords do not match";
       if (!agree) return "Please agree to the Privacy Agreement";
-      if (readAccounts()[normalizePhone(phone)!]) return "This phone number is already registered";
     }
     return null;
   };
@@ -2340,42 +2315,27 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
     if (!err) setShowCaptcha(true);
   };
 
-  const finish = () => {
+  const finish = async () => {
     setShowCaptcha(false);
+    const ph = normalizePhone(phone);
+    if (!ph) {
+      setError("Please enter a valid phone number");
+      return;
+    }
     setLoading(true);
-    const wait = randomLoadMs();
-    setTimeout(() => {
-      setLoading(false);
-      const ph = normalizePhone(phone);
-      if (!ph) {
-        setError("Please enter a valid phone number");
-        return;
-      }
-      const accounts = readAccounts();
-      if (mode === "register") {
-        // one account per phone number
-        if (accounts[ph] || accounts[ph.replace(/^0/, "")]) {
-          setError("This phone number is already registered. Please log in.");
-          return;
-        }
-        const now = new Date().toISOString();
-        accounts[ph] = { password, invite: invite.trim(), balance: 0, vip: 0, createdAt: now, role: "user" };
-        writeAccounts(accounts);
-        if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone: ph, password }));
-        onAuth({ phone: ph, balance: 0, vip: 0, isNew: true });
-        return;
-      }
-      // Look up account flexibly with or without leading 0
-      const altPh = ph.replace(/^0/, "");
-      const acc = accounts[ph] || accounts[altPh];
-      if (!acc || acc.password !== password) {
-        setError("Incorrect phone number or password");
-        return;
-      }
-      if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone: ph, password }));
-      else localStorage.removeItem(REMEMBER_KEY);
-      onAuth({ phone: ph, balance: acc.balance, vip: acc.vip });
-    }, wait);
+    const started = Date.now();
+    // accounts live on the server: one account per phone number, checked there
+    const r = mode === "register" ? await SW.register(ph, password, invite.trim()) : await SW.login(ph, password);
+    await new Promise((res) => setTimeout(res, Math.max(0, randomLoadMs() - (Date.now() - started))));
+    setLoading(false);
+    if (!r.ok || !r.player) {
+      setError(r.message || "Something went wrong. Please try again.");
+      return;
+    }
+    if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone: ph, password }));
+    else localStorage.removeItem(REMEMBER_KEY);
+    const pl = r.player as ServerPlayer;
+    onAuth({ phone: pl.phone, balance: Number(pl.balance) || 0, vip: Number(pl.vip) || 0, uid: pl.uid, isNew: mode === "register" });
   };
 
   const isLogin = mode === "login";
@@ -2559,20 +2519,22 @@ function categoryOf(game: GameItem): string {
 }
 function addBet(game: GameItem, amount: number, meta?: { round?: string; pick?: string }): string {
   const id = genId("BT");
-  recordBet(curPhone(), amount, { game: game.id, round: meta?.round, pick: meta?.pick });
+  // the server takes the stake, counts wager and checks cross / double bets
+  SW.placeBet(id, game.id, amount, meta?.round || "", meta?.pick || "");
   const rec: BetRecord = { id, gameId: game.id, game: game.title, category: categoryOf(game), amount, win: 0, status: "Pending", time: nowStamp() };
   writeList<BetRecord>("winzo_bets", [rec, ...readList<BetRecord>("winzo_bets")]);
   addLedger("Bet", -amount, `${game.title} bet`);
   return id;
 }
 function settleBet(id: string, won: boolean, win: number) {
+  SW.settleBet(id, won ? win : 0);
   const list = readList<BetRecord>("winzo_bets");
   const b = list.find((x) => x.id === id);
   if (!b || b.status !== "Pending") return;
   b.status = won ? "Won" : "Lost";
   b.win = won ? win : 0;
   writeList("winzo_bets", list);
-  if (won) { addLedger("Win", win, `${b.game} win`); recordWin(curPhone(), win); }
+  if (won) addLedger("Win", win, `${b.game} win`);
 }
 function ensureSeeded() {
   if (readList<UserMsg>("winzo_msgs").length === 0) {
@@ -2752,16 +2714,10 @@ function TransactionsPage({ uid, onClose }: { uid: string; onClose: () => void }
   const [sheet, setSheet] = useState<"type" | "date" | null>(null);
   const [all, setAll] = useState<LedgerEntry[]>([]);
 
-  useEffect(() => {
-    const ledger = readList<LedgerEntry>("winzo_ledger");
-    let deps: DepositOrder[] = [];
-    let wds: WithdrawOrder[] = [];
-    try { deps = JSON.parse(localStorage.getItem("winzo_deposit_orders") || "[]"); } catch {}
-    try { wds = JSON.parse(localStorage.getItem(`winzo_withdraw_orders_${uid}`) || "[]"); } catch {}
-    const fromDeps: LedgerEntry[] = deps.filter((o) => o.status === "Completed").map((o) => ({ id: o.orderNo, type: "Deposit", amount: o.amount, time: o.time, detail: `${DEPOSIT_METHODS.find((m) => m.id === o.method)?.label ?? "Deposit"} deposit` }));
-    const fromWds: LedgerEntry[] = wds.filter((o) => o.status !== "Rejected").map((o) => ({ id: o.orderNo, type: "Withdraw", amount: -o.amount, time: o.time, detail: `${WITHDRAW_METHODS.find((m) => m.id === o.method)?.label ?? ""} withdrawal (${o.status})` }));
-    setAll([...ledger, ...fromDeps, ...fromWds].sort((a, b) => (a.time < b.time ? 1 : -1)));
-  }, [uid]);
+  // every balance change is recorded on the server
+  useEffect(() => SW.poll(() => {
+    SW.myLedger().then((rows) => setAll(rows.map((r) => ({ id: String(r.id), type: r.type, amount: r.amount, time: stampOf(r.created_at), detail: r.detail }))));
+  }, 8000), [uid]);
 
   const list = all.filter((t) => (type === "All" || t.type === type) && (!date || t.time.startsWith(date)));
 
@@ -3481,25 +3437,14 @@ function GiftPage({ onClose, onCredit, toast }: { onClose: () => void; onCredit:
   const receive = () => {
     const c = code.trim().toUpperCase();
     if (!c) return toast("Please enter the gift code");
-    load(() => {
-      // Check admin-created gift codes synced from the cloud
-      let adminCodes: Array<{ code: string; bonusAmount: number; isActive: boolean }> = [];
-      try {
-        adminCodes = JSON.parse(localStorage.getItem("winzo_admin_gift_codes") || "[]");
-      } catch {}
-
-      const matched = adminCodes.find((g) => g.code.toUpperCase() === c && g.isActive);
-      const amount = matched ? matched.bonusAmount : GIFT_CODES[c];
-
-      if (!amount) {
-        toast("Invalid or expired gift code");
+    load(async () => {
+      // the server checks the code, its limits and that you have not used it yet
+      const r = await SW.redeemGift(c);
+      if (!r.ok) {
+        toast(r.message || "Invalid or expired gift code");
         return;
       }
-      if (claims.some((x) => x.code === c)) {
-        toast("You have already claimed this gift code");
-        return;
-      }
-
+      const amount = Number(r.amount) || 0;
       onCredit(amount, c);
       const next = [{ code: c, amount, time: nowStamp() }, ...claims];
       setClaims(next);
@@ -3769,7 +3714,7 @@ export function WinzoApp() {
   const setActiveGame = (g: GameItem | null) => {
     if (!g) { _setActiveGame(null); return; }
     if (gameOverrides[g.id]?.isMaintenance) { triggerToast("This game is under maintenance"); return; }
-    if (!user || !hasDeposited(user.phone)) { triggerToast("This game requires a recharge to open. Please recharge first."); return; }
+    if (!user || (srvMe?.deposit_count ?? 0) === 0) { triggerToast("This game requires a recharge to open. Please recharge first."); return; }
     if (!BUILT_GAME_IDS.has(g.id)) return;
     withLoader(() => _setActiveGame(g));
   };
@@ -3895,51 +3840,68 @@ export function WinzoApp() {
     setTimeout(() => setCopyToast(""), 2500);
   };
 
+  // Restore the session from the server: the balance is always the real one in the database
   useEffect(() => {
-    // Check pakvip_user first, fallback to winzo_play_user
-    // Only restore a session that belongs to a registered account
-    const saved = localStorage.getItem("winzo_user");
-    let restored = false;
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        const acc = parsed?.phone ? readAccounts()[parsed.phone] : null;
-        if (acc) {
-          setUser({ ...parsed, balance: typeof acc.balance === "number" ? acc.balance : parsed.balance, vip: acc.vip ?? parsed.vip });
-          restored = true;
-        }
-      } catch (e) {}
-    }
-    if (!restored) {
-      localStorage.removeItem("winzo_user");
-      localStorage.removeItem("pakvip_user");
-      localStorage.removeItem("winzo_play_user");
-      setUser(null);
-    }
-    setAuthChecked(true);
+    let alive = true;
+    (async () => {
+      const r = SW.getToken() ? await SW.refreshMe() : { ok: false };
+      if (!alive) return;
+      if (r.ok && r.player) {
+        const pl = r.player as ServerPlayer;
+        const u = { phone: pl.phone, balance: Number(pl.balance) || 0, vip: Number(pl.vip) || 0 };
+        setUser(u);
+        localStorage.setItem("winzo_user", JSON.stringify(u));
+      } else {
+        SW.setToken("");
+        localStorage.removeItem("winzo_user");
+        localStorage.removeItem("pakvip_user");
+        localStorage.removeItem("winzo_play_user");
+        setUser(null);
+      }
+      setAuthChecked(true);
+    })();
+    return () => { alive = false; };
   }, []);
 
+  // Screen-only update. Money changes are done by the server; this just keeps the
+  // number on screen in step until the next server refresh.
   const saveUser = (updated: { phone: string; balance: number; vip: number }) => {
     setUser(updated);
     localStorage.setItem("winzo_user", JSON.stringify(updated));
-    const accounts = readAccounts();
-    const acc = accounts[updated.phone];
-    if (acc) {
-      accounts[updated.phone] = { ...acc, balance: updated.balance, vip: updated.vip };
-      writeAccounts(accounts);
-    }
   };
 
-  // Daily loss bonus: paid the first time the player opens the site after 12:00 AM
+  // Live balance: every server reply and a refresh every 4 seconds keep all devices in sync
+  const srvMe = useServerMe();
+  useEffect(() => {
+    if (!srvMe) return;
+    setUser((prev) => {
+      if (!prev || prev.phone !== srvMe.phone) return prev;
+      if (prev.balance === srvMe.balance && prev.vip === srvMe.vip) return prev;
+      const u = { ...prev, balance: srvMe.balance, vip: srvMe.vip };
+      localStorage.setItem("winzo_user", JSON.stringify(u));
+      return u;
+    });
+    if (srvMe.uid && profile.uid !== srvMe.uid) updateProfile({ uid: srvMe.uid });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [srvMe]);
   useEffect(() => {
     if (!user?.phone) return;
-    const res = settleLossBonus(user.phone);
-    if (res.amount > 0) {
-      const acc = readAccounts()[user.phone];
-      const bal = (acc?.balance ?? user.balance) + res.amount;
-      saveUser({ ...user, balance: Math.round(bal * 100) / 100 });
-      triggerToast(`Daily loss bonus +Rs ${res.amount.toLocaleString()} added`);
-    }
+    return SW.poll(() => { if (!SW.gameCallsPending()) SW.refreshMe(); }, 4000);
+  }, [user?.phone]);
+  useEffect(() => SW.onSessionLost((code) => {
+    localStorage.removeItem("winzo_user");
+    setUser(null);
+    triggerToast(SW.errorText(code));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), []);
+
+  // Daily loss bonus: the server pays it once per day after 12:00 AM (Pakistan time)
+  useEffect(() => {
+    if (!user?.phone) return;
+    SW.claimLossBonus().then((r) => {
+      const amt = Number(r.amount) || 0;
+      if (r.ok && amt > 0) triggerToast(`Daily loss bonus +Rs ${amt.toLocaleString()} added`);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.phone]);
 
@@ -4134,7 +4096,9 @@ export function WinzoApp() {
           if (u.isNew) {
             const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
             const r = (n: number, set: string) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
-            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: String(Math.floor(100000 + Math.random() * 900000)) });
+            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(Math.floor(100000 + Math.random() * 900000)) });
+          } else if (u.uid) {
+            updateProfile({ uid: u.uid });
           }
           _setActiveTab("home");
           triggerToast(u.isNew ? "Registration successful!" : "Login successful!");
@@ -4992,7 +4956,7 @@ export function WinzoApp() {
         {activeTab === "account" && (
           <div className="pb-4 animate-in fade-in duration-200">
             {/* Admin panel shortcut: only shown on the admin account 03457795157 */}
-            {!!user?.phone && user.phone.replace(/\D/g, "").replace(/^0/, "") === "3457795157" && readAccounts()[user.phone]?.role === "admin" && (
+            {!!user?.phone && srvMe?.is_admin && (
               <div className="mb-4 mx-1 p-3.5 rounded-2xl bg-gradient-to-r from-[#FFDE30]/25 via-[#21D9CC]/20 to-[#1BB8AD]/20 border border-[#FFDE30]/60 flex items-center justify-between shadow-lg">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-[#FFDE30] text-[#15131E] flex items-center justify-center font-black shadow">
@@ -5194,6 +5158,7 @@ export function WinzoApp() {
                 if (confirm("Are you sure you want to log out?")) {
                   setPageLoading(true);
                   setTimeout(() => {
+                    SW.logout();
                     localStorage.removeItem("winzo_user"); localStorage.removeItem("pakvip_user");
                     localStorage.removeItem("winzo_play_user");
                     setPageLoading(false);
@@ -5357,8 +5322,8 @@ export function WinzoApp() {
           uid={profile.uid || "guest"}
           nickname={profile.nickname}
           setPassword={(p, pw) => {
-            const all = readAccounts();
-            if (all[p]) { all[p] = { ...all[p], password: pw }; writeAccounts(all); }
+            if (p !== user.phone) return;
+            SW.resetPassword(pw).then((r) => { if (!r.ok) triggerToast(r.message || "Could not update password"); });
           }}
           toast={triggerToast}
           onClose={() => setAccountPage(null)}
@@ -5370,10 +5335,14 @@ export function WinzoApp() {
           profile={profile}
           avatars={AVATARS}
           onUpdateProfile={updateProfile}
-          getPassword={(p) => readAccounts()[p]?.password ?? null}
+          getPassword={(p) => (p === user.phone ? "" : null)}
           setPassword={(p, pw) => {
-            const all = readAccounts();
-            if (all[p]) { all[p] = { ...all[p], password: pw }; writeAccounts(all); }
+            if (p !== user.phone) return triggerToast("Please contact customer service to reset another account");
+            SW.resetPassword(pw).then((r) => { if (!r.ok) triggerToast(r.message || "Could not update password"); });
+          }}
+          changePassword={async (cur, next) => {
+            const r = await SW.changePassword(cur, next);
+            return r.ok ? null : r.error === "BAD_LOGIN" ? "Current password is incorrect" : (r.message || "Could not update password");
           }}
           onContactSupport={() => { setAccountPage(null); setShowSupportModal(true); }}
           toast={triggerToast}
@@ -5392,7 +5361,7 @@ export function WinzoApp() {
           toast={triggerToast}
           onCredit={(amount, code) => {
             if (!user) return;
-            saveUser({ ...user, balance: user.balance + amount });
+            // the server already added the money; just record it on this device
             addLedger("Gift", amount, `Gift code ${code}`);
             addMsg("Gift received", `You redeemed gift code ${code} and received Rs ${amount}.`);
           }}
@@ -5414,7 +5383,7 @@ export function WinzoApp() {
           toast={triggerToast}
           onWithdraw={(amt, method) => {
             if (!user) return;
-            saveUser({ ...user, balance: user.balance - amt });
+            SW.refreshMe();
             setTransactions((prev) => [
               { id: `TX${Math.floor(100000 + Math.random() * 900000)}`, type: "Withdraw", amount: amt, time: "Just now", status: `Processing · ${method === "jazzcash" ? "JazzCash" : method === "easypaisa" ? "Easypaisa" : "USDT"}` },
               ...prev,
