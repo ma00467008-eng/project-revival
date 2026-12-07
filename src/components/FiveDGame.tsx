@@ -79,7 +79,8 @@ type Side = "big" | "small" | "odd" | "even";
 type Pick = { pos: PosKey; kind: "num"; n: number } | { pos: PosKey; kind: Side };
 
 const SIDE_LABEL: Record<Side, string> = { big: "Big", small: "Small", odd: "Odd", even: "Even" };
-const pickLabel = (p: Pick) => `${p.pos} ${p.kind === "num" ? p.n : SIDE_LABEL[p.kind]}`;
+const posName = (k: PosKey) => (k === "SUM" ? "Total" : k);
+const pickLabel = (p: Pick) => `${posName(p.pos)} ${p.kind === "num" ? p.n : SIDE_LABEL[p.kind]}`;
 const oddsOf = (p: Pick) => (p.kind === "num" ? ODDS.num : ODDS.bsoe);
 const sumOf = (d: number[]) => d.reduce((a, b) => a + b, 0);
 const isBig = (pos: PosKey, v: number) => (pos === "SUM" ? v >= 23 : v >= 5);
@@ -384,7 +385,7 @@ export default function FiveDGame({
         <div className="mx-3.5 mt-3 rounded-full px-3.5 py-2 flex items-center gap-2 overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }}>
           <Megaphone className="w-4 h-4 shrink-0" style={{ color: C.cyan }} />
           <div className="flex-1 overflow-hidden whitespace-nowrap text-xs" style={{ color: C.text2 }}>
-            <div className="inline-block animate-[d5marquee_20s_linear_infinite]">Guess the 5 lottery digits A B C D E or the SUM. Results are the same global draw for every player.</div>
+            <div className="inline-block animate-[d5marquee_20s_linear_infinite]">Guess the 5 lottery digits A B C D E or the Total. Results are the same global draw for every player.</div>
           </div>
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ background: GRAD, color: "#000" }}>Detail</span>
         </div>
@@ -449,7 +450,7 @@ export default function FiveDGame({
               ))}
               <span className="font-black text-xl text-white self-end pb-3">=</span>
               <div className="flex flex-col items-center gap-1">
-                <span className="text-[11px] font-bold" style={{ color: "#9FE5C6" }}>SUM</span>
+                <span className="text-[11px] font-bold" style={{ color: "#9FE5C6" }}>Total</span>
                 <div className="w-[46px] h-[54px] rounded-[5px] flex items-center justify-center font-black text-2xl" style={{ background: C.big, color: "#000" }}>
                   {latest ? latest.sum : 0}
                 </div>
@@ -458,7 +459,7 @@ export default function FiveDGame({
           </div>
           {latest && (
             <div className="mt-2 text-center text-xs" style={{ color: C.text2 }}>
-              Last result {latest.id.slice(-4)}: <b style={{ color: C.text }}>{latest.digits.join(" ")}</b> · Sum {latest.sum} · {latest.sum >= 23 ? "Big" : "Small"} · {latest.sum % 2 ? "Odd" : "Even"}
+              Last result {latest.id}: <b style={{ color: C.text }}>{latest.digits.join(" ")}</b> · Total {latest.sum} · {latest.sum >= 23 ? "Big" : "Small"} · {latest.sum % 2 ? "Odd" : "Even"}
             </div>
           )}
         </div>
@@ -468,7 +469,7 @@ export default function FiveDGame({
           <div className="h-10 flex justify-between gap-[3px]">
             {([...POS, "SUM"] as PosKey[]).map((k) => (
               <button key={k} onClick={() => setPos(k)} className="flex-1 rounded-t-[5px] text-xs font-black"
-                style={pos === k ? { background: GRAD, color: "#000" } : { backgroundColor: C.card2, color: C.text2 }}>{k}</button>
+                style={pos === k ? { background: GRAD, color: "#000" } : { backgroundColor: C.card2, color: C.text2 }}>{posName(k)}</button>
             ))}
           </div>
 
@@ -487,7 +488,7 @@ export default function FiveDGame({
               })}
             </div>
             <div className="mt-1.5 text-[11px] text-center" style={{ color: C.text3 }}>
-              {pos === "SUM" ? "SUM: Big 23–45 · Small 0–22" : `Position ${pos}: Big 5–9 · Small 0–4`}
+              {pos === "SUM" ? "Total: Big 23–45 · Small 0–22" : `Position ${pos}: Big 5–9 · Small 0–4`}
             </div>
 
             {pos !== "SUM" && (
@@ -527,14 +528,17 @@ export default function FiveDGame({
 
         {tab === "history" && (
           <div className="mx-3.5 mt-3 rounded-2xl overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <div className="grid grid-cols-[1.4fr_2.4fr_.8fr] text-[11px] font-bold py-2.5 px-2 text-center" style={{ background: GRAD, color: "#000" }}>
+            <div className="grid grid-cols-[1.7fr_2.2fr_1fr] text-[11px] font-bold py-2.5 px-2 text-center" style={{ background: GRAD, color: "#000" }}>
               <span>Period</span><span>Result</span><span>Total</span>
             </div>
             {rows.map((h) => (
-              <div key={h.id} className="grid grid-cols-[1.4fr_2.4fr_.8fr] items-center text-center py-2.5 px-2 border-b text-xs" style={{ borderColor: C.border }}>
-                <span className="font-semibold">{h.id.slice(-8)}</span>
+              <div key={h.id} className="grid grid-cols-[1.7fr_2.2fr_1fr] items-center text-center py-2.5 px-2 border-b text-xs" style={{ borderColor: C.border }}>
+                <span className="font-semibold text-[10px] break-all">{h.id}</span>
                 <span className="flex items-center justify-center gap-1">{h.digits.map((d, i) => <Ball key={i} n={d} size={22} />)}</span>
-                <span className="font-bold" style={{ color: h.sum >= 23 ? C.big : C.small }}>{h.sum}</span>
+                <span className="flex flex-col items-center leading-tight">
+                  <span className="font-black text-sm" style={{ color: h.sum >= 23 ? C.big : C.small }}>{h.sum}</span>
+                  <span className="text-[9px] font-bold" style={{ color: C.text2 }}>{h.sum >= 23 ? "Big" : "Small"} · {h.sum % 2 ? "Odd" : "Even"}</span>
+                </span>
               </div>
             ))}
             {!rows.length && <div className="py-8 text-center text-xs" style={{ color: C.text3 }}>Loading 5D results...</div>}
@@ -557,21 +561,21 @@ export default function FiveDGame({
             <div className="px-2 pb-1 text-[11px]" style={{ color: C.text3 }}>Statistic (last {Math.min(50, history.length)} periods)</div>
             <div className="text-[10px] px-2">
               {([["Missing", trend.missing], ["Avg missing", trend.avgMiss], ["Frequency", trend.freq], ["Max consecutive", trend.maxRun]] as const).map(([l, arr]) => (
-                <div key={l} className="grid grid-cols-[80px_repeat(10,1fr)] items-center py-1 border-b" style={{ borderColor: C.border }}>
+                <div key={l} className="grid grid-cols-[104px_repeat(10,1fr)] items-center py-1 border-b" style={{ borderColor: C.border }}>
                   <span style={{ color: C.text2 }}>{l}</span>
                   {arr.map((v, i) => <span key={i} className="text-center" style={{ color: C.text }}>{v}</span>)}
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-[80px_repeat(10,1fr)] text-[11px] font-bold py-2 px-2 mt-2 text-center" style={{ background: GRAD, color: "#000" }}>
+            <div className="grid grid-cols-[104px_repeat(10,1fr)] text-[11px] font-bold py-2 px-2 mt-2 text-center" style={{ background: GRAD, color: "#000" }}>
               <span className="text-left">Period</span>
               {Array.from({ length: 10 }, (_, n) => <span key={n}>{n}</span>)}
             </div>
             {trend.rows.map((h) => {
               const d = h.digits[trend.idx]!;
               return (
-                <div key={h.id} className="grid grid-cols-[80px_repeat(10,1fr)] items-center py-1.5 px-2 border-b text-[11px]" style={{ borderColor: C.border }}>
-                  <span style={{ color: C.text2 }}>{h.id.slice(-5)}</span>
+                <div key={h.id} className="grid grid-cols-[104px_repeat(10,1fr)] items-center py-1.5 px-2 border-b text-[11px]" style={{ borderColor: C.border }}>
+                  <span className="text-[9px]" style={{ color: C.text2 }}>{h.id}</span>
                   {Array.from({ length: 10 }, (_, n) => (
                     <span key={n} className="flex justify-center">
                       {n === d
@@ -700,7 +704,7 @@ export default function FiveDGame({
                 <>
                   <p>{mode.label}: one draw every {mode.sec / 60} minute{mode.sec > 60 ? "s" : ""}. The draw is a 5-digit number; digits are positions A B C D E. A 2% service fee applies to each bet.</p>
                   <p><b>Position A–E</b>: pick a digit 0–9 ({ODDS.num}X). Big 5–9, Small 0–4, Odd, Even pay {ODDS.bsoe}X.</p>
-                  <p><b>SUM</b>: total of all 5 digits (0–45). Big 23–45, Small 0–22, Odd, Even pay {ODDS.bsoe}X.</p>
+                  <p><b>Total</b>: sum of all 5 digits (0–45). Big 23–45, Small 0–22, Odd, Even pay {ODDS.bsoe}X.</p>
                   <p>Example: bet Rs 100 → contract Rs 98. Win on a digit pays Rs 98 × 9 = Rs 882.</p>
                 </>
               ) : (
