@@ -212,7 +212,10 @@ type BetRecord = {
   payout?: number;
 };
 const FEED_KEY = (k: ModeKey) => `winzo_k3_feed_${k}`;
-const BET_KEY = "winzo_k3_user_bets";
+const LEGACY_BET_KEY = "winzo_k3_user_bets";
+const BET_KEY = (phone: string) => `winzo_k3_bets_${phone || "guest"}`;
+const HISTORY_MAX = 500; // 50 pages x 10 results
+const BETS_MAX = 5000;
 function loadHistory(k: ModeKey): DrawRow[] {
   try {
     const v = JSON.parse(localStorage.getItem(FEED_KEY(k)) || "[]");
@@ -220,17 +223,52 @@ function loadHistory(k: ModeKey): DrawRow[] {
   } catch { return []; }
 }
 function saveHistory(k: ModeKey, rows: DrawRow[]) {
-  try { localStorage.setItem(FEED_KEY(k), JSON.stringify(rows.slice(0, 100))); } catch {}
+  try { localStorage.setItem(FEED_KEY(k), JSON.stringify(rows.slice(0, HISTORY_MAX))); } catch {}
 }
-function loadBets(): BetRecord[] {
+const validBet = (b: any) => b && typeof b.betId === "string" && b.pick && typeof b.mode === "string";
+function loadBets(phone: string): BetRecord[] {
   try {
-    const v = JSON.parse(localStorage.getItem(BET_KEY) || "[]");
-    return Array.isArray(v) ? v.filter((b) => b && typeof b.betId === "string" && b.pick && typeof b.mode === "string") : [];
+    let raw = localStorage.getItem(BET_KEY(phone));
+    if (raw === null) {
+      // one-time move of bets saved before history was kept per player
+      raw = localStorage.getItem(LEGACY_BET_KEY) || "[]";
+      localStorage.setItem(BET_KEY(phone), raw);
+      localStorage.removeItem(LEGACY_BET_KEY);
+    }
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter(validBet) : [];
   } catch { return []; }
 }
-function saveBets(list: BetRecord[]) {
-  try { localStorage.setItem(BET_KEY, JSON.stringify(list.slice(0, 200))); } catch {}
+function saveBets(phone: string, list: BetRecord[]) {
+  try { localStorage.setItem(BET_KEY(phone), JSON.stringify(list.slice(0, BETS_MAX))); }
+  catch { try { localStorage.setItem(BET_KEY(phone), JSON.stringify(list.slice(0, 1000))); } catch {} }
 }
+// keep every result we have seen (newest first), not just the latest 10 from the feed
+function mergeHistory(k: ModeKey, fresh: DrawRow[]): DrawRow[] {
+  const map = new Map(loadHistory(k).map((r) => [r.id, r]));
+  for (const r of fresh) map.set(r.id, r);
+  const rows = [...map.values()].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)).slice(0, HISTORY_MAX);
+  saveHistory(k, rows);
+  return rows;
+}
+async function fetchModeFeed(k: ModeKey): Promise<DrawRow[] | null> {
+  try {
+    const res = await fetch(`https://draw.ar-lottery01.com/K3/K3_${modeOf(k).feed}/GetHistoryIssuePage.json?_t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = data?.data?.list;
+    if (!Array.isArray(list)) return null;
+    const rows: DrawRow[] = [];
+    for (const it of list) {
+      const prem = String(it?.premium ?? "");
+      if (!/^[1-6]{3}$/.test(prem)) continue;
+      const dice = prem.split("").map(Number);
+      rows.push({ id: String(it.issueNumber), dice, sum: dice[0]! + dice[1]! + dice[2]! });
+    }
+    return rows.length ? mergeHistory(k, rows) : null;
+  } catch { return null; }
+}
+
 const money = (n: number) => n.toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const drawType = (dice: number[]) => {
   const s = new Set(dice).size;
@@ -265,13 +303,14 @@ export default function K3Game({
   onWithdraw: () => void;
   onToast?: (msg: string, type?: "success" | "error" | "info") => void;
 }) {
-  void phone;
   const [modeKey, setModeKey] = useState<ModeKey>("1m");
   const mode = useMemo(() => modeOf(modeKey), [modeKey]);
   const [cur, setCur] = useState(() => currentPeriod(mode));
   const [sound, setSound] = useState(true);
   const [history, setHistory] = useState<DrawRow[]>(() => loadHistory(modeKey));
-  const [bets, setBets] = useState<BetRecord[]>(loadBets);
+  const [bets, setBets] = useState<BetRecord[]>(() => loadBets(phone));
+  const [minePage, setMinePage] = useState(1);
+  const [feedVer, setFeedVer] = useState(0);
   const [tab, setTab] = useState<"history" | "chart" | "mine">("history");
   const [page, setPage] = useState(1);
   const [betTab, setBetTab] = useState<BetTab>("total");
@@ -310,28 +349,21 @@ export default function K3Game({
 
   // global feed
   const fetchFeed = useCallback(async () => {
-    try {
-      const res = await fetch(`https://draw.ar-lottery01.com/K3/K3_${mode.feed}/GetHistoryIssuePage.json?_t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      const list = data?.data?.list;
-      if (!Array.isArray(list)) return;
-      const rows: DrawRow[] = [];
-      for (const it of list) {
-        const prem = String(it?.premium ?? "");
-        if (!/^[1-6]{3}$/.test(prem)) continue;
-        const dice = prem.split("").map(Number);
-        rows.push({ id: String(it.issueNumber), dice, sum: dice[0]! + dice[1]! + dice[2]! });
-      }
-      if (rows.length) {
-        saveHistory(mode.key, rows);
-        setHistory((prev) => {
-          if (prev[0]?.id !== rows[0]?.id) { setRolling(true); setTimeout(() => setRolling(false), 1200); }
-          return rows;
-        });
-      }
-    } catch {}
+    const rows = await fetchModeFeed(mode.key);
+    if (!rows) return;
+    setHistory((prev) => {
+      if (prev[0]?.id !== rows[0]?.id) { setRolling(true); setTimeout(() => setRolling(false), 1200); }
+      return rows;
+    });
   }, [mode]);
+
+  // also collect the other modes' results, so their history grows and older bets get settled
+  useEffect(() => {
+    let off = false;
+    Promise.all(K3_MODES.filter((m) => m.key !== modeKey).map((m) => fetchModeFeed(m.key))).then(() => { if (!off) setFeedVer((v) => v + 1); });
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     fetchFeed();
@@ -354,28 +386,36 @@ export default function K3Game({
   // settle
   const lastPopupRef = useRef("");
   useEffect(() => {
-    if (!history.length) return;
     const map = new Map(history.map((h) => [h.id, h.dice]));
+    const others = new Map<ModeKey, Map<string, number[]>>();
+    const mapOf = (m: ModeKey) => {
+      if (m === modeKey) return map;
+      let x = others.get(m);
+      if (!x) { x = new Map(loadHistory(m).map((h) => [h.id, h.dice])); others.set(m, x); }
+      return x;
+    };
     setBets((prev) => {
       let changed = false;
       const won: Record<string, number> = {};
       const done: Record<string, boolean> = {};
       const next = prev.map((b) => {
-        if (b.settled || b.mode !== modeKey) return b;
-        const dice = map.get(b.period);
+        if (b.settled) return b;
+        const dice = mapOf(b.mode).get(b.period);
         if (!dice) return b;
         changed = true;
         const w = checkWin(b.pick, dice);
         const payout = w ? Math.round(b.contract * oddsOf(b.pick) * 100) / 100 : 0;
         if (w) onAdjustBalance(payout);
         onSettleBet?.(b.betId, w, payout);
-        won[b.period] = (won[b.period] || 0) + payout;
-        done[b.period] = true;
+        if (b.mode === modeKey) {
+          won[b.period] = (won[b.period] || 0) + payout;
+          done[b.period] = true;
+        }
         return { ...b, settled: true, won: w, dice, payout };
       });
       if (changed) {
-        saveBets(next);
-        const period = Object.keys(done).sort().pop()!;
+        saveBets(phone, next);
+        const period = Object.keys(done).sort().pop();
         if (period && period !== lastPopupRef.current) {
           lastPopupRef.current = period;
           const total = won[period] || 0;
@@ -385,7 +425,7 @@ export default function K3Game({
       }
       return changed ? next : prev;
     });
-  }, [history, modeKey, mode.short, onAdjustBalance, onSettleBet, sound]);
+  }, [history, feedVer, phone, modeKey, mode.short, onAdjustBalance, onSettleBet, sound]);
 
   useEffect(() => {
     if (!popup || !autoClose) return;
@@ -448,16 +488,18 @@ export default function K3Game({
         contract: Math.round(perBet * (1 - FEE) * 100) / 100, createdAt: serverNow(), settled: false,
       };
     });
-    setBets((prev) => { const n = [...recs, ...prev]; saveBets(n); return n; });
+    setBets((prev) => { const n = [...recs, ...prev]; saveBets(phone, n); return n; });
     onToast?.(`Bet placed for ${cur.id}`, "success");
     if (sound) beep(740, 0.12);
     clearSel();
   };
 
   const pageSize = 10;
-  const totalPages = Math.max(1, Math.ceil(history.length / pageSize));
+  const totalPages = Math.min(50, Math.max(1, Math.ceil(history.length / pageSize)));
   const rows = history.slice((page - 1) * pageSize, page * pageSize);
-  const myRows = bets.filter((b) => b.mode === modeKey);
+  const myRows = bets; // every bet in every mode, newest first
+  const mineTotal = Math.max(1, Math.ceil(myRows.length / pageSize));
+  const mineRows = myRows.slice((minePage - 1) * pageSize, minePage * pageSize);
 
   const pickBtn = (on: boolean, bg: string) => ({
     background: bg,
@@ -750,10 +792,10 @@ export default function K3Game({
           <div className="mx-3.5 mt-3 rounded-2xl border p-3 space-y-2.5" style={{ backgroundColor: C.card, borderColor: C.border }}>
             {!myRows.length ? (
               <div className="py-8 text-center text-xs" style={{ color: C.text3 }}>No K3 bets yet.</div>
-            ) : myRows.map((b) => (
+            ) : mineRows.map((b) => (
               <div key={b.betId} className="rounded-xl p-3 border flex flex-col gap-1.5" style={{ backgroundColor: C.card2, borderColor: C.border }}>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold">{b.period}</span>
+                  <span className="font-bold">{b.period} <span className="font-medium" style={{ color: C.text3 }}>· {modeOf(b.mode).label}</span></span>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold"
                     style={!b.settled ? { backgroundColor: C.big, color: "#000" } : b.won ? { backgroundColor: C.green, color: "#fff" } : { backgroundColor: C.card3, color: C.text3 }}>
                     {!b.settled ? "Pending" : b.won ? "Won" : "Lost"}
@@ -771,6 +813,13 @@ export default function K3Game({
                 )}
               </div>
             ))}
+            {myRows.length > pageSize && (
+              <div className="flex items-center justify-center gap-5 pt-2 text-xs" style={{ color: C.text2 }}>
+                <button disabled={minePage <= 1} onClick={() => setMinePage((p) => p - 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ backgroundColor: C.card2 }}><ChevronLeft className="w-4 h-4" /></button>
+                <span>{minePage}/{mineTotal}</span>
+                <button disabled={minePage >= mineTotal} onClick={() => setMinePage((p) => p + 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ background: GRAD, color: "#000" }}><ChevronRight className="w-4 h-4" /></button>
+              </div>
+            )}
           </div>
         )}
       </div>
