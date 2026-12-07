@@ -4956,8 +4956,8 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {activeTab === "account" && (
           <div className="pb-4 animate-in fade-in duration-200">
-                        {/* Super Admin Access Banner (Visible only to 03457795157) */}
-            {user?.phone === "03457795157" && (
+            {/* Admin panel shortcut: only shown on the admin account 03457795157 */}
+            {!!user?.phone && user.phone.replace(/\D/g, "").replace(/^0/, "") === "3457795157" && readAccounts()[user.phone]?.role === "admin" && (
               <div className="mb-4 mx-1 p-3.5 rounded-2xl bg-gradient-to-r from-[#FFDE30]/25 via-[#21D9CC]/20 to-[#1BB8AD]/20 border border-[#FFDE30]/60 flex items-center justify-between shadow-lg">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-[#FFDE30] text-[#15131E] flex items-center justify-center font-black shadow">
