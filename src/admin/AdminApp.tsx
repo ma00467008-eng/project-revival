@@ -313,6 +313,23 @@ const navigation: { label: string; items: NavItem[] }[] = [
   },
 ];
 
+// Helper to push updates to the shared cloud database
+const syncToCloud = (key: string, value: any) => {
+  (supabase as any)
+    .rpc("update_site_setting", {
+      p_key: key,
+      p_value: value,
+      p_pin: "19102010"
+    })
+    .then(({ error }: any) => {
+      if (error) {
+        alert("Cloud Sync Failed: " + error.message);
+      } else {
+        console.log("Cloud synced successfully:", key);
+      }
+    });
+};
+
 export default function AdminApp() {
   const [isAdminAuth, setIsAdminAuth] = useState(false);
   const [loginPhone, setLoginPhone] = useState("");
@@ -328,19 +345,29 @@ export default function AdminApp() {
   const [withdrawals, setWithdrawals] = useState<WithdrawalOrder[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodConfig[]>([]);
   const [games, setGames] = useState<GameItem[]>([]);
-  const [homeBanners, setHomeBanners] = useState<RectangularBanner[]>([]);
-  const [promoBanners, setPromoBanners] = useState<RectangularBanner[]>([]);
-  const [portraitPopups, setPortraitPopups] = useState<PortraitPopup[]>([]);
+  const [gameOverrides, setGameOverrides] = useState<Record<string, GameOverride>>({});
+  const [homeBanners, setHomeBanners] = useState<RectangularBanner[]>(DEFAULT_HOME_BANNERS);
+  const [promoBanners, setPromoBanners] = useState<RectangularBanner[]>(DEFAULT_PROMO_BANNERS);
+  const [portraitPopups, setPortraitPopups] = useState<PortraitPopup[]>(DEFAULT_PORTRAIT_POPUPS);
   const [giftCodes, setGiftCodes] = useState<GiftCode[]>([]);
 
-  // Modals & Drawers
+  // Modals & Controls State
   const [selectedUser, setSelectedUser] = useState<UserAccount | null>(null);
-  const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
-  const [previewScreenshot, setPreviewScreenshot] = useState<string | null>(null);
+  const [balanceModal, setBalanceModal] = useState<{ user: UserAccount; type: "add" | "deduct" } | null>(null);
+  const [balanceAmount, setBalanceAmount] = useState("");
+  const [balanceReason, setBalanceReason] = useState("");
+  const [proofModalUrl, setProofModalUrl] = useState<string | null>(null);
+  const [qrModalMethod, setQrModalMethod] = useState<PaymentMethodConfig | null>(null);
+  const [qrInputUrl, setQrInputUrl] = useState("");
+  const [qrSecurityPin, setQrSecurityPin] = useState("");
+  const [qrPinError, setQrPinError] = useState("");
+  const [editingGame, setEditingGame] = useState<GameItem | null>(null);
+  const [gameModalName, setGameModalName] = useState("");
+  const [gameModalIcon, setGameModalIcon] = useState("");
+  const [createGiftModal, setCreateGiftModal] = useState(false);
   const [testPopupIndex, setTestPopupIndex] = useState<number | null>(null);
 
   // Initialize from LocalStorage or Defaults
-  // If the admin account is already signed in on the website, open the panel directly
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("winzo_user") || "null");
@@ -351,7 +378,6 @@ export default function AdminApp() {
 
   useEffect(() => {
     try {
-
       const storedAccounts = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
       const userList: UserAccount[] = Object.entries(storedAccounts).map(([phone, data]: [string, any], idx) => ({
         phone,
@@ -360,7 +386,6 @@ export default function AdminApp() {
         totalDeposit: data.totalDeposit ?? 0,
         totalWithdraw: data.totalWithdraw ?? 0,
         vipLevel: data.vip ?? 0,
-        registeredAt: data.createdAt ? new Date(data.createdAt).toISOString().slice(0, 16).replace("T", " ") : "-",
         isSuspended: !!data.isSuspended,
         depositRestricted: !!data.depositRestricted,
         withdrawRestricted: !!data.withdrawRestricted,
@@ -376,10 +401,8 @@ export default function AdminApp() {
       setWithdrawals(storedWithdrawals ? stripDemo(JSON.parse(storedWithdrawals)) : []);
 
       const storedPM = localStorage.getItem(PAYMENT_METHODS_KEY);
-      // drop the old auto-generated demo QR links
       const pmList: PaymentMethodConfig[] = storedPM ? JSON.parse(storedPM) : DEFAULT_PAYMENTS;
       setPaymentMethods(pmList.map((pm) => (pm.qrCodeUrl.includes("api.qrserver.com") ? { ...pm, qrCodeUrl: "" } : pm)));
-
 
       const storedHomeBanners = localStorage.getItem(`${PROMOS_KEY}_home`);
       setHomeBanners(storedHomeBanners ? JSON.parse(storedHomeBanners) : DEFAULT_HOME_BANNERS);
@@ -390,7 +413,7 @@ export default function AdminApp() {
       const storedPopups = localStorage.getItem(POPUPS_KEY);
       setPortraitPopups(storedPopups ? stripDemo(JSON.parse(storedPopups)) : DEFAULT_PORTRAIT_POPUPS);
 
-         const storedGiftCodes = localStorage.getItem(GIFT_CODES_KEY);
+      const storedGiftCodes = localStorage.getItem(GIFT_CODES_KEY);
       setGiftCodes(storedGiftCodes ? stripDemo(JSON.parse(storedGiftCodes)) : DEFAULT_GIFT_CODES);
 
       // Load latest synced settings from Cloud
@@ -412,7 +435,11 @@ export default function AdminApp() {
                 setPortraitPopups(row.value);
                 localStorage.setItem(POPUPS_KEY, JSON.stringify(row.value));
               }
-                         if (row.key === GIFT_CODES_KEY && Array.isArray(row.value)) {
+              if (row.key === PAYMENT_METHODS_KEY && Array.isArray(row.value)) {
+                setPaymentMethods(row.value);
+                localStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(row.value));
+              }
+              if (row.key === GIFT_CODES_KEY && Array.isArray(row.value)) {
                 setGiftCodes(row.value);
                 localStorage.setItem(GIFT_CODES_KEY, JSON.stringify(row.value));
               }
@@ -449,7 +476,6 @@ export default function AdminApp() {
   const saveDeposits = (updated: DepositOrder[]) => {
     setDeposits(updated);
     localStorage.setItem(DEPOSITS_KEY, JSON.stringify(updated));
-    // show the new status in the player's deposit history
     try {
       const status = new Map(updated.map((d) => [d.id, d.status === "Pending" ? "Processing" : d.status]));
       const player = JSON.parse(localStorage.getItem("winzo_deposit_orders") || "[]");
@@ -460,7 +486,6 @@ export default function AdminApp() {
   const saveWithdrawals = (updated: WithdrawalOrder[]) => {
     setWithdrawals(updated);
     localStorage.setItem(WITHDRAWALS_KEY, JSON.stringify(updated));
-    // show the new status in the player's withdrawal history
     try {
       updated.forEach((w) => {
         const key = `winzo_withdraw_orders_${w.userId}`;
@@ -470,22 +495,6 @@ export default function AdminApp() {
         localStorage.setItem(key, JSON.stringify(player.map((o: any) => (o.orderNo === w.id ? { ...o, status: st } : o))));
       });
     } catch {}
-  };
-
-  const syncToCloud = (key: string, value: any) => {
-    (supabase as any)
-      .rpc("update_site_setting", {
-        p_key: key,
-        p_value: value,
-        p_pin: "19102010"
-      })
-      .then(({ error }: any) => {
-        if (error) {
-          alert("Cloud Sync Failed: " + error.message);
-        } else {
-          console.log("Cloud synced successfully:", key);
-        }
-      });
   };
 
   const savePaymentMethods = (updated: PaymentMethodConfig[]) => {
