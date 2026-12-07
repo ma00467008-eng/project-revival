@@ -357,7 +357,8 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
   // close the bet sheet when the last 5 seconds start
   useEffect(() => { if (inLock && sheet) setSheet(null); }, [inLock, sheet]);
 
-  // auto close popup after 3s
+  // auto close popup after 3s (only while "3 seconds auto close" is ticked;
+  // if the player unticks it, the popup stays until they tap the X)
   useEffect(() => {
     if (!popup || !autoClose) return;
     const t = setTimeout(() => setPopup(null), 3000);
@@ -712,72 +713,115 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
       {popup && (() => {
         const w = popup.won;
         const t = w
-          ? { card: "linear-gradient(180deg,#FF8A4C 0%,#F2553A 100%)", rim: "#F7A15E", slot: "#C9442E", title: "#FFFFFF", sub: "#FFFFFF", medal1: "#FFC24A", medal2: "#F08A1C", medalIn: "#F7A531", wing: "#FBE3D0", ribbon1: "#F7A15E", ribbon2: "#E0702F", ticketTxt: "#F2553A" }
-          : { card: "linear-gradient(180deg,#DCE6F5 0%,#B4C6E2 100%)", rim: "#EAF1FB", slot: "#8EA3C6", title: "#6C7FA6", sub: "#7486A8", medal1: "#C7D5EC", medal2: "#8FA4C8", medalIn: "#A9BBDB", wing: "#E3ECF8", ribbon1: "#C9D7EE", ribbon2: "#94A9CB", ticketTxt: "#8A93A6" };
+          ? {
+              card: "linear-gradient(180deg,#FF9A5A 0%,#FF6A3D 45%,#EE3B2B 100%)", rim: "#FFC08A", slot: "linear-gradient(180deg,#9E2416,#D2452D)", title: "#FFFFFF", sub: "#FFF4EC",
+              m1: "#FFE27A", m2: "#FFB12E", m3: "#E57A10", in1: "#FFC94D", in2: "#F08C1A",
+              wg1: "#FFFFFF", wg2: "#F6C7A6", wg3: "#E89A6E", r1: "#FFB774", r2: "#F28A3E", r3: "#C9581F", ticketTxt: "#EE3B2B",
+            }
+          : {
+              card: "linear-gradient(180deg,#E9F0FB 0%,#C3D3EC 50%,#9CB2D6 100%)", rim: "#FFFFFF", slot: "linear-gradient(180deg,#5D7299,#8A9FC4)", title: "#61759E", sub: "#5E6F93",
+              m1: "#F2F6FD", m2: "#B9C9E4", m3: "#7C91B8", in1: "#C9D7EE", in2: "#8DA2C7",
+              wg1: "#FFFFFF", wg2: "#D3DEF0", wg3: "#9FB2D3", r1: "#DCE6F6", r2: "#A9BCDD", r3: "#7487AE", ticketTxt: "#8590A6",
+            };
+        const g = w ? "wgW" : "wgL";
+        const wing = (
+          <>
+            <path d="M120 58 C96 18 66 8 44 22 C60 26 70 34 74 44 C56 40 42 48 38 60 C58 56 70 60 78 70 C62 70 52 80 52 92 C72 82 92 86 108 98 Z" fill={`url(#${g}wg)`} stroke={t.wg3} strokeWidth="1.2" />
+            <path d="M118 62 C100 40 84 34 70 38 C84 44 92 52 96 62 C84 62 76 68 74 76 C88 74 100 78 108 88 Z" fill={t.wg1} opacity=".75" />
+          </>
+        );
         return (
-          <div className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-black/60 px-8" onClick={() => setPopup(null)}>
-            <div className="relative w-full max-w-[300px] animate-[wgpop_.35s_ease-out]" onClick={(e) => e.stopPropagation()}>
+          <div className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-black/65 px-5">
+            <div className="relative flex flex-col w-[86vw] max-w-[400px] animate-[wgpop_.35s_ease-out]" onClick={(e) => e.stopPropagation()}>
               {/* medal + wings + ribbon */}
-              <svg viewBox="0 0 300 150" className="absolute left-1/2 -translate-x-1/2 -top-[92px] w-[118%] max-w-none pointer-events-none z-10">
-                <path d="M118 52 C92 20 70 22 58 40 C76 40 84 50 88 62 C72 58 62 66 60 78 C80 72 96 78 106 92 Z" fill={t.wing} />
-                <path d="M182 52 C208 20 230 22 242 40 C224 40 216 50 212 62 C228 58 238 66 240 78 C220 72 204 78 194 92 Z" fill={t.wing} />
-                <path d="M10 112 C40 92 70 100 100 108 L100 136 C70 128 44 124 24 140 C30 128 22 118 10 112 Z" fill={t.ribbon2} />
-                <path d="M290 112 C260 92 230 100 200 108 L200 136 C230 128 256 124 276 140 C270 128 278 118 290 112 Z" fill={t.ribbon2} />
-                <path d="M40 104 C90 84 120 112 150 112 C180 112 210 84 260 104 L262 124 C212 106 182 132 150 132 C118 132 88 106 38 124 Z" fill={t.ribbon1} />
-                <circle cx="150" cy="70" r="52" fill={t.medal2} />
-                <circle cx="150" cy="70" r="45" fill={t.medal1} />
-                <circle cx="150" cy="70" r="36" fill={t.medalIn} stroke="#ffffff55" strokeWidth="2" />
-                <path d="M150 40 C162 50 166 64 164 82 L136 82 C134 64 138 50 150 40 Z" fill="#fff" />
-                <path d="M136 74 L126 88 L138 86 Z M164 74 L174 88 L162 86 Z" fill="#fff" />
-                <path d="M143 86 L157 86 L150 98 Z" fill="#fff" opacity=".85" />
-                <circle cx="150" cy="62" r="7" fill={t.medalIn} />
-                <path d="M151 57 L146 63 L150 63 L148 68 L154 61 L150 61 Z" fill="#fff" />
+              <svg viewBox="0 0 300 150" className="relative block w-[118%] -mx-[9%] max-w-none pointer-events-none z-10" style={{ filter: "drop-shadow(0 6px 8px rgba(0,0,0,.25))" }}>
+                <defs>
+                  <linearGradient id={`${g}wg`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={t.wg1} /><stop offset=".6" stopColor={t.wg2} /><stop offset="1" stopColor={t.wg3} /></linearGradient>
+                  <linearGradient id={`${g}rb`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={t.r1} /><stop offset="1" stopColor={t.r2} /></linearGradient>
+                  <linearGradient id={`${g}rt`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={t.r2} /><stop offset="1" stopColor={t.r3} /></linearGradient>
+                  <radialGradient id={`${g}m`} cx=".35" cy=".3" r=".8"><stop offset="0" stopColor={t.m1} /><stop offset=".55" stopColor={t.m2} /><stop offset="1" stopColor={t.m3} /></radialGradient>
+                  <linearGradient id={`${g}mr`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={t.m3} /><stop offset="1" stopColor={t.m1} /></linearGradient>
+                  <radialGradient id={`${g}in`} cx=".5" cy=".35" r=".7"><stop offset="0" stopColor={t.in1} /><stop offset="1" stopColor={t.in2} /></radialGradient>
+                  <linearGradient id={`${g}gl`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".7" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+                </defs>
+                {/* wings */}
+                {wing}
+                <g transform="translate(300 0) scale(-1 1)">{wing}</g>
+                {/* ribbon tails */}
+                <path d="M6 110 C34 92 66 98 98 106 L98 138 C68 130 40 126 18 142 C26 128 18 118 6 110 Z" fill={`url(#${g}rt)`} />
+                <path d="M294 110 C266 92 234 98 202 106 L202 138 C232 130 260 126 282 142 C274 128 282 118 294 110 Z" fill={`url(#${g}rt)`} />
+                {/* ribbon front */}
+                <path d="M34 100 C88 80 118 110 150 110 C182 110 212 80 266 100 L268 124 C214 104 184 134 150 134 C116 134 86 104 32 124 Z" fill={`url(#${g}rb)`} />
+                <path d="M34 100 C88 80 118 110 150 110 C182 110 212 80 266 100 L266 104 C212 86 182 115 150 115 C118 115 88 86 34 104 Z" fill="#fff" opacity=".35" />
+                {/* medal */}
+                <circle cx="150" cy="70" r="55" fill={`url(#${g}mr)`} />
+                <circle cx="150" cy="70" r="50" fill={`url(#${g}m)`} />
+                <circle cx="150" cy="70" r="39" fill={t.m3} opacity=".55" />
+                <circle cx="150" cy="71" r="37" fill={`url(#${g}in)`} />
+                <circle cx="150" cy="70" r="37" fill="none" stroke="#fff" strokeOpacity=".6" strokeWidth="1.5" />
+                {/* rocket */}
+                <g filter="drop-shadow(0 2px 2px rgba(0,0,0,.2))">
+                  <path d="M150 38 C164 50 168 66 165 84 L135 84 C132 66 136 50 150 38 Z" fill="#fff" />
+                  <path d="M135 74 L124 90 L137 87 Z M165 74 L176 90 L163 87 Z" fill="#fff" />
+                  <path d="M142 88 L158 88 L150 102 Z" fill="#fff" opacity=".9" />
+                  <circle cx="150" cy="62" r="8" fill={t.in2} />
+                  <path d="M151.5 56 L145.5 63.5 L150 63.5 L148 69 L155 61 L150.5 61 Z" fill="#fff" />
+                </g>
+                {/* gloss */}
+                <ellipse cx="140" cy="38" rx="30" ry="12" fill={`url(#${g}gl)`} />
               </svg>
 
               {/* card */}
-              <div className="rounded-[28px] pt-16 pb-5 px-5 text-center shadow-2xl" style={{ background: t.card, boxShadow: `inset 0 0 0 3px ${t.rim}55` }}>
-                <div className="text-[28px] font-black tracking-tight" style={{ color: t.title }}>{w ? "Congratulations" : "Sorry"}</div>
+              <div className="relative rounded-[32px] pb-8 px-6 text-center min-h-[62vh] flex flex-col justify-evenly overflow-hidden"
+                style={{ marginTop: "-26%", paddingTop: "22%", background: t.card, border: `3px solid ${t.rim}`, boxShadow: `0 20px 40px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.6), inset 0 -10px 30px rgba(0,0,0,${w ? ".15" : ".08"})` }}>
+                {/* soft shine */}
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1/3" style={{ background: "radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.45),transparent 70%)" }} />
+                <div className="relative text-[32px] font-black tracking-tight" style={{ color: t.title, textShadow: w ? "0 2px 0 rgba(160,40,10,.45), 0 4px 10px rgba(0,0,0,.2)" : "0 1px 0 #fff, 0 3px 8px rgba(70,90,130,.25)" }}>{w ? "Congratulations" : "Sorry"}</div>
 
-                <div className="mt-4 flex items-center justify-center gap-2">
-                  <span className="text-[12px] leading-tight text-left" style={{ color: t.sub }}>Lottery<br />results</span>
+                <div className="relative flex items-center justify-center gap-2">
+                  <span className="text-[12px] leading-tight text-left font-medium" style={{ color: t.sub }}>Lottery<br />results</span>
                   {colorsOf(popup.result).map((c) => (
-                    <span key={c} className="px-3 py-1 rounded-md text-[13px] font-bold text-white" style={{ backgroundColor: c === "green" ? "#3DBB6E" : c === "red" ? "#F0463C" : "#9B5CF6" }}>{selLabel(c)}</span>
+                    <span key={c} className="px-3 py-1 rounded-md text-[13px] font-bold text-white shadow"
+                      style={{ background: c === "green" ? "linear-gradient(180deg,#4FD486,#2AA65C)" : c === "red" ? "linear-gradient(180deg,#FF6A5E,#DE3226)" : "linear-gradient(180deg,#B07CFF,#7C3AED)" }}>{selLabel(c)}</span>
                   ))}
-                  <span className="w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-bold text-white" style={{ background: ballBg(popup.result) }}>{popup.result}</span>
-                  <span className="px-3 py-1 rounded-md text-[13px] font-bold text-white" style={{ backgroundColor: isBig(popup.result) ? "#F5A623" : "#3DBB6E" }}>{isBig(popup.result) ? "Big" : "Small"}</span>
+                  <span className="w-7 h-7 rounded-full flex items-center justify-center text-[13px] font-bold text-white shadow ring-2 ring-white/60" style={{ background: ballBg(popup.result) }}>{popup.result}</span>
+                  <span className="px-3 py-1 rounded-md text-[13px] font-bold text-white shadow"
+                    style={{ background: isBig(popup.result) ? "linear-gradient(180deg,#FFC04D,#E8901A)" : "linear-gradient(180deg,#4FD486,#2AA65C)" }}>{isBig(popup.result) ? "Big" : "Small"}</span>
                 </div>
 
                 {/* ticket coming out of the slot */}
-                <div className="relative mt-5">
-                  <div className="h-6 rounded-full mx-0" style={{ backgroundColor: t.slot, boxShadow: `0 0 0 4px ${t.rim}` }} />
-                  <div className="relative -mt-3 mx-3 bg-white pt-4 pb-3 px-3 shadow-md"
-                    style={{ clipPath: "polygon(0 0,100% 0,100% 88%,97% 100%,92% 92%,86% 100%,80% 93%,73% 100%,66% 92%,58% 100%,50% 93%,42% 100%,34% 92%,27% 100%,20% 93%,14% 100%,8% 92%,3% 100%,0 88%)" }}>
-                    {w ? (
-                      <>
-                        <div className="text-[14px] font-semibold" style={{ color: t.ticketTxt }}>Bonus</div>
-                        <div className="text-[28px] font-black leading-tight" style={{ color: t.ticketTxt }}>Rs{money(popup.total)}</div>
-                        <div className="text-[12px] text-gray-400">Period: {popup.label}</div>
-                        <div className="text-[12px] text-gray-400 pb-2">{popup.period}</div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="text-[30px] font-black leading-tight" style={{ color: t.ticketTxt }}>Lose</div>
-                        <div className="text-[12px] mt-1" style={{ color: t.sub }}>Period {popup.label}</div>
-                        <div className="text-[12px] pb-2" style={{ color: t.sub }}>{popup.period}</div>
-                      </>
-                    )}
+                <div className="relative">
+                  <div className="h-6 rounded-full" style={{ background: t.slot, boxShadow: `0 0 0 4px ${t.rim}, inset 0 4px 6px rgba(0,0,0,.45)` }} />
+                  <div className="relative -mt-3.5 mx-4" style={{ filter: "drop-shadow(0 6px 6px rgba(0,0,0,.25))" }}>
+                    <div className="pt-5 pb-5 px-3"
+                      style={{ background: "linear-gradient(180deg,#E4E5EB 0%,#FFFFFF 22%,#FFFFFF 78%,#ECEDF2 92%,#D9DBE3 100%)", clipPath: "polygon(0 0,100% 0,100% 100%,97% 97%,50% 94%,3% 97%,0 100%)", borderRadius: "0 0 6px 6px" }}>
+                      {w ? (
+                        <>
+                          <div className="text-[14px] font-bold leading-none" style={{ color: t.ticketTxt }}>Bonus</div>
+                          <div className="text-[28px] font-black leading-tight my-0.5" style={{ color: t.ticketTxt }}>Rs{money(popup.total)}</div>
+                          <div className="text-[12px] text-gray-400 leading-tight">Period: {popup.label}</div>
+                          <div className="text-[12px] text-gray-400 leading-tight">{popup.period}</div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[30px] font-black leading-tight" style={{ color: t.ticketTxt }}>Lose</div>
+                          <div className="text-[12px] leading-tight" style={{ color: t.sub }}>Period {popup.label}</div>
+                          <div className="text-[12px] leading-tight" style={{ color: t.sub }}>{popup.period}</div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <button onClick={() => setAutoClose((a) => !a)} className="mt-5 flex items-center gap-2 text-[13px]" style={{ color: w ? "#fff" : t.sub }}>
-                  <span className="w-6 h-6 rounded-full border-2 flex items-center justify-center" style={{ borderColor: w ? "#fff" : t.sub }}>{autoClose && <Check className="w-3.5 h-3.5" />}</span>
+                <button onClick={() => setAutoClose((a) => !a)} className="relative flex items-center gap-2 text-[14px] font-medium" style={{ color: w ? "#fff" : t.sub }}>
+                  <span className="w-6 h-6 rounded-full border-2 flex items-center justify-center" style={{ borderColor: w ? "#fff" : t.sub, background: autoClose ? (w ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.5)") : "transparent" }}>{autoClose && <Check className="w-3.5 h-3.5" strokeWidth={3} />}</span>
                   3 seconds auto close
                 </button>
               </div>
             </div>
 
             {/* close button under the card */}
-            <button onClick={() => setPopup(null)} className="mt-5 w-11 h-11 rounded-full border-2 border-white flex items-center justify-center" aria-label="Close">
+            <button onClick={() => setPopup(null)} className="mt-6 w-12 h-12 rounded-full border-2 border-white flex items-center justify-center" aria-label="Close">
               <X className="w-6 h-6 text-white" />
             </button>
           </div>
