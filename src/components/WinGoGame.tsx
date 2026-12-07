@@ -184,7 +184,7 @@ type MyBet = {
 };
 const betsKey = (phone: string) => `winzo_wingo_bets_${phone}`;
 const readBets = (phone: string): MyBet[] => { if (typeof window === "undefined") return []; try { return JSON.parse(localStorage.getItem(betsKey(phone)) || "[]"); } catch { return []; } };
-const writeBets = (phone: string, list: MyBet[]) => { try { localStorage.setItem(betsKey(phone), JSON.stringify(list.slice(0, 500))); } catch {} };
+const writeBets = (phone: string, list: MyBet[]) => { try { localStorage.setItem(betsKey(phone), JSON.stringify(list.slice(0, 5000))); } catch {} };
 const stamp = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)} ${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}`; };
 const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -324,8 +324,8 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
     settle(true);
   }, [settle]);
   useEffect(() => {
-    const pendingModes = Array.from(new Set(readBets(phone).filter((b) => b.status === "pending").map((b) => b.mode)));
-    pullFeed(Array.from(new Set<ModeKey>([mode.key, ...pendingModes])));
+    // collect results of every mode, so all histories keep growing and older bets settle
+    pullFeed(Array.from(new Set<ModeKey>([mode.key, ...WINGO_MODES.map((m) => m.key)])));
   }, [mode.key, phone, pullFeed]);
 
   // ---- clock: countdown, last-5s beeps, settle on period change ----
@@ -429,8 +429,8 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
   const ss = pad(cur.remaining % 60, 2);
   const digits = [mm[0], mm[1], ":", ss[0], ss[1]];
   const pageSize = 10;
-  const modeBets = myBets.filter((b) => b.mode === mode.key);
-  const totalPages = tab === "mine" ? Math.max(1, Math.ceil(modeBets.length / pageSize)) : Math.max(1, Math.ceil(history.length / pageSize));
+  const modeBets = myBets; // every bet in every mode, newest first
+  const totalPages = tab === "mine" ? Math.max(1, Math.ceil(modeBets.length / pageSize)) : Math.min(50, Math.max(1, Math.ceil(history.length / pageSize)));
   const rows = history.slice((page - 1) * pageSize, page * pageSize);
 
   return (
@@ -621,7 +621,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                 <button className="w-full flex items-center gap-3" onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
                   {/^\d$/.test(b.select) ? <Ball n={Number(b.select)} size={44} /> : <span className="w-11 h-11 rounded-xl flex items-center justify-center font-bold text-white text-sm" style={{ background: b.select === "big" || b.select === "small" ? selColor(b.select) : BALL_HEX[b.select]![1] }}>{selLabel(b.select)}</span>}
                   <div className="flex-1 text-left">
-                    <div className="text-xs font-bold">{b.period}</div>
+                    <div className="text-xs font-bold">{b.period} <span className="font-medium" style={{ color: C.text2 }}>· {modeOf(b.mode).label}</span></div>
                     <div className="text-[10px]" style={{ color: C.text2 }}>{b.time}</div>
                   </div>
                   <div className="text-right">
