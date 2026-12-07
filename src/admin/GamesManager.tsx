@@ -39,6 +39,8 @@ export default function GamesManager() {
       p_pin: "19102010"
     });
   };
+  
+  const section = GAME_SECTIONS.find((s) => s.id === categoryId) ?? null;
 
   // ---------- step 1: categories ----------
   if (!section) {
