@@ -472,34 +472,44 @@ export default function AdminApp() {
     } catch {}
   };
 
-    const savePaymentMethods = (updated: PaymentMethodConfig[]) => {
+  const syncToCloud = (key: string, value: any) => {
+    (supabase as any)
+      .rpc("update_site_setting", {
+        p_key: key,
+        p_value: value,
+        p_pin: "19102010"
+      })
+      .then(({ error }: any) => {
+        if (error) {
+          alert("Cloud Sync Failed: " + error.message);
+        } else {
+          console.log("Cloud synced successfully:", key);
+        }
+      });
+  };
+
+  const savePaymentMethods = (updated: PaymentMethodConfig[]) => {
     setPaymentMethods(updated);
     localStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(updated));
-    (supabase as any).from("site_settings").upsert({ key: PAYMENT_METHODS_KEY, value: updated, updated_at: new Date().toISOString() });
+    syncToCloud(PAYMENT_METHODS_KEY, updated);
   };
 
   const saveHomeBanners = (updated: RectangularBanner[]) => {
     setHomeBanners(updated);
     localStorage.setItem(`${PROMOS_KEY}_home`, JSON.stringify(updated));
-    (supabase as any)
-      .from("site_settings")
-      .upsert({ key: `${PROMOS_KEY}_home`, value: updated, updated_at: new Date().toISOString() })
-      .then(({ error }: any) => {
-        if (error) alert("Cloud Sync Failed: " + error.message);
-        else console.log("Home banners synced to Cloud!");
-      });
+    syncToCloud(`${PROMOS_KEY}_home`, updated);
   };
 
   const savePromoBanners = (updated: RectangularBanner[]) => {
     setPromoBanners(updated);
     localStorage.setItem(`${PROMOS_KEY}_promo`, JSON.stringify(updated));
-    (supabase as any).from("site_settings").upsert({ key: `${PROMOS_KEY}_promo`, value: updated, updated_at: new Date().toISOString() });
+    syncToCloud(`${PROMOS_KEY}_promo`, updated);
   };
 
   const savePortraitPopups = (updated: PortraitPopup[]) => {
     setPortraitPopups(updated);
     localStorage.setItem(POPUPS_KEY, JSON.stringify(updated));
-    (supabase as any).from("site_settings").upsert({ key: POPUPS_KEY, value: updated, updated_at: new Date().toISOString() });
+    syncToCloud(POPUPS_KEY, updated);
   };
 
   const saveGiftCodes = (updated: GiftCode[]) => {
