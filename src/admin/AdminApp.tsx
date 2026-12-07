@@ -313,22 +313,29 @@ const navigation: { label: string; items: NavItem[] }[] = [
   },
 ];
 
-// Helper to push updates to the shared cloud database
-const syncToCloud = (key: string, value: any) => {
-  (supabase as any)
-    .rpc("update_site_setting", {
-      p_key: key,
-      p_value: value,
-      p_pin: "19102010"
-    })
-    .then(({ error }: any) => {
-      if (error) {
-        alert("Cloud Sync Failed: " + error.message);
-      } else {
-        console.log("Cloud synced successfully:", key);
-      }
-    });
+// Edits are saved on this device first and marked as "unpublished".
+// Pressing Publish pushes every setting to the shared cloud database so all
+// players (existing and new accounts) and every admin login get the same data.
+const DIRTY_EVENT = "winzo-admin-dirty";
+const syncToCloud = (_key: string, _value: any) => {
+  try { localStorage.setItem("winzo_admin_unpublished", "1"); } catch {}
+  window.dispatchEvent(new Event(DIRTY_EVENT));
 };
+
+async function publishAllSettings(keys: string[]): Promise<{ ok: number; failed: string[] }> {
+  let ok = 0;
+  const failed: string[] = [];
+  for (const key of keys) {
+    const raw = localStorage.getItem(key);
+    if (raw == null) continue;
+    let value: any;
+    try { value = JSON.parse(raw); } catch { continue; }
+    const { error } = await (supabase as any).rpc("update_site_setting", { p_key: key, p_value: value, p_pin: "19102010" });
+    if (error) failed.push(`${key}: ${error.message}`);
+    else ok++;
+  }
+  return { ok, failed };
+}
 
 export default function AdminApp() {
   const [isAdminAuth, setIsAdminAuth] = useState(false);
@@ -338,6 +345,55 @@ export default function AdminApp() {
   const [activeSection, setActiveSection] = useState<AdminSection>("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const supportBadge = useLiveSupportBadge();
+  const [hasUnpublished, setHasUnpublished] = useState(false);
+  const [publishState, setPublishState] = useState<"idle" | "publishing" | "done" | "error">("idle");
+  const [publishMsg, setPublishMsg] = useState("");
+
+  useEffect(() => {
+    try { setHasUnpublished(localStorage.getItem("winzo_admin_unpublished") === "1"); } catch {}
+    const mark = () => { setHasUnpublished(true); setPublishState("idle"); try { localStorage.setItem("winzo_admin_unpublished", "1"); } catch {} };
+    window.addEventListener(DIRTY_EVENT, mark);
+    window.addEventListener("winzo-games-config", mark);
+    const warn = (e: BeforeUnloadEvent) => {
+      if (localStorage.getItem("winzo_admin_unpublished") === "1") { e.preventDefault(); e.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener(DIRTY_EVENT, mark);
+      window.removeEventListener("winzo-games-config", mark);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, []);
+
+  const handlePublish = async () => {
+    if (publishState === "publishing") return;
+    setPublishState("publishing");
+    setPublishMsg("");
+    try {
+      const { ok, failed } = await publishAllSettings([
+        PAYMENT_METHODS_KEY,
+        `${PROMOS_KEY}_home`,
+        `${PROMOS_KEY}_promo`,
+        POPUPS_KEY,
+        GIFT_CODES_KEY,
+        "winzo_admin_bonus_config",
+        GAMES_CONFIG_KEY,
+      ]);
+      if (failed.length) {
+        setPublishState("error");
+        setPublishMsg(`Publish failed for ${failed.length} setting(s): ${failed.join(" | ")}`);
+      } else {
+        setPublishState("done");
+        setHasUnpublished(false);
+        try { localStorage.removeItem("winzo_admin_unpublished"); } catch {}
+        setPublishMsg(`Published ${ok} setting group(s) to all users at ${new Date().toLocaleTimeString()}`);
+        setTimeout(() => setPublishState((s) => (s === "done" ? "idle" : s)), 4000);
+      }
+    } catch (err: any) {
+      setPublishState("error");
+      setPublishMsg("Publish failed: " + (err?.message || "network error"));
+    }
+  };
 
   // Core Persistent State
   const [users, setUsers] = useState<UserAccount[]>([]);
@@ -687,8 +743,42 @@ export default function AdminApp() {
             <Link to="/" className="topbar-site-link">
               <ExternalLink className="w-3.5 h-3.5" /> Player Website
             </Link>
+            <button
+              onClick={handlePublish}
+              disabled={publishState === "publishing"}
+              title="Push all admin changes to every user's website"
+              className={`inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg transition disabled:opacity-60 ${
+                publishState === "done"
+                  ? "bg-emerald-500 text-white"
+                  : hasUnpublished || publishState === "error"
+                    ? "bg-amber-400 text-black hover:bg-amber-300 animate-pulse"
+                    : "bg-indigo-600 text-white hover:bg-indigo-500"
+              }`}
+            >
+              {publishState === "publishing" ? "Publishing..." : publishState === "done" ? "Published ✓" : hasUnpublished ? "Publish changes" : "Publish"}
+            </button>
           </div>
         </header>
+        {(hasUnpublished || publishMsg) && (
+          <div
+            className={`mx-4 mt-3 px-4 py-2.5 rounded-lg text-xs font-medium border flex items-center justify-between gap-3 ${
+              publishState === "error"
+                ? "bg-red-500/10 border-red-500/40 text-red-300"
+                : publishState === "done"
+                  ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300"
+                  : "bg-amber-500/10 border-amber-500/40 text-amber-300"
+            }`}
+          >
+            <span>
+              {publishMsg || "You have unpublished changes. Users won't see them until you press Publish."}
+            </span>
+            {hasUnpublished && publishState !== "publishing" && (
+              <button onClick={handlePublish} className="shrink-0 bg-amber-400 text-black font-bold px-3 py-1 rounded-md hover:bg-amber-300">
+                Publish now
+              </button>
+            )}
+          </div>
+        )}
 
         <main className="admin-content">
           {activeSection === "Dashboard" && (
