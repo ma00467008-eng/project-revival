@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Edit3, EyeOff, Search, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,9 +33,12 @@ export default function GamesManager() {
     if (ov) next[id] = ov; else delete next[id];
     setOverrides(next);
     writeGameOverrides(next);
+    (supabase as any).rpc("update_site_setting", {
+      p_key: GAMES_CONFIG_KEY,
+      p_value: next,
+      p_pin: "19102010"
+    });
   };
-
-  const section = GAME_SECTIONS.find((s) => s.id === categoryId) ?? null;
 
   // ---------- step 1: categories ----------
   if (!section) {
