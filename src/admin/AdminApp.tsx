@@ -481,7 +481,13 @@ export default function AdminApp() {
   const saveHomeBanners = (updated: RectangularBanner[]) => {
     setHomeBanners(updated);
     localStorage.setItem(`${PROMOS_KEY}_home`, JSON.stringify(updated));
-    (supabase as any).from("site_settings").upsert({ key: `${PROMOS_KEY}_home`, value: updated, updated_at: new Date().toISOString() });
+    (supabase as any)
+      .from("site_settings")
+      .upsert({ key: `${PROMOS_KEY}_home`, value: updated, updated_at: new Date().toISOString() })
+      .then(({ error }: any) => {
+        if (error) alert("Cloud Sync Failed: " + error.message);
+        else console.log("Home banners synced to Cloud!");
+      });
   };
 
   const savePromoBanners = (updated: RectangularBanner[]) => {
