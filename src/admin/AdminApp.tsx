@@ -339,9 +339,17 @@ export default function AdminApp() {
   const [testPopupIndex, setTestPopupIndex] = useState<number | null>(null);
 
   // Initialize from LocalStorage or Defaults
+  // If the admin account is already signed in on the website, open the panel directly
   useEffect(() => {
     try {
-      // Admin must always sign in with the admin password (no auto sign-in from the player login)
+      const saved = JSON.parse(localStorage.getItem("winzo_user") || "null");
+      const phone = String(saved?.phone || "").replace(/\D/g, "");
+      if (phone === ADMIN_PHONE || phone === ADMIN_PHONE.slice(1)) setIsAdminAuth(true);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
 
       const storedAccounts = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
       const userList: UserAccount[] = Object.entries(storedAccounts).map(([phone, data]: [string, any], idx) => ({
