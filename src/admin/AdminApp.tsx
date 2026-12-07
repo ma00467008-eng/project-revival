@@ -337,6 +337,93 @@ async function publishAllSettings(keys: string[]): Promise<{ ok: number; failed:
   return { ok, failed };
 }
 
+
+// ================================================================== //
+// ACTION PIN – required for money actions (credit / deduct, deposit   //
+// and withdrawal approve / reject). Only a hash is kept here; the     //
+// PIN itself is never displayed.                                      //
+// ================================================================== //
+const ACTION_PIN_HASH = "3a9713cec69559922c811e51024fbb9710d93d1aac1e5d6deec5013b308d48b6";
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+type PinRequest = { label: string; resolve: (ok: boolean) => void };
+let openPinDialog: ((req: PinRequest) => void) | null = null;
+/** Ask the admin for the action PIN. Resolves true only when the PIN is correct. */
+function requireActionPin(label: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!openPinDialog) return resolve(false);
+    openPinDialog({ label, resolve });
+  });
+}
+/** Runs `fn` only after the correct PIN is entered. */
+async function withPin(label: string, fn: () => void) {
+  if (await requireActionPin(label)) fn();
+}
+
+function ActionPinHost() {
+  const [req, setReq] = useState<PinRequest | null>(null);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [tries, setTries] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState(0);
+
+  useEffect(() => {
+    openPinDialog = (r) => { setReq(r); setPin(""); setError(""); };
+    return () => { openPinDialog = null; };
+  }, []);
+
+  if (!req) return null;
+
+  const close = (ok: boolean) => { req.resolve(ok); setReq(null); setPin(""); setError(""); };
+  const submit = async () => {
+    if (Date.now() < lockedUntil) {
+      setError(`Too many wrong attempts. Try again in ${Math.ceil((lockedUntil - Date.now()) / 1000)}s.`);
+      return;
+    }
+    if (!pin) return setError("Enter the PIN.");
+    setBusy(true);
+    const ok = (await sha256Hex(pin)) === ACTION_PIN_HASH;
+    setBusy(false);
+    if (ok) { setTries(0); close(true); return; }
+    const n = tries + 1;
+    setTries(n);
+    setPin("");
+    if (n >= 5) { setLockedUntil(Date.now() + 60_000); setTries(0); setError("Too many wrong attempts. Locked for 60 seconds."); }
+    else setError(`Wrong PIN. ${5 - n} attempt${5 - n === 1 ? "" : "s"} left.`);
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-[#11182a] border border-[#263047] rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-white text-base flex items-center gap-2"><Lock className="w-5 h-5 text-[#21d9cc]" /> Security PIN required</h3>
+          <button onClick={() => close(false)} className="text-[#8290aa] hover:text-white"><X className="w-5 h-5" /></button>
+        </div>
+        <p className="mt-1.5 text-xs text-[#8290aa]">Enter your admin PIN to confirm: <span className="text-white font-semibold">{req.label}</span></p>
+        <input
+          autoFocus
+          type="password"
+          inputMode="numeric"
+          autoComplete="off"
+          value={pin}
+          onChange={(e) => { setPin(e.target.value.replace(/\D/g, "").slice(0, 12)); setError(""); }}
+          onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+          placeholder="••••••••"
+          className="mt-4 w-full bg-[#17223b] border border-[#263047] rounded-xl px-3 py-2.5 text-center tracking-[0.4em] text-lg text-white focus:outline-none focus:border-[#21d9cc]"
+        />
+        {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
+        <div className="mt-4 flex gap-2">
+          <button onClick={() => close(false)} className="flex-1 py-2.5 rounded-xl border border-[#263047] text-sm text-[#8290aa] hover:text-white">Cancel</button>
+          <button onClick={submit} disabled={busy} className="flex-1 py-2.5 rounded-xl bg-[#21d9cc] text-[#0b1020] text-sm font-bold disabled:opacity-60">{busy ? "Checking…" : "Confirm"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminApp() {
   const [isAdminAuth, setIsAdminAuth] = useState(false);
   const [loginPhone, setLoginPhone] = useState("");
@@ -669,6 +756,7 @@ export default function AdminApp() {
 
   return (
     <div className="admin-layout">
+      <ActionPinHost />
       {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
 
       {/* Sidebar */}
@@ -1290,13 +1378,13 @@ function UserDetailModal({
             </div>
             <div className="flex gap-2 pt-1">
               <Button
-                onClick={handleAddBalance}
+                onClick={() => withPin(`Credit Rs ${adjustAmount || 0} to ${currentUser.phone}`, handleAddBalance)}
                 className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-1.5 rounded-lg"
               >
                 <PlusCircle className="w-4 h-4 mr-1" /> Add Balance (+)
               </Button>
               <Button
-                onClick={handleDeductBalance}
+                onClick={() => withPin(`Deduct Rs ${adjustAmount || 0} from ${currentUser.phone}`, handleDeductBalance)}
                 className="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs py-1.5 rounded-lg"
               >
                 <MinusCircle className="w-4 h-4 mr-1" /> Deduct Balance (-)
@@ -1519,14 +1607,14 @@ function DepositsManagerView({
                     {d.status === "Pending" ? (
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
-                          onClick={() => handleApprove(d)}
+                          onClick={() => withPin(`Approve deposit ${d.id} (Rs ${d.amount.toLocaleString()})`, () => handleApprove(d))}
                           size="sm"
                           className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
                           Approve
                         </Button>
                         <Button
-                          onClick={() => handleReject(d)}
+                          onClick={() => withPin(`Reject deposit ${d.id}`, () => handleReject(d))}
                           size="sm"
                           className="bg-rose-600 hover:bg-rose-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
@@ -1687,7 +1775,7 @@ function WithdrawalsManagerView({
                     {w.status === "Pending" ? (
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
-                          onClick={() => handleApprove(w)}
+                          onClick={() => withPin(`Approve withdrawal ${w.id} (Rs ${w.amount.toLocaleString()})`, () => handleApprove(w))}
                           size="sm"
                           className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
@@ -1735,7 +1823,7 @@ function WithdrawalsManagerView({
           defaultReason={wagerFor.mode === "reject" ? (flagged(wagerFor.order) ? "Cross / double betting detected" : "Betting requirement not met") : ""}
           onClose={() => setWagerFor(null)}
           onConfirm={(amount, reason) => {
-            if (wagerFor.mode === "reject") handleReject(wagerFor.order, reason, amount);
+            if (wagerFor.mode === "reject") { const o = wagerFor.order; withPin(`Reject withdrawal ${o.id} (Rs ${o.amount.toLocaleString()})`, () => handleReject(o, reason, amount)); }
             else handleAddWager(wagerFor.order, amount, reason);
             setWagerFor(null);
           }}
