@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsPage } from "@/components/SettingsPage";
@@ -3669,12 +3670,29 @@ export function WinzoApp() {
     setLoginPopups(pops);
     return pops;
   };
-  useEffect(() => {
+   useEffect(() => {
     loadAdminContent();
+
+    // Fetch latest shared banners & popups from Cloud
+    (supabase as any)
+      .from("site_settings")
+      .select("*")
+      .then(({ data }: any) => {
+        if (data && Array.isArray(data)) {
+          data.forEach((row: any) => {
+            try {
+              localStorage.setItem(row.key, JSON.stringify(row.value));
+            } catch {}
+          });
+          loadAdminContent();
+        }
+      });
+
     const onStorage = (e: StorageEvent) => { if (e.key?.startsWith("winzo_admin_")) loadAdminContent(); };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+
   const [selectedCategory, _setSelectedCategory] = useState("popular");
   const [slotVendor, _setSlotVendor] = useState("ALL");
 
