@@ -264,19 +264,29 @@ const BLOCK_KEY = (k: ModeKey) => `winzo_trx_blocks_${k}`;
 const BET_KEY = "winzo_trx_user_bets";
 
 function loadHistory(k: ModeKey): DrawRow[] {
-  try { return JSON.parse(localStorage.getItem(FEED_KEY(k)) || "[]"); } catch { return []; }
+  try {
+    const v = JSON.parse(localStorage.getItem(FEED_KEY(k)) || "[]");
+    if (!Array.isArray(v)) return [];
+    return v.filter((r) => r && typeof r.id === "string" && typeof r.n === "number");
+  } catch { return []; }
 }
 function saveHistory(k: ModeKey, rows: DrawRow[]) {
   try { localStorage.setItem(FEED_KEY(k), JSON.stringify(rows.slice(0, 100))); } catch {}
 }
 function loadBlocks(k: ModeKey): Record<string, TrxBlockMeta> {
-  try { return JSON.parse(localStorage.getItem(BLOCK_KEY(k)) || "{}"); } catch { return {}; }
+  try {
+    const v = JSON.parse(localStorage.getItem(BLOCK_KEY(k)) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
 }
 function saveBlocks(k: ModeKey, map: Record<string, TrxBlockMeta>) {
   try { localStorage.setItem(BLOCK_KEY(k), JSON.stringify(map)); } catch {}
 }
 function loadBets(): BetRecord[] {
-  try { return JSON.parse(localStorage.getItem(BET_KEY) || "[]"); } catch { return []; }
+  try {
+    const v = JSON.parse(localStorage.getItem(BET_KEY) || "[]");
+    return Array.isArray(v) ? v.filter((b) => b && typeof b.betId === "string" && typeof b.mode === "string") : [];
+  } catch { return []; }
 }
 function saveBets(list: BetRecord[]) {
   try { localStorage.setItem(BET_KEY, JSON.stringify(list.slice(0, 200))); } catch {}
@@ -476,7 +486,7 @@ export default function TrxWinGoGame({
     const latest = history[0];
     if (!latest) return ["0", "0", "0", "0", "0"];
     const blk = loadBlocks(modeKey)[latest.id];
-    const fullHash = blk?.hash || fallbackBlock(latest.id, mode).hash;
+    const fullHash = String(blk?.hash || fallbackBlock(latest.id, mode).hash);
     const clean = fullHash.replace(/[^0-9a-fA-F]/g, "").toUpperCase();
     const tail5 = clean.slice(-5).padStart(5, "0").split("");
     return tail5;
@@ -883,7 +893,7 @@ export default function TrxWinGoGame({
             </div>
             {rows.map((h) => {
               const blk = loadBlocks(mode.key)[h.id] || fallbackBlock(h.id, mode);
-              const hashTail = blk.hash.slice(-4);
+              const hashTail = String(blk.hash || "").slice(-4);
               return (
                 <button
                   key={h.id}
