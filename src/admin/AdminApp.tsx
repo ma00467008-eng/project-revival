@@ -85,7 +85,6 @@ import {
 
 const ADMIN_PHONE = "03457795157";
 const ADMIN_PASS = "1A,shadow";
-const QR_SECURITY_KEY = "19102010";
 
 const ACCOUNTS_KEY = "winzo_accounts";
 const DEPOSITS_KEY = "winzo_admin_deposits";
@@ -343,7 +342,7 @@ async function publishAllSettings(keys: string[]): Promise<{ ok: number; failed:
 // and withdrawal approve / reject). Only a hash is kept here; the     //
 // PIN itself is never displayed.                                      //
 // ================================================================== //
-const ACTION_PIN_HASH = "3a9713cec69559922c811e51024fbb9710d93d1aac1e5d6deec5013b308d48b6";
+const ACTION_PIN_HASH = "e7faa8b075ab5b412691a8b097ebfee4bb5fd87c448bfffc35ed519a449702ce";
 async function sha256Hex(text: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -429,7 +428,15 @@ export default function AdminApp() {
   const [loginPhone, setLoginPhone] = useState("");
   const [loginPass, setLoginPass] = useState("");
   const [loginError, setLoginError] = useState("");
-  const [activeSection, setActiveSection] = useState<AdminSection>("Dashboard");
+  const [activeSection, setActiveSectionRaw] = useState<AdminSection>("Dashboard");
+  // Deposits & Withdrawals pages open only after the security PIN
+  const setActiveSection = (s: AdminSection) => {
+    if ((s === "Deposits" || s === "Withdrawals") && s !== activeSection) {
+      withPin(`Open ${s}`, () => setActiveSectionRaw(s));
+      return;
+    }
+    setActiveSectionRaw(s);
+  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const supportBadge = useLiveSupportBadge();
   const [hasUnpublished, setHasUnpublished] = useState(false);
@@ -2133,8 +2140,8 @@ function PaymentMethodsView({
   const [pinInput, setPinInput] = useState("");
   const [pinError, setPinError] = useState("");
 
-  const handleVerifyPin = () => {
-    if (pinInput === QR_SECURITY_KEY) {
+  const handleVerifyPin = async () => {
+    if ((await sha256Hex(pinInput)) === ACTION_PIN_HASH) {
       setEditingMethod(securityPinPrompt);
       setSecurityPinPrompt(null);
       setPinInput("");
