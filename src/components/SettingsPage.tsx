@@ -101,7 +101,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 export function SettingsPage({
-  phone, profile, avatars, onUpdateProfile, getPassword, setPassword, onContactSupport, toast, onClose,
+  phone, profile, avatars, onUpdateProfile, getPassword, setPassword, changePassword: changePasswordOnServer, onContactSupport, toast, onClose,
 }: {
   phone: string;
   profile: Profile;
@@ -109,6 +109,7 @@ export function SettingsPage({
   onUpdateProfile: (p: Partial<Profile>) => void;
   getPassword: (phone: string) => string | null; // null = no such account
   setPassword: (phone: string, pw: string) => void;
+  changePassword?: (current: string, next: string) => Promise<string | null>; // returns an error message or null
   onContactSupport: () => void;
   toast: (m: string) => void;
   onClose: () => void;
@@ -158,13 +159,16 @@ export function SettingsPage({
     toast("Nickname updated");
   };
 
-  const changePassword = () => {
+  const changePassword = async () => {
     if (!curPw) return toast("Please enter your current password");
-    if (getPassword(phone) !== curPw) return toast("Current password is incorrect");
+    if (!changePasswordOnServer && getPassword(phone) !== curPw) return toast("Current password is incorrect");
     const err = validNewPw(newPw, newPw2);
     if (err) return toast(err);
     if (newPw === curPw) return toast("New password must be different");
-    setPassword(phone, newPw);
+    if (changePasswordOnServer) {
+      const e = await changePasswordOnServer(curPw, newPw);
+      if (e) return toast(e);
+    } else setPassword(phone, newPw);
     setCurPw(""); setNewPw(""); setNewPw2("");
     toast("Password updated");
   };
