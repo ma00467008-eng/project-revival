@@ -5,6 +5,7 @@ import { SettingsPage } from "@/components/SettingsPage";
 import { SupportCenter } from "@/components/SupportCenter";
 import WinGoGame from "@/components/WinGoGame";
 import TrxWinGoGame from "@/components/TrxWinGoGame";
+import K3Game from "@/components/K3Game";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
@@ -5438,6 +5439,26 @@ export function WinzoApp() {
           onToast={triggerToast}
         />
       )}
+
+      {activeGame?.id === "k3-lottery" && user && (
+  <K3Game
+    phone={user.phone}
+    balance={user.balance}
+    onClose={() => setActiveGame(null)}
+    onAdjustBalance={(delta) => {
+      try {
+        const cur = JSON.parse(localStorage.getItem("winzo_user") || "null");
+        if (!cur) return;
+        saveUser({ ...cur, balance: Math.round((Number(cur.balance) + delta) * 100) / 100 });
+      } catch {}
+    }}
+    onRecordBet={(amount, meta) => (activeGame ? addBet(activeGame, amount, { round: meta.round, pick: meta.pick }) : undefined)}
+    onSettleBet={(id, won, win) => settleBet(id, won, win)}
+    onDeposit={() => { setActiveGame(null); setShowDepositModal(true); }}
+    onWithdraw={() => { setActiveGame(null); setShowWithdrawModal(true); }}
+    onToast={triggerToast}
+  />
+)}
 
       {/* ============================================================== */}
       {/* 7. PLAYABLE AVIATOR CRASH                                      */}
