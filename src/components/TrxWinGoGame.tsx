@@ -261,7 +261,10 @@ type BetRecord = {
 
 const FEED_KEY = (k: ModeKey) => `winzo_trx_feed_${k}`;
 const BLOCK_KEY = (k: ModeKey) => `winzo_trx_blocks_${k}`;
-const BET_KEY = "winzo_trx_user_bets";
+const LEGACY_BET_KEY = "winzo_trx_user_bets";
+const BET_KEY = (phone: string) => `winzo_trx_bets_${phone || "guest"}`;
+const HISTORY_MAX = 500; // 50 pages x 10 results
+const BETS_MAX = 5000;
 
 function loadHistory(k: ModeKey): DrawRow[] {
   try {
@@ -271,7 +274,7 @@ function loadHistory(k: ModeKey): DrawRow[] {
   } catch { return []; }
 }
 function saveHistory(k: ModeKey, rows: DrawRow[]) {
-  try { localStorage.setItem(FEED_KEY(k), JSON.stringify(rows.slice(0, 100))); } catch {}
+  try { localStorage.setItem(FEED_KEY(k), JSON.stringify(rows.slice(0, HISTORY_MAX))); } catch {}
 }
 function loadBlocks(k: ModeKey): Record<string, TrxBlockMeta> {
   try {
@@ -282,14 +285,64 @@ function loadBlocks(k: ModeKey): Record<string, TrxBlockMeta> {
 function saveBlocks(k: ModeKey, map: Record<string, TrxBlockMeta>) {
   try { localStorage.setItem(BLOCK_KEY(k), JSON.stringify(map)); } catch {}
 }
-function loadBets(): BetRecord[] {
+const validBet = (b: any) => b && typeof b.betId === "string" && typeof b.mode === "string";
+function loadBets(phone: string): BetRecord[] {
   try {
-    const v = JSON.parse(localStorage.getItem(BET_KEY) || "[]");
-    return Array.isArray(v) ? v.filter((b) => b && typeof b.betId === "string" && typeof b.mode === "string") : [];
+    let raw = localStorage.getItem(BET_KEY(phone));
+    if (raw === null) {
+      // one-time move of bets saved before history was kept per player
+      raw = localStorage.getItem(LEGACY_BET_KEY) || "[]";
+      localStorage.setItem(BET_KEY(phone), raw);
+      localStorage.removeItem(LEGACY_BET_KEY);
+    }
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter(validBet) : [];
   } catch { return []; }
 }
-function saveBets(list: BetRecord[]) {
-  try { localStorage.setItem(BET_KEY, JSON.stringify(list.slice(0, 200))); } catch {}
+function saveBets(phone: string, list: BetRecord[]) {
+  try { localStorage.setItem(BET_KEY(phone), JSON.stringify(list.slice(0, BETS_MAX))); }
+  catch { try { localStorage.setItem(BET_KEY(phone), JSON.stringify(list.slice(0, 1000))); } catch {} }
+}
+// keep every result we have seen (newest first), not just the latest 10 from the feed
+function mergeHistory(k: ModeKey, fresh: DrawRow[]): DrawRow[] {
+  const map = new Map(loadHistory(k).map((r) => [r.id, r]));
+  for (const r of fresh) map.set(r.id, r);
+  const rows = [...map.values()].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)).slice(0, HISTORY_MAX);
+  saveHistory(k, rows);
+  return rows;
+}
+async function fetchModeFeed(k: ModeKey): Promise<DrawRow[] | null> {
+  const feedModeCode = k === "1m" ? "1M" : k === "3m" ? "3M" : k === "5m" ? "5M" : "10M";
+  try {
+    const res = await fetch(`https://draw.ar-lottery01.com/TrxWinGo/TrxWinGo_${feedModeCode}/GetHistoryIssuePage.json?_t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = data?.data?.list;
+    if (!Array.isArray(list) || !list.length) return null;
+    const rows: DrawRow[] = [];
+    const blocks = loadBlocks(k);
+    for (const it of list) {
+      const id = String(it.issueNumber || it.issue);
+      const n = Number(it.number);
+      if (!isNaN(n)) {
+        rows.push({ id, n });
+        blocks[id] = {
+          id,
+          n,
+          blockNumber: Number(it.blockNumber || it.blockId || 0),
+          blockTime: String(it.blockTimestamp || it.time || ""),
+          hash: String(it.blockId || it.hash || `0000000004...${n}`),
+        };
+      }
+    }
+    if (!rows.length) return null;
+    // keep block details only for results still in the history
+    const merged = mergeHistory(k, rows);
+    const keep: Record<string, TrxBlockMeta> = {};
+    for (const r of merged) if (blocks[r.id]) keep[r.id] = blocks[r.id]!;
+    saveBlocks(k, keep);
+    return merged;
+  } catch { return null; }
 }
 
 const money = (n: number) => n.toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -326,7 +379,9 @@ export default function TrxWinGoGame({
   const [tab, setTab] = useState<"history" | "chart" | "mine">("history");
   const [page, setPage] = useState(1);
   const [history, setHistory] = useState<DrawRow[]>(() => loadHistory(modeKey));
-  const [bets, setBets] = useState<BetRecord[]>(loadBets);
+  const [bets, setBets] = useState<BetRecord[]>(() => loadBets(phone));
+  const [minePage, setMinePage] = useState(1);
+  const [feedVer, setFeedVer] = useState(0);
   const [blockView, setBlockView] = useState<TrxBlockMeta | null>(null);
 
   // Betting sheet state
@@ -359,38 +414,17 @@ export default function TrxWinGoGame({
 
   // Public TRX draw feed fetcher
   const fetchFeed = useCallback(async () => {
-    const feedModeCode = modeKey === "1m" ? "1M" : modeKey === "3m" ? "3M" : modeKey === "5m" ? "5M" : "10M";
-    const url = `https://draw.ar-lottery01.com/TrxWinGo/TrxWinGo_${feedModeCode}/GetHistoryIssuePage.json?_t=${Date.now()}`;
-    try {
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      const list = data?.data?.list;
-      if (Array.isArray(list) && list.length > 0) {
-        const rows: DrawRow[] = [];
-        const blocks = loadBlocks(modeKey);
-        for (const it of list) {
-          const id = String(it.issueNumber || it.issue);
-          const n = Number(it.number);
-          if (!isNaN(n)) {
-            rows.push({ id, n });
-            blocks[id] = {
-              id,
-              n,
-              blockNumber: Number(it.blockNumber || it.blockId || 0),
-              blockTime: String(it.blockTimestamp || it.time || ""),
-              hash: String(it.blockId || it.hash || `0000000004...${n}`),
-            };
-          }
-        }
-        if (rows.length > 0) {
-          saveHistory(modeKey, rows);
-          saveBlocks(modeKey, blocks);
-          setHistory(rows);
-        }
-      }
-    } catch {}
+    const rows = await fetchModeFeed(modeKey);
+    if (rows) setHistory(rows);
   }, [modeKey]);
+
+  // also collect the other modes' results, so their history grows and older bets get settled
+  useEffect(() => {
+    let off = false;
+    Promise.all(TRX_WINGO_MODES.filter((m) => m.key !== modeKey).map((m) => fetchModeFeed(m.key))).then(() => { if (!off) setFeedVer((v) => v + 1); });
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     fetchFeed();
@@ -418,17 +452,23 @@ export default function TrxWinGoGame({
   // Settle bets for finished periods
   const lastSettledRef = useRef<string>("");
   useEffect(() => {
-    if (history.length === 0) return;
     const historyMap = new Map<string, number>();
     for (const h of history) historyMap.set(h.id, h.n);
+    const others = new Map<ModeKey, Map<string, number>>();
+    const mapOf = (m: ModeKey) => {
+      if (m === modeKey) return historyMap;
+      let x = others.get(m);
+      if (!x) { x = new Map(loadHistory(m).map((h) => [h.id, h.n])); others.set(m, x); }
+      return x;
+    };
 
     setBets((prev) => {
       let changed = false;
       let latestSettled: { won: boolean; result: number; total: number; period: string; label: string } | null = null;
 
       const next = prev.map((b) => {
-        if (b.settled || b.mode !== modeKey) return b;
-        const res = historyMap.get(b.period);
+        if (b.settled) return b;
+        const res = mapOf(b.mode).get(b.period);
         if (res === undefined) return b;
 
         changed = true;
@@ -441,7 +481,7 @@ export default function TrxWinGoGame({
         }
         if (onSettleBet) onSettleBet(b.betId, won, payout);
 
-        if (b.period !== lastSettledRef.current) {
+        if (b.mode === modeKey && b.period !== lastSettledRef.current) {
           latestSettled = {
             won,
             result: res,
@@ -454,7 +494,7 @@ export default function TrxWinGoGame({
       });
 
       if (changed) {
-        saveBets(next);
+        saveBets(phone, next);
         if (latestSettled) {
           const s = latestSettled as { won: boolean; result: number; total: number; period: string; label: string };
           lastSettledRef.current = s.period;
@@ -463,7 +503,7 @@ export default function TrxWinGoGame({
       }
       return changed ? next : prev;
     });
-  }, [history, modeKey, mode.short, onAdjustBalance, onSettleBet, sound]);
+  }, [history, feedVer, phone, modeKey, mode.short, onAdjustBalance, onSettleBet, sound]);
 
   // Auto-close win/loss popup after 3 seconds
   useEffect(() => {
@@ -540,7 +580,7 @@ export default function TrxWinGoGame({
 
     setBets((prev) => {
       const next = [rec, ...prev];
-      saveBets(next);
+      saveBets(phone, next);
       return next;
     });
 
@@ -561,11 +601,11 @@ export default function TrxWinGoGame({
     const start = (page - 1) * pageSize;
     return history.slice(start, start + pageSize);
   }, [history, page]);
-  const totalPages = Math.max(1, Math.ceil(history.length / pageSize));
+  const totalPages = Math.min(50, Math.max(1, Math.ceil(history.length / pageSize)));
 
-  const myRows = useMemo(() => {
-    return bets.filter((b) => b.mode === modeKey);
-  }, [bets, modeKey]);
+  const myRows = bets; // every bet in every mode, newest first
+  const mineTotal = Math.max(1, Math.ceil(myRows.length / pageSize));
+  const mineRows = myRows.slice((minePage - 1) * pageSize, minePage * pageSize);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto select-none" style={{ backgroundColor: C.bg, color: C.text }}>
@@ -978,11 +1018,11 @@ export default function TrxWinGoGame({
             {myRows.length === 0 ? (
               <div className="py-8 text-center text-xs" style={{ color: C.text3 }}>No TRX Win Go bets yet. Place a bet to see it here!</div>
             ) : (
-              myRows.map((b) => (
+              mineRows.map((b) => (
                 <div key={b.betId} className="rounded-xl p-3 border flex flex-col gap-1.5"
                   style={{ backgroundColor: C.card2, borderColor: C.border }}>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-white">{b.period}</span>
+                    <span className="font-bold text-white">{b.period} <span className="font-medium" style={{ color: C.text3 }}>· {modeOf(b.mode).label}</span></span>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold"
                       style={
                         !b.settled
@@ -1008,6 +1048,13 @@ export default function TrxWinGoGame({
                   )}
                 </div>
               ))
+            )}
+            {myRows.length > pageSize && (
+              <div className="flex items-center justify-between pt-2 text-xs" style={{ color: C.text2 }}>
+                <button disabled={minePage <= 1} onClick={() => setMinePage((p) => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-lg border disabled:opacity-40" style={{ borderColor: C.border, backgroundColor: C.card2 }}><ChevronLeft className="w-4 h-4 inline" /> Prev</button>
+                <span>{minePage} / {mineTotal}</span>
+                <button disabled={minePage >= mineTotal} onClick={() => setMinePage((p) => Math.min(mineTotal, p + 1))} className="px-3 py-1.5 rounded-lg border disabled:opacity-40" style={{ borderColor: C.border, backgroundColor: C.card2 }}>Next <ChevronRight className="w-4 h-4 inline" /></button>
+              </div>
             )}
           </div>
         )}
