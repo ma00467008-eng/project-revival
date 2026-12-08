@@ -14,13 +14,769 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      app_secrets: {
+        Row: {
+          key: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          value: string
+        }
+        Update: {
+          key?: string
+          value?: string
+        }
+        Relationships: []
+      }
+      bets: {
+        Row: {
+          amount: number
+          created_at: string
+          game: string
+          id: string
+          pick: string
+          player_id: string
+          round: string
+          settled_at: string | null
+          status: string
+          win: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          game: string
+          id: string
+          pick?: string
+          player_id: string
+          round?: string
+          settled_at?: string | null
+          status?: string
+          win?: number
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          game?: string
+          id?: string
+          pick?: string
+          player_id?: string
+          round?: string
+          settled_at?: string | null
+          status?: string
+          win?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bets_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bound_accounts: {
+        Row: {
+          account: string
+          created_at: string
+          id: number
+          method: string
+          name: string
+          player_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account: string
+          created_at?: string
+          id?: number
+          method: string
+          name: string
+          player_id: string
+        }
+        Update: {
+          account?: string
+          created_at?: string
+          id?: number
+          method?: string
+          name?: string
+          player_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bound_accounts_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      deposits: {
+        Row: {
+          amount: number
+          bonus: number
+          created_at: string
+          decided_at: string | null
+          first_bonus: number
+          id: string
+          method: string
+          player_id: string
+          proof: string
+          reason: string
+          sender_account: string
+          status: string
+          trx_id: string
+          wager_added: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          bonus?: number
+          created_at?: string
+          decided_at?: string | null
+          first_bonus?: number
+          id: string
+          method: string
+          player_id: string
+          proof?: string
+          reason?: string
+          sender_account?: string
+          status?: string
+          trx_id?: string
+          wager_added?: number
+        }
+        Update: {
+          amount?: number
+          bonus?: number
+          created_at?: string
+          decided_at?: string | null
+          first_bonus?: number
+          id?: string
+          method?: string
+          player_id?: string
+          proof?: string
+          reason?: string
+          sender_account?: string
+          status?: string
+          trx_id?: string
+          wager_added?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deposits_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gift_claims: {
+        Row: {
+          amount: number
+          code: string
+          created_at: string
+          player_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          code: string
+          created_at?: string
+          player_id: string
+        }
+        Update: {
+          amount?: number
+          code?: string
+          created_at?: string
+          player_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gift_claims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ledger: {
+        Row: {
+          amount: number
+          balance_after: number | null
+          created_at: string
+          detail: string
+          id: number
+          player_id: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          balance_after?: number | null
+          created_at?: string
+          detail?: string
+          id?: number
+          player_id: string
+          type: string
+        }
+        Update: {
+          amount?: number
+          balance_after?: number | null
+          created_at?: string
+          detail?: string
+          id?: number
+          player_id?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      loss_bonus_paid: {
+        Row: {
+          amount: number
+          day: string
+          player_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          day: string
+          player_id: string
+        }
+        Update: {
+          amount?: number
+          day?: string
+          player_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loss_bonus_paid_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pin_failures: {
+        Row: {
+          created_at: string
+          id: number
+          player_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          player_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          player_id?: string
+        }
+        Relationships: []
+      }
+      player_sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          player_id: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          player_id: string
+          token: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          player_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_sessions_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      players: {
+        Row: {
+          balance: number
+          created_at: string
+          deposit_count: number
+          deposit_restricted: boolean
+          id: string
+          invite: string
+          is_admin: boolean
+          last_login: string | null
+          notes: string
+          pass_hash: string
+          phone: string
+          suspended: boolean
+          total_deposit: number
+          total_withdraw: number
+          uid: string
+          vip: number
+          wager_done: number
+          wager_required: number
+          withdraw_restricted: boolean
+          _player_json: Json | null
+        }
+        ComputedFields: "_player_json"
+        Insert: {
+          balance?: number
+          created_at?: string
+          deposit_count?: number
+          deposit_restricted?: boolean
+          id?: string
+          invite?: string
+          is_admin?: boolean
+          last_login?: string | null
+          notes?: string
+          pass_hash: string
+          phone: string
+          suspended?: boolean
+          total_deposit?: number
+          total_withdraw?: number
+          uid: string
+          vip?: number
+          wager_done?: number
+          wager_required?: number
+          withdraw_restricted?: boolean
+        }
+        Update: {
+          balance?: number
+          created_at?: string
+          deposit_count?: number
+          deposit_restricted?: boolean
+          id?: string
+          invite?: string
+          is_admin?: boolean
+          last_login?: string | null
+          notes?: string
+          pass_hash?: string
+          phone?: string
+          suspended?: boolean
+          total_deposit?: number
+          total_withdraw?: number
+          uid?: string
+          vip?: number
+          wager_done?: number
+          wager_required?: number
+          withdraw_restricted?: boolean
+        }
+        Relationships: []
+      }
+      risk_incidents: {
+        Row: {
+          created_at: string
+          detail: string
+          game: string
+          id: number
+          player_id: string
+          round: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail: string
+          game: string
+          id?: number
+          player_id: string
+          round: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          detail?: string
+          game?: string
+          id?: number
+          player_id?: string
+          round?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "risk_incidents_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          value: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      wager_log: {
+        Row: {
+          amount: number
+          created_at: string
+          id: number
+          player_id: string
+          reason: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: number
+          player_id: string
+          reason?: string
+          source: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: number
+          player_id?: string
+          reason?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wager_log_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      withdrawals: {
+        Row: {
+          account_name: string
+          account_number: string
+          amount: number
+          created_at: string
+          decided_at: string | null
+          id: string
+          method: string
+          player_id: string
+          reason: string
+          risk_flag: boolean
+          status: string
+          wager_added: number
+        }
+        ComputedFields: never
+        Insert: {
+          account_name?: string
+          account_number?: string
+          amount: number
+          created_at?: string
+          decided_at?: string | null
+          id: string
+          method: string
+          player_id: string
+          reason?: string
+          risk_flag?: boolean
+          status?: string
+          wager_added?: number
+        }
+        Update: {
+          account_name?: string
+          account_number?: string
+          amount?: number
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          method?: string
+          player_id?: string
+          reason?: string
+          risk_flag?: boolean
+          status?: string
+          wager_added?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdrawals_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      _add_wager: {
+        Args: {
+          p_amount: number
+          p_player: string
+          p_reason: string
+          p_source: string
+        }
+        Returns: undefined
+      }
+      _admin: {
+        Args: { p_token: string }
+        Returns: {
+          balance: number
+          created_at: string
+          deposit_count: number
+          deposit_restricted: boolean
+          id: string
+          invite: string
+          is_admin: boolean
+          last_login: string | null
+          notes: string
+          pass_hash: string
+          phone: string
+          suspended: boolean
+          total_deposit: number
+          total_withdraw: number
+          uid: string
+          vip: number
+          wager_done: number
+          wager_required: number
+          withdraw_restricted: boolean
+        }
+        SetofOptions: {
+          from: "*"
+          to: "players"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _bonus_cfg: { Args: Record<PropertyKey, never>; Returns: Json }
+      _credit: {
+        Args: {
+          p_amount: number
+          p_detail: string
+          p_player: string
+          p_type: string
+        }
+        Returns: number
+      }
+      _new_session: { Args: { p_player: string }; Returns: string }
+      _pin_error: { Args: { p_admin: string; p_pin: string }; Returns: string }
+      _pk_today: { Args: Record<PropertyKey, never>; Returns: string }
+      _player_json: {
+        Args: {
+          p: Omit<
+            Database["public"]["Tables"]["players"]["Row"],
+            Database["public"]["Tables"]["players"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      _session: {
+        Args: { p_token: string }
+        Returns: {
+          balance: number
+          created_at: string
+          deposit_count: number
+          deposit_restricted: boolean
+          id: string
+          invite: string
+          is_admin: boolean
+          last_login: string | null
+          notes: string
+          pass_hash: string
+          phone: string
+          suspended: boolean
+          total_deposit: number
+          total_withdraw: number
+          uid: string
+          vip: number
+          wager_done: number
+          wager_required: number
+          withdraw_restricted: boolean
+        }
+        SetofOptions: {
+          from: "*"
+          to: "players"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      admin_add_wager: {
+        Args: {
+          p_amount: number
+          p_phone: string
+          p_reason: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      admin_adjust_balance: {
+        Args: {
+          p_delta: number
+          p_phone: string
+          p_pin: string
+          p_reason: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      admin_check_pin: {
+        Args: { p_pin: string; p_token: string }
+        Returns: Json
+      }
+      admin_clear_risk: {
+        Args: { p_phone: string; p_token: string }
+        Returns: Json
+      }
+      admin_clear_wager: {
+        Args: { p_phone: string; p_reason: string; p_token: string }
+        Returns: Json
+      }
+      admin_decide_deposit: {
+        Args: {
+          p_approve: boolean
+          p_id: string
+          p_pin: string
+          p_reason?: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      admin_decide_withdrawal: {
+        Args: {
+          p_approve: boolean
+          p_id: string
+          p_pin: string
+          p_reason?: string
+          p_token: string
+          p_wager?: number
+        }
+        Returns: Json
+      }
+      admin_deposit_proof: {
+        Args: { p_id: string; p_token: string }
+        Returns: Json
+      }
+      admin_deposits: { Args: { p_token: string }; Returns: Json }
+      admin_players: { Args: { p_token: string }; Returns: Json }
+      admin_update_player: {
+        Args: {
+          p_deposit_restricted: boolean
+          p_notes: string
+          p_phone: string
+          p_suspended: boolean
+          p_token: string
+          p_withdraw_restricted: boolean
+        }
+        Returns: Json
+      }
+      admin_withdrawals: { Args: { p_token: string }; Returns: Json }
+      player_accounts: { Args: { p_token: string }; Returns: Json }
+      player_bet: {
+        Args: {
+          p_amount: number
+          p_bet_id: string
+          p_game: string
+          p_pick?: string
+          p_round?: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      player_bind_account: {
+        Args: {
+          p_account: string
+          p_method: string
+          p_name: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      player_change_password: {
+        Args: { p_new: string; p_old: string; p_token: string }
+        Returns: Json
+      }
+      player_claim_loss_bonus: { Args: { p_token: string }; Returns: Json }
+      player_create_deposit: {
+        Args: {
+          p_amount: number
+          p_id: string
+          p_method: string
+          p_proof: string
+          p_sender: string
+          p_token: string
+          p_trx: string
+        }
+        Returns: Json
+      }
+      player_create_withdrawal: {
+        Args: {
+          p_amount: number
+          p_id: string
+          p_method: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      player_deposits: { Args: { p_token: string }; Returns: Json }
+      player_ledger: { Args: { p_token: string }; Returns: Json }
+      player_login: {
+        Args: { p_password: string; p_phone: string }
+        Returns: Json
+      }
+      player_logout: { Args: { p_token: string }; Returns: Json }
+      player_me: { Args: { p_token: string }; Returns: Json }
+      player_redeem_gift: {
+        Args: { p_code: string; p_token: string }
+        Returns: Json
+      }
+      player_register: {
+        Args: { p_invite?: string; p_password: string; p_phone: string }
+        Returns: Json
+      }
+      player_reset_password: {
+        Args: { p_new: string; p_token: string }
+        Returns: Json
+      }
+      player_settle: {
+        Args: { p_bet_id: string; p_token: string; p_win: number }
+        Returns: Json
+      }
+      player_withdrawals: { Args: { p_token: string }; Returns: Json }
+      update_site_setting: {
+        Args: { p_key: string; p_pin: string; p_value: Json }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
