@@ -344,9 +344,8 @@ async function publishAllSettings(keys: string[]): Promise<{ ok: number; failed:
 
 
 // ================================================================== //
-// ACTION PIN – required for money actions (credit / deduct, deposit   //
-// and withdrawal approve / reject). Only a hash is kept here; the     //
-// PIN itself is never displayed.                                      //
+// ACTION PIN – required for manual balance changes only.               //
+// Deposit and withdrawal decisions use the verified admin session.    //
 // ================================================================== //
 // The PIN is checked by the server. The last correct PIN is kept in memory only
 // (never saved, never shown) so the server can re-check it on each money action.
@@ -1511,8 +1510,8 @@ function DepositsManagerView({
   const filtered = deposits.filter((d) => d.status === tab);
 
   // Approve / reject runs on the server right away: no Publish needed
-  const handleApprove = async (pin: string, order: DepositOrder) => {
-    const r = await SW.adminDecideDeposit(pin, order.id, true);
+  const handleApprove = async (order: DepositOrder) => {
+    const r = await SW.adminDecideDeposit(order.id, true);
     if (!r.ok) { alert(r.message || "Could not approve"); return; }
     SW.adminRefreshNow();
     alert(
@@ -1522,10 +1521,10 @@ function DepositsManagerView({
     );
   };
 
-  const handleReject = async (pin: string, order: DepositOrder) => {
+  const handleReject = async (order: DepositOrder) => {
     const reason = prompt("Enter Rejection Reason for this deposit:", "Incorrect TID or payment unverified");
     if (reason === null) return;
-    const r = await SW.adminDecideDeposit(pin, order.id, false, reason);
+    const r = await SW.adminDecideDeposit(order.id, false, reason);
     if (!r.ok) { alert(r.message || "Could not reject"); return; }
     SW.adminRefreshNow();
   };
@@ -1619,14 +1618,14 @@ function DepositsManagerView({
                     {d.status === "Pending" ? (
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
-                          onClick={() => withPin(`Approve deposit ${d.id} (Rs ${d.amount.toLocaleString()})`, (pin) => handleApprove(pin, d))}
+                          onClick={() => handleApprove(d)}
                           size="sm"
                           className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
                           Approve
                         </Button>
                         <Button
-                          onClick={() => withPin(`Reject deposit ${d.id}`, (pin) => handleReject(pin, d))}
+                          onClick={() => handleReject(d)}
                           size="sm"
                           className="bg-rose-600 hover:bg-rose-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
@@ -1676,9 +1675,9 @@ function WithdrawalsManagerView({
   const filtered = withdrawals.filter((w) => w.status === tab);
   const flagged = (w: WithdrawalOrder) => !!w.crossBetWarning || (users.find((u) => u.phone === w.userPhone)?.riskCount ?? 0) >= 2;
 
-  const handleApprove = async (pin: string, order: WithdrawalOrder) => {
+  const handleApprove = async (order: WithdrawalOrder) => {
     if (flagged(order) && !confirm("This player has a CROSS / DOUBLE BET warning. Approve the payout anyway?")) return;
-    const r = await SW.adminDecideWithdrawal(pin, order.id, true);
+    const r = await SW.adminDecideWithdrawal(order.id, true);
     if (!r.ok) { alert(r.message || "Could not approve"); return; }
     SW.adminRefreshNow();
   };
@@ -1690,8 +1689,8 @@ function WithdrawalsManagerView({
   };
 
   // reject = refund to the player + required wager, all on the server
-  const handleReject = async (pin: string, order: WithdrawalOrder, reason: string, wager: number) => {
-    const r = await SW.adminDecideWithdrawal(pin, order.id, false, reason, wager);
+  const handleReject = async (order: WithdrawalOrder, reason: string, wager: number) => {
+    const r = await SW.adminDecideWithdrawal(order.id, false, reason, wager);
     if (!r.ok) { alert(r.message || "Could not reject"); return; }
     SW.adminRefreshNow();
   };
@@ -1773,7 +1772,7 @@ function WithdrawalsManagerView({
                     {w.status === "Pending" ? (
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
-                          onClick={() => withPin(`Approve withdrawal ${w.id} (Rs ${w.amount.toLocaleString()})`, (pin) => handleApprove(pin, w))}
+                          onClick={() => handleApprove(w)}
                           size="sm"
                           className="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] h-7 px-2.5 rounded-lg"
                         >
@@ -1821,7 +1820,7 @@ function WithdrawalsManagerView({
           defaultReason={wagerFor.mode === "reject" ? (flagged(wagerFor.order) ? "Cross / double betting detected" : "Betting requirement not met") : ""}
           onClose={() => setWagerFor(null)}
           onConfirm={(amount, reason) => {
-            if (wagerFor.mode === "reject") { const o = wagerFor.order; withPin(`Reject withdrawal ${o.id} (Rs ${o.amount.toLocaleString()})`, (pin) => handleReject(pin, o, reason, amount)); }
+            if (wagerFor.mode === "reject") { const o = wagerFor.order; handleReject(o, reason, amount); }
             else handleAddWager(wagerFor.order, amount, reason);
             setWagerFor(null);
           }}

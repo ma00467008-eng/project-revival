@@ -34,3 +34,6 @@ use the editor.
 
 ## Shared settings access
 - Keep public reads from `public.site_settings` limited to visitor-facing settings; administrative values stay private to avoid exposing hidden codes and operational rules.
+
+## Admin cashier actions
+- Deposit and withdrawal decisions use the validated admin session without the extra PIN; keep PIN checks on manual balance adjustments and payment-method edits to preserve the requested separation.

@@ -289,10 +289,10 @@ export const adminAdjustBalance = (pin: string, phone: string, delta: number, re
   rpc("admin_adjust_balance", { p_token: getAdminToken(), p_pin: pin, p_phone: phone, p_delta: delta, p_reason: reason });
 export const adminUpdatePlayer = (phone: string, f: { suspended?: boolean; depositRestricted?: boolean; withdrawRestricted?: boolean; notes?: string }) =>
   rpc("admin_update_player", { p_token: getAdminToken(), p_phone: phone, p_suspended: f.suspended ?? null, p_deposit_restricted: f.depositRestricted ?? null, p_withdraw_restricted: f.withdrawRestricted ?? null, p_notes: f.notes ?? null });
-export const adminDecideDeposit = (pin: string, id: string, approve: boolean, reason = "") =>
-  rpc("admin_decide_deposit", { p_token: getAdminToken(), p_pin: pin, p_id: id, p_approve: approve, p_reason: reason });
-export const adminDecideWithdrawal = (pin: string, id: string, approve: boolean, reason = "", wager = 0) =>
-  rpc("admin_decide_withdrawal", { p_token: getAdminToken(), p_pin: pin, p_id: id, p_approve: approve, p_reason: reason, p_wager: wager });
+export const adminDecideDeposit = (id: string, approve: boolean, reason = "") =>
+  rpc("admin_decide_deposit_no_pin", { p_token: getAdminToken(), p_id: id, p_approve: approve, p_reason: reason });
+export const adminDecideWithdrawal = (id: string, approve: boolean, reason = "", wager = 0) =>
+  rpc("admin_decide_withdrawal_no_pin", { p_token: getAdminToken(), p_id: id, p_approve: approve, p_reason: reason, p_wager: wager });
 export const adminAddWager = (phone: string, amount: number, reason: string) =>
   rpc("admin_add_wager", { p_token: getAdminToken(), p_phone: phone, p_amount: amount, p_reason: reason });
 export const adminClearWager = (phone: string, reason: string) =>

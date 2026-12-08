@@ -672,11 +672,30 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_decide_deposit_no_pin: {
+        Args: {
+          p_approve: boolean
+          p_id: string
+          p_reason?: string
+          p_token: string
+        }
+        Returns: Json
+      }
       admin_decide_withdrawal: {
         Args: {
           p_approve: boolean
           p_id: string
           p_pin: string
+          p_reason?: string
+          p_token: string
+          p_wager?: number
+        }
+        Returns: Json
+      }
+      admin_decide_withdrawal_no_pin: {
+        Args: {
+          p_approve: boolean
+          p_id: string
           p_reason?: string
           p_token: string
           p_wager?: number

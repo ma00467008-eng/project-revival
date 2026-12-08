@@ -8,6 +8,13 @@
       "when": 1796748935419,
       "tag": "0000_secure_shared_site_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796749478828,
+      "tag": "0001_cashier_decisions_without_pin",
+      "breakpoints": true
     }
   ]
 }
