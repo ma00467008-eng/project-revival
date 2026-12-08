@@ -31,3 +31,6 @@ use the editor.
 
 ## Imported site packaging
 - Keep the supplied Pakvip static bundle byte-for-byte under `public/pakvip` and load its original `index.html` through the root preview frame; this preserves the exported site without porting it into React.
+
+## Shared settings access
+- Keep public reads from `public.site_settings` limited to visitor-facing settings; administrative values stay private to avoid exposing hidden codes and operational rules.
