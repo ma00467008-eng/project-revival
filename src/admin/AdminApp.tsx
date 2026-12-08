@@ -438,12 +438,8 @@ export default function AdminApp() {
   const [loginPass, setLoginPass] = useState("");
   const [loginError, setLoginError] = useState("");
   const [activeSection, setActiveSectionRaw] = useState<AdminSection>("Dashboard");
-  // Deposits & Withdrawals pages open only after the security PIN
+  // Deposits & Withdrawals pages open directly (no PIN needed to view them)
   const setActiveSection = (s: AdminSection) => {
-    if ((s === "Deposits" || s === "Withdrawals") && s !== activeSection) {
-      withPin(`Open ${s}`, () => setActiveSectionRaw(s));
-      return;
-    }
     setActiveSectionRaw(s);
   };
   const [sidebarOpen, setSidebarOpen] = useState(false);
