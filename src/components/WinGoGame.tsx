@@ -732,7 +732,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
         );
         return (
           <div className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-black/65 px-5">
-            <div className="relative flex flex-col w-[86vw] max-w-[400px] animate-[wgpop_.35s_ease-out]" onClick={(e) => e.stopPropagation()}>
+            <div className="relative flex flex-col w-[76vw] max-w-[310px] animate-[wgpop_.35s_ease-out]" onClick={(e) => e.stopPropagation()}>
               {/* medal + wings + ribbon */}
               <svg viewBox="0 0 300 150" className="relative block w-[118%] -mx-[9%] max-w-none pointer-events-none z-10" style={{ filter: "drop-shadow(0 6px 8px rgba(0,0,0,.25))" }}>
                 <defs>
@@ -772,11 +772,11 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
               </svg>
 
               {/* card */}
-              <div className="relative rounded-[32px] pb-8 px-6 text-center min-h-[62vh] flex flex-col justify-evenly overflow-hidden"
+              <div className="relative rounded-[26px] pb-5 px-5 text-center flex flex-col gap-3.5 overflow-hidden"
                 style={{ marginTop: "-26%", paddingTop: "22%", background: t.card, border: `3px solid ${t.rim}`, boxShadow: `0 20px 40px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.6), inset 0 -10px 30px rgba(0,0,0,${w ? ".15" : ".08"})` }}>
                 {/* soft shine */}
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-1/3" style={{ background: "radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.45),transparent 70%)" }} />
-                <div className="relative text-[32px] font-black tracking-tight" style={{ color: t.title, textShadow: w ? "0 2px 0 rgba(160,40,10,.45), 0 4px 10px rgba(0,0,0,.2)" : "0 1px 0 #fff, 0 3px 8px rgba(70,90,130,.25)" }}>{w ? "Congratulations" : "Sorry"}</div>
+                <div className="relative text-[26px] font-black tracking-tight" style={{ color: t.title, textShadow: w ? "0 2px 0 rgba(160,40,10,.45), 0 4px 10px rgba(0,0,0,.2)" : "0 1px 0 #fff, 0 3px 8px rgba(70,90,130,.25)" }}>{w ? "Congratulations" : "Sorry"}</div>
 
                 <div className="relative flex items-center justify-center gap-2">
                   <span className="text-[12px] leading-tight text-left font-medium" style={{ color: t.sub }}>Lottery<br />results</span>
@@ -791,20 +791,20 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
 
                 {/* ticket coming out of the slot */}
                 <div className="relative">
-                  <div className="h-6 rounded-full" style={{ background: t.slot, boxShadow: `0 0 0 4px ${t.rim}, inset 0 4px 6px rgba(0,0,0,.45)` }} />
+                  <div className="h-5 rounded-full" style={{ background: t.slot, boxShadow: `0 0 0 4px ${t.rim}, inset 0 4px 6px rgba(0,0,0,.45)` }} />
                   <div className="relative -mt-3.5 mx-4" style={{ filter: "drop-shadow(0 6px 6px rgba(0,0,0,.25))" }}>
-                    <div className="pt-5 pb-5 px-3"
+                    <div className="pt-4 pb-4 px-3"
                       style={{ background: "linear-gradient(180deg,#E4E5EB 0%,#FFFFFF 22%,#FFFFFF 78%,#ECEDF2 92%,#D9DBE3 100%)", clipPath: "polygon(0 0,100% 0,100% 100%,97% 97%,50% 94%,3% 97%,0 100%)", borderRadius: "0 0 6px 6px" }}>
                       {w ? (
                         <>
                           <div className="text-[14px] font-bold leading-none" style={{ color: t.ticketTxt }}>Bonus</div>
-                          <div className="text-[28px] font-black leading-tight my-0.5" style={{ color: t.ticketTxt }}>Rs{money(popup.total)}</div>
+                          <div className="text-[24px] font-black leading-tight my-0.5" style={{ color: t.ticketTxt }}>Rs{money(popup.total)}</div>
                           <div className="text-[12px] text-gray-400 leading-tight">Period: {popup.label}</div>
                           <div className="text-[12px] text-gray-400 leading-tight">{popup.period}</div>
                         </>
                       ) : (
                         <>
-                          <div className="text-[30px] font-black leading-tight" style={{ color: t.ticketTxt }}>Lose</div>
+                          <div className="text-[26px] font-black leading-tight" style={{ color: t.ticketTxt }}>Lose</div>
                           <div className="text-[12px] leading-tight" style={{ color: t.sub }}>Period {popup.label}</div>
                           <div className="text-[12px] leading-tight" style={{ color: t.sub }}>{popup.period}</div>
                         </>
@@ -813,16 +813,16 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                   </div>
                 </div>
 
-                <button onClick={() => setAutoClose((a) => !a)} className="relative flex items-center gap-2 text-[14px] font-medium" style={{ color: w ? "#fff" : t.sub }}>
-                  <span className="w-6 h-6 rounded-full border-2 flex items-center justify-center" style={{ borderColor: w ? "#fff" : t.sub, background: autoClose ? (w ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.5)") : "transparent" }}>{autoClose && <Check className="w-3.5 h-3.5" strokeWidth={3} />}</span>
+                <button onClick={() => setAutoClose((a) => !a)} className="relative flex items-center gap-2 text-[13px] font-medium" style={{ color: w ? "#fff" : t.sub }}>
+                  <span className="w-5 h-5 rounded-full border-2 flex items-center justify-center" style={{ borderColor: w ? "#fff" : t.sub, background: autoClose ? (w ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.5)") : "transparent" }}>{autoClose && <Check className="w-3.5 h-3.5" strokeWidth={3} />}</span>
                   3 seconds auto close
                 </button>
               </div>
             </div>
 
             {/* close button under the card */}
-            <button onClick={() => setPopup(null)} className="mt-6 w-12 h-12 rounded-full border-2 border-white flex items-center justify-center" aria-label="Close">
-              <X className="w-6 h-6 text-white" />
+            <button onClick={() => setPopup(null)} className="mt-5 w-10 h-10 rounded-full border-2 border-white flex items-center justify-center" aria-label="Close">
+              <X className="w-5 h-5 text-white" />
             </button>
           </div>
         );
