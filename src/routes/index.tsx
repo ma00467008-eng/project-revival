@@ -9,6 +9,7 @@ import K3Game from "@/components/K3Game";
 import FiveDGame from "@/components/FiveDGame";
 import MotoRaceGame from "@/components/MotoRaceGame";
 import ChickenRoad2Game from "@/components/ChickenRoad2Game";
+import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
@@ -3721,7 +3722,19 @@ export function WinzoApp() {
     if (gameOverrides[g.id]?.isMaintenance) { triggerToast("This game is under maintenance"); return; }
     if (!user || (srvMe?.deposit_count ?? 0) === 0) { triggerToast("This game requires a recharge to open. Please recharge first."); return; }
     if (!BUILT_GAME_IDS.has(g.id)) return;
-    withLoader(() => _setActiveGame(g));
+    // Lottery games open straight away; every other game asks first, then shows the INOUT loader
+    if (LOTTERY_GAMES.some((x) => x.id === g.id)) { withLoader(() => _setActiveGame(g)); return; }
+    setConfirmGame(g);
+  };
+  const [confirmGame, setConfirmGame] = useState<GameItem | null>(null);
+  const [enteringGame, setEnteringGame] = useState<{ game: GameItem; ms: number } | null>(null);
+  const confirmEnterGame = () => {
+    const g = confirmGame;
+    if (!g) return;
+    setConfirmGame(null);
+    const ms = 4000 + Math.floor(Math.random() * 3001); // 4-7 seconds
+    setEnteringGame({ game: g, ms });
+    setTimeout(() => { _setActiveGame(g); setEnteringGame(null); }, ms);
   };
 
   // 3-5s loader before opening a page (used by Customer Service)
@@ -5312,6 +5325,9 @@ export function WinzoApp() {
 
       {pageLoading && <PageLoader />}
 
+      {confirmGame && <EnterGameConfirm game={confirmGame} onConfirm={confirmEnterGame} onCancel={() => setConfirmGame(null)} />}
+      {enteringGame && <InoutLoader game={enteringGame.game} durationMs={enteringGame.ms} />}
+
       {historyView && (
         <HistoryPage
           type={historyView}
@@ -5443,7 +5459,7 @@ export function WinzoApp() {
         />
       )}
 
-      {activeGame?.id === "chicken-road-inout" && user && (
+      {(activeGame?.id === "chicken-road-inout" || activeGame?.id === "chicken-road-tb") && user && (
         <ChickenRoad2Game
           phone={user.phone}
           balance={user.balance}
