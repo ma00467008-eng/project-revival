@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { GameItem } from "@/lib/game-catalog";
 
 // Step 1: "Tip" confirm popup shown before entering any non-lottery game
-export function EnterGameConfirm({ game, onConfirm, onCancel }: { game: GameItem; onConfirm: () => void; onCancel: () => void }) {
+export function EnterGameConfirm({ onConfirm, onCancel }: { game?: GameItem; onConfirm: () => void; onCancel: () => void }) {
   return (
     <div className="fixed inset-0 z-[80] bg-black/70 flex items-center justify-center px-8" onClick={onCancel}>
       <div
@@ -12,10 +12,7 @@ export function EnterGameConfirm({ game, onConfirm, onCancel }: { game: GameItem
       >
         <div className="pt-5 pb-2 text-center text-[17px] font-black tracking-wide text-[#E6EBF0]">Tip</div>
         <div className="px-6 pb-6 text-center">
-          <img src={game.img} alt={game.title} className="w-16 h-16 mx-auto rounded-xl object-cover mb-3 border border-white/10" />
-          <p className="text-[14px] text-[#C9C3D9] leading-relaxed">
-            Are you sure you want to enter <span className="font-bold text-white">{game.title}</span>?
-          </p>
+          <p className="text-[14px] text-[#C9C3D9] leading-relaxed">Are you sure you want to join the game?</p>
         </div>
         <div className="flex border-t" style={{ borderColor: "#3A3152" }}>
           <button onClick={onCancel} className="flex-1 py-3.5 text-[15px] font-semibold text-[#9EA2A8] active:bg-white/5">
