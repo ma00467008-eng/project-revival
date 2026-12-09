@@ -151,6 +151,7 @@ interface UserAccount {
   depositRestricted?: boolean;
   withdrawRestricted?: boolean;
   notes?: string;
+  isStaff?: boolean; // admin-panel accounts: hidden from stats and completed/rejected lists
   depositCount?: number;
   wagerRequired?: number;
   wagerDone?: number;
@@ -538,11 +539,13 @@ export default function AdminApp() {
   // Live data from the server: users, deposits and withdrawals refresh every 4 seconds
   const loadLive = async () => {
     const [pl, deps, wds] = await Promise.all([SW.adminPlayers(), SW.adminDeposits(), SW.adminWithdrawals()]);
+    // Staff = accounts that can open this admin panel (the current admin account included)
+    const staff = new Set((pl || []).filter((p) => p.is_admin).map((p) => p.phone));
     if (pl) setUsers(pl.map((p) => ({
       phone: p.phone, uid: p.uid, balance: p.balance, totalDeposit: p.total_deposit, totalWithdraw: p.total_withdraw,
       vipLevel: p.vip, registeredAt: p.created_at ? new Date(p.created_at).toISOString().slice(0, 16).replace("T", " ") : "-",
       isSuspended: p.suspended, depositRestricted: p.deposit_restricted, withdrawRestricted: p.withdraw_restricted,
-      notes: p.notes || (p.is_admin ? "Admin" : ""), depositCount: p.deposit_count, wagerRequired: p.wager_required,
+      notes: p.notes || (p.is_admin ? "Staff" : ""), isStaff: !!p.is_admin, depositCount: p.deposit_count, wagerRequired: p.wager_required,
       wagerDone: p.wager_done, riskCount: p.risk_count, risks: p.risks || [],
       wagerLog: (p.wager_log || []).map((l) => ({ ...l, amount: Number(l.amount) })),
     })));
@@ -551,13 +554,15 @@ export default function AdminApp() {
       id: d.id, userId: d.uid, userPhone: d.phone, method: d.method === "jazzcash" ? "JazzCash" : d.method === "easypaisa" ? "EasyPaisa" : d.method,
       senderAccountTitle: "", senderAccountNumber: d.sender, trxId: d.trx, amount: Number(d.amount), screenshotUrl: d.proof || "",
       status: d.status, createdAt: stamp(d.created_at), rejectionReason: d.reason || undefined,
-    })));
+    // staff deposits are only kept while pending, never in Completed / Rejected
+    })).filter((d: any) => !staff.has(d.userPhone) || d.status === "Pending") as DepositOrder[]);
     if (wds) setWithdrawals(wds.map((w: any) => ({
       id: w.id, userId: w.uid, userPhone: w.phone, method: w.method === "jazzcash" ? "JazzCash" : "EasyPaisa",
       accountTitle: w.account_name, accountNumber: w.account_number, amount: Number(w.amount), status: w.status,
       createdAt: stamp(w.created_at), rejectionReason: w.reason || undefined, crossBetWarning: !!w.risk_flag,
       riskIncidents: w.risks || [], wagerAdded: Number(w.wager_added) || 0, wagerReason: w.reason || undefined,
-    })));
+    // staff withdrawals are only kept while pending, never in Approved / Rejected
+    })).filter((w: any) => !staff.has(w.userPhone) || w.status === "Pending") as WithdrawalOrder[]);
   };
   useEffect(() => {
     if (!isAdminAuth) return;
@@ -1076,9 +1081,9 @@ export default function AdminApp() {
 // 1. DASHBOARD VIEW
 // -------------------------------------------------------------
 function DashboardView({
-  users,
-  deposits,
-  withdrawals,
+  users: allUsers,
+  deposits: allDeposits,
+  withdrawals: allWithdrawals,
   onNavigate,
 }: {
   users: UserAccount[];
@@ -1086,6 +1091,11 @@ function DashboardView({
   withdrawals: WithdrawalOrder[];
   onNavigate: (s: AdminSection) => void;
 }) {
+  // Staff accounts (admin panel accounts) are left out of every number on the dashboard
+  const staffPhones = new Set(allUsers.filter((u) => u.isStaff).map((u) => u.phone));
+  const users = allUsers.filter((u) => !u.isStaff);
+  const deposits = allDeposits.filter((d) => !staffPhones.has(d.userPhone));
+  const withdrawals = allWithdrawals.filter((w) => !staffPhones.has(w.userPhone));
   // Real numbers only, worked out from the orders and accounts saved on this site
   const pad = (n: number) => String(n).padStart(2, "0");
   const d0 = new Date();
@@ -1236,8 +1246,8 @@ function UsersView({
                 <td className="py-3 px-3">
                   <div className="font-mono font-bold text-white flex items-center gap-1.5">
                     {u.phone}
-                    {u.phone === ADMIN_PHONE && (
-                      <span className="text-[9px] bg-[#635bff] px-1.5 py-0.5 rounded text-white font-sans font-bold">Admin</span>
+                    {(u.isStaff || u.phone === ADMIN_PHONE) && (
+                      <span className="text-[9px] bg-[#635bff] px-1.5 py-0.5 rounded text-white font-sans font-bold">Staff</span>
                     )}
                   </div>
                   <div className="text-[11px] text-[#8290aa] font-mono">UID: {u.uid}</div>
