@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronDown, Menu, Check, X, Volume2, BookOpen, History, HelpCircle } from "lucide-react";
+import { ChevronLeft, ChevronDown, Check, X, Volume2, Music, BookOpen, History, HelpCircle } from "lucide-react";
 
 /* =====================================================================
    Chicken Road 2 – crossing game (InOut-style layout, original artwork)
@@ -31,29 +31,31 @@ const PRESETS = [80, 120, 300, 800];
 const DEFAULT_BET = 120;
 const CUR = "Rs";
 
-// ---- field geometry (design units, scaled to screen) ----
-const LANE_W = 155;
-const FIELD_H = 620;
-const START_W = 260;
-const FINISH_W = 440;
-const ROAD_Y = 330; // manhole centre line
-const CHICK_SCREEN_X = 175;
-const VIEW_PX = 340; // field height on screen
+// ---- field geometry (design units = screen px on a 420px wide phone) ----
+const DESIGN_W = 420;
+const LANE_W = 193;
+const FIELD_H = 470;
+const START_W = 176;
+const FINISH_W = 460;
+const ROAD_Y = 292; // manhole centre line
+const CHICK_SCREEN_X = 90;
+const HOLE = 126; // manhole size
 
 const C = {
-  page: "#18191b",
-  header: "#26272a",
-  strip: "#1f2023",
-  panel: "#2b2c30",
-  card: "#35363b",
-  chip: "#46474d",
+  page: "#313131",
+  header: "#424242",
+  balance: "#555555",
+  panel: "#424242",
+  panelBorder: "#4d4d4d",
+  card: "#4b4b4b",
+  chip: "#767676",
   text: "#ffffff",
-  sub: "#9a9ba1",
-  asphalt: "#6f6e6c",
-  green: "#3dbb57",
-  greenDark: "#2c8f42",
-  yellow: "#f7c43f",
-  navy: "#3d4c7b",
+  sub: "#a9a9a9",
+  asphalt: "#716c69",
+  green: "#3dc55b",
+  greenDark: "#2f9c48",
+  yellow: "#ffd04a",
+  navy: "#3f5380",
 };
 
 const cf = (lvl: Level, i: number): number => COEFS[lvl][i] ?? 0;
@@ -74,12 +76,15 @@ const survive = (lvl: Level, i: number) => {
   return prev <= 0 ? 0 : now / prev;
 };
 const laneX = (i: number) => START_W + i * LANE_W + LANE_W / 2;
-const chickX = (pos: number, n: number) => (pos < 0 ? CHICK_SCREEN_X : pos >= n ? START_W + n * LANE_W + 150 : laneX(pos));
+const chickX = (pos: number, n: number) => (pos < 0 ? 88 : pos >= n ? START_W + n * LANE_W + 170 : laneX(pos));
 
 type Phase = "idle" | "playing" | "moving" | "dead" | "won";
 type Round = { id: string; betId: string; amount: number; level: Level; pos: number };
 type Rec = { id: string; time: number; amount: number; level: Level; steps: number; coef: number; win: number };
-type Car = { id: number; lane: number; kind: number; dur: number; killer?: boolean };
+type Car = { id: number; lane: number; kind: number; dur: number; t0: number; killer?: boolean; stopY?: number };
+const CAR_H = [172, 172, 222, 222, 252, 236];
+const CAR_FROM = -300;
+const carY = (c: Car, now: number) => CAR_FROM + (FIELD_H + 360) * Math.min(1, (now - c.t0) / c.dur);
 
 /* ---------------------------- sounds ---------------------------- */
 let actx: AudioContext | null = null;
@@ -105,80 +110,123 @@ function beep(freqs: number[], dur = 0.08, type: OscillatorType = "square", vol 
 }
 
 /* ---------------------------- artwork ---------------------------- */
-function ChickenArt({ dead, blink }: { dead?: boolean; blink?: boolean }) {
+const INK = "#3b2a20";
+
+function ChickenArt({ dead, blink, size = 140 }: { dead?: boolean; blink?: boolean; size?: number }) {
   if (dead) {
+    // flattened chicken lying on its back with tyre marks
     return (
-      <svg viewBox="0 0 160 160" width="160" height="160">
-        <ellipse cx="80" cy="128" rx="62" ry="10" fill="rgba(0,0,0,.25)" />
-        <g transform="rotate(-18 80 90)">
-          <path d="M22 96 C 18 60, 60 46, 92 52 C 130 58, 146 84, 138 108 C 128 132, 40 134, 22 96 Z" fill="#fff" stroke="#3a2a1f" strokeWidth="5" />
-          <path d="M60 80 l14 14 M74 80 l-14 14 M54 87 h26 M58 100 l10 10 M68 100 l-10 10" stroke="#3a2a1f" strokeWidth="4" strokeLinecap="round" />
-          <path d="M96 60 q6 -18 18 -12 q6 -14 18 -4 q10 -6 12 8 q-20 4 -48 8z" fill="#e8322e" stroke="#3a2a1f" strokeWidth="4" strokeLinejoin="round" />
-          <circle cx="116" cy="78" r="13" fill="#ffe9a6" stroke="#3a2a1f" strokeWidth="4" />
-          <path d="M110 72 l12 12 M122 72 l-12 12" stroke="#3a2a1f" strokeWidth="4" strokeLinecap="round" />
-          <path d="M130 90 l20 4 l-18 8z" fill="#f6b21a" stroke="#3a2a1f" strokeWidth="4" strokeLinejoin="round" />
-          <path d="M40 124 l-8 18 M48 124 l2 18 M112 120 l12 16 M104 122 l2 18" stroke="#f39c1a" strokeWidth="6" strokeLinecap="round" />
+      <svg viewBox="0 0 160 160" width={size} height={size}>
+        <ellipse cx="80" cy="132" rx="60" ry="9" fill="rgba(0,0,0,.22)" />
+        <g transform="rotate(-28 80 86)">
+          <path d="M26 92 C 20 52, 64 36, 98 44 C 136 52, 148 82, 136 108 C 124 134, 34 134, 26 92 Z" fill="#fff" stroke={INK} strokeWidth="5" />
+          <path d="M58 70 l10 22 M70 68 l10 22 M50 82 h36 M54 94 h34" stroke={INK} strokeWidth="4.5" strokeLinecap="round" />
+          <path d="M70 108 l8 16 M82 106 l8 16 M64 118 h28" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+          <circle cx="40" cy="62" r="17" fill="#ffe873" stroke={INK} strokeWidth="4.5" />
+          <path d="M33 55 l14 14 M47 55 l-14 14" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+          <path d="M98 44 q4 -20 18 -14 q8 -14 20 -2 q12 -2 10 12 q-24 0 -48 4z" fill="#e8322e" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+          <path d="M140 40 l20 -6 l-10 16z" fill="#f6b21a" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+          <path d="M120 128 l14 18 m-4 -20 l18 10 M36 120 l-14 18 m6 -22 l-20 8" stroke="#f39c1a" strokeWidth="7" strokeLinecap="round" />
         </g>
       </svg>
     );
   }
   return (
-    <svg viewBox="0 0 160 160" width="160" height="160">
-      <ellipse cx="78" cy="148" rx="44" ry="8" fill="rgba(0,0,0,.25)" />
-      <path d="M64 128 v16 m-8 0 h16 M92 128 v16 m-8 0 h16" stroke="#f39c1a" strokeWidth="7" strokeLinecap="round" />
-      <path d="M30 96 C 22 54, 52 30, 86 34 C 122 38, 136 70, 130 100 C 124 132, 40 140, 30 96 Z" fill="#fff" stroke="#3a2a1f" strokeWidth="5" />
-      <path d="M36 92 c-14 -4 -22 8 -14 18 c8 10 22 6 26 -4" fill="#f1f1f1" stroke="#3a2a1f" strokeWidth="4" />
-      <path d="M50 104 c10 10 30 12 42 2" stroke="#d9d9d9" strokeWidth="5" fill="none" strokeLinecap="round" />
-      <path d="M70 38 q2 -22 18 -16 q8 -16 22 -2 q14 -4 12 12 q-26 0 -52 6z" fill="#e8322e" stroke="#3a2a1f" strokeWidth="4" strokeLinejoin="round" />
-      <g>
-        <circle cx="96" cy="62" r="17" fill="#fff4c8" stroke="#3a2a1f" strokeWidth="4" />
-        <circle cx="122" cy="60" r="15" fill="#fff4c8" stroke="#3a2a1f" strokeWidth="4" />
-        {blink ? (
-          <path d="M88 62 h14 M115 60 h13" stroke="#3a2a1f" strokeWidth="4" strokeLinecap="round" />
-        ) : (
-          <>
-            <circle cx="100" cy="63" r="5.5" fill="#2a1d14" />
-            <circle cx="124" cy="61" r="5" fill="#2a1d14" />
-          </>
-        )}
-      </g>
-      <path d="M118 74 l24 6 l-22 10z" fill="#f6b21a" stroke="#3a2a1f" strokeWidth="4" strokeLinejoin="round" />
-      <path d="M116 88 q4 14 -6 16 q-8 -6 0 -16z" fill="#e8322e" stroke="#3a2a1f" strokeWidth="3.5" />
+    <svg viewBox="0 0 160 160" width={size} height={size}>
+      <ellipse cx="80" cy="150" rx="46" ry="7" fill="rgba(0,0,0,.22)" />
+      <path d="M66 132 v14 m-9 0 h18 M94 132 v14 m-9 0 h18" stroke="#f39c1a" strokeWidth="7" strokeLinecap="round" />
+      {/* body */}
+      <path d="M24 98 C 16 58, 44 26, 84 28 C 124 30, 142 64, 136 100 C 130 138, 34 146, 24 98 Z" fill="#fff" stroke={INK} strokeWidth="5" />
+      <path d="M30 112 c 20 18 70 22 98 0" stroke="#e4e4e4" strokeWidth="7" fill="none" strokeLinecap="round" />
+      {/* tail */}
+      <path d="M26 74 c -14 -8 -20 6 -14 14 c -10 6 -4 18 8 14" fill="#fff" stroke={INK} strokeWidth="4.5" strokeLinejoin="round" />
+      {/* wing */}
+      <path d="M40 92 c 6 -18 34 -22 44 -4 c 6 12 -4 26 -20 26 c -14 0 -28 -8 -24 -22z" fill="#f4f4f4" stroke={INK} strokeWidth="4.5" />
+      <path d="M52 100 c 8 6 18 6 24 0" stroke="#cfcfcf" strokeWidth="4" fill="none" strokeLinecap="round" />
+      {/* comb */}
+      <path d="M72 34 q-2 -22 16 -18 q6 -16 22 -4 q16 -6 14 12 q-6 6 -10 10 q-20 -4 -42 0z" fill="#e8322e" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      {/* eyes */}
+      <circle cx="96" cy="60" r="18" fill="#ffe873" stroke={INK} strokeWidth="4.5" />
+      <circle cx="124" cy="58" r="16" fill="#ffe873" stroke={INK} strokeWidth="4.5" />
+      {blink ? (
+        <path d="M86 60 h18 M115 58 h16" stroke={INK} strokeWidth="4.5" strokeLinecap="round" />
+      ) : (
+        <>
+          <circle cx="101" cy="61" r="6.5" fill="#20160f" />
+          <circle cx="128" cy="59" r="6" fill="#20160f" />
+          <circle cx="103" cy="58" r="2" fill="#fff" />
+          <circle cx="130" cy="56" r="1.8" fill="#fff" />
+        </>
+      )}
+      {/* beak + wattle */}
+      <path d="M120 72 l26 4 l-22 12z" fill="#f6b21a" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <path d="M118 86 q6 16 -6 18 q-10 -8 0 -18z" fill="#e8322e" stroke={INK} strokeWidth="3.5" />
+      <ellipse cx="88" cy="80" rx="7" ry="4" fill="#ffb3a8" opacity=".8" />
     </svg>
   );
 }
 
+function Grate({ dark, light, slot }: { dark: string; light: string; slot: string }) {
+  const s = HOLE / 2;
+  const xs = [-36, -26, -16, -6, 4, 14, 24, 34];
+  return (
+    <>
+      <circle cx={s} cy={s} r={s - 2} fill={dark} stroke="#2a2a2a" strokeWidth="3" />
+      <circle cx={s} cy={s} r={s - 10} fill={light} stroke="rgba(0,0,0,.35)" strokeWidth="3" />
+      {xs.map((x) => {
+        const h1 = 20 - Math.abs(x + 1) * 0.18;
+        return (
+          <g key={x}>
+            <rect x={s + x - 2.5} y={s - 44 + Math.abs(x + 1) * 0.16} width="5" height={h1} rx="2.5" fill={slot} />
+            <rect x={s + x - 2.5} y={s + 24} width="5" height={h1} rx="2.5" fill={slot} />
+          </g>
+        );
+      })}
+      <path d={`M${s + 22} ${s - 50} L${s - 14} ${s + 52}`} stroke="rgba(255,255,255,.10)" strokeWidth="12" />
+    </>
+  );
+}
+
 function Manhole({ text, state }: { text: string; state: "next" | "far" | "gold" | "crash" }) {
+  const s = HOLE / 2;
   if (state === "gold") {
     return (
-      <svg viewBox="0 0 130 130" width="130" height="130">
-        <circle cx="65" cy="65" r="60" fill="#b8860b" stroke="#3a2a1f" strokeWidth="4" />
-        <circle cx="65" cy="65" r="50" fill="#f4c430" stroke="#c9961a" strokeWidth="5" />
-        {[-30, -18, -6, 6, 18, 30].map((x) => (
+      <svg viewBox={`0 0 ${HOLE} ${HOLE}`} width={HOLE} height={HOLE}>
+        <circle cx={s} cy={s} r={s - 2} fill="#d99a12" stroke={INK} strokeWidth="3" />
+        <circle cx={s} cy={s} r={s - 10} fill="#f7c531" stroke="#c88d10" strokeWidth="4" />
+        {[-36, -26, -16, -6, 4, 14, 24, 34].map((x) => (
           <g key={x}>
-            <rect x={63 + x} y="24" width="5" height="14" rx="2" fill="#9a6d0b" />
-            <rect x={63 + x} y="92" width="5" height="14" rx="2" fill="#9a6d0b" />
+            <rect x={s + x - 2.5} y={s - 44} width="5" height="16" rx="2.5" fill="#8f6408" />
+            <rect x={s + x - 2.5} y={s + 28} width="5" height="16" rx="2.5" fill="#8f6408" />
           </g>
         ))}
-        <ellipse cx="62" cy="68" rx="24" ry="16" fill="#c98a2b" stroke="#7a4f12" strokeWidth="3" />
-        <path d="M80 58 l12 -8 m-6 10 l12 -4" stroke="#7a4f12" strokeWidth="5" strokeLinecap="round" />
-        <path d="M44 58 l-10 -8" stroke="#7a4f12" strokeWidth="5" strokeLinecap="round" />
+        {/* roast chicken emblem */}
+        <ellipse cx={s - 2} cy={s + 2} rx="26" ry="17" fill="#c98a2b" stroke="#7a4f12" strokeWidth="3" />
+        <ellipse cx={s - 8} cy={s - 2} rx="10" ry="6" fill="#dca350" />
+        <path d={`M${s + 18} ${s - 8} l12 -10 m-4 14 l14 -6 M${s - 20} ${s - 10} l-8 -10`} stroke="#7a4f12" strokeWidth="5" strokeLinecap="round" />
+        <circle cx={s + 30} cy={s - 18} r="4" fill="#fff3d6" stroke="#7a4f12" strokeWidth="2" />
+        <circle cx={s + 32} cy={s - 6} r="4" fill="#fff3d6" stroke="#7a4f12" strokeWidth="2" />
+        <path d={`M${s + 4} ${s + 4} l8 8 m0 -8 l-8 8`} stroke="#7a4f12" strokeWidth="2.5" />
+        <path d={`M${s + 22} ${s - 50} L${s - 14} ${s + 52}`} stroke="rgba(255,255,255,.16)" strokeWidth="12" />
       </svg>
     );
   }
   const crash = state === "crash";
   return (
-    <svg viewBox="0 0 130 130" width="130" height="130" style={{ opacity: state === "far" ? 0.75 : 1 }}>
-      <circle cx="65" cy="65" r="60" fill={crash ? "#7a2020" : "#4a4a4a"} stroke="#2b2b2b" strokeWidth="4" />
-      <circle cx="65" cy="65" r="50" fill={crash ? "#b03030" : "#5c5c5c"} stroke={crash ? "#6e1717" : "#3e3e3e"} strokeWidth="5" />
-      {[-30, -18, -6, 6, 18, 30].map((x) => (
-        <g key={x}>
-          <rect x={63 + x} y="22" width="5" height="16" rx="2" fill={crash ? "#6e1717" : "#3b3b3b"} />
-          <rect x={63 + x} y="92" width="5" height="16" rx="2" fill={crash ? "#6e1717" : "#3b3b3b"} />
-        </g>
-      ))}
-      <path d="M78 22 L52 108" stroke="rgba(255,255,255,.12)" strokeWidth="10" />
-      <text x="65" y="76" textAnchor="middle" fontSize={text.length > 7 ? 20 : text.length > 5 ? 25 : 30} fontWeight="900" fill="#fff" stroke="#2b2b2b" strokeWidth="5" paintOrder="stroke" fontFamily="Montserrat, Arial, sans-serif">
+    <svg viewBox={`0 0 ${HOLE} ${HOLE}`} width={HOLE} height={HOLE}>
+      {crash ? <Grate dark="#6e2a22" light="#8e3a30" slot="#4e1a14" /> : <Grate dark="#4d4d4f" light="#5e5f61" slot="#38393b" />}
+      <text
+        x={s}
+        y={s + 10}
+        textAnchor="middle"
+        fontSize={text.length > 9 ? 17 : text.length > 7 ? 21 : text.length > 5 ? 27 : 31}
+        fontWeight="800"
+        fill={state === "far" ? "#e6e6e6" : "#fff"}
+        stroke="#3a3a3c"
+        strokeWidth="6"
+        paintOrder="stroke"
+        fontFamily="Montserrat, Arial, sans-serif"
+      >
         {text}
       </text>
     </svg>
@@ -187,19 +235,20 @@ function Manhole({ text, state }: { text: string; state: "next" | "far" | "gold"
 
 function Barrier() {
   return (
-    <svg viewBox="0 0 140 70" width="140" height="70">
-      <rect x="22" y="44" width="16" height="24" rx="3" fill="#d8dbe2" stroke="#3a2a1f" strokeWidth="3" />
-      <rect x="102" y="44" width="16" height="24" rx="3" fill="#d8dbe2" stroke="#3a2a1f" strokeWidth="3" />
-      <rect x="4" y="12" width="132" height="36" rx="6" fill="#f6b21a" stroke="#3a2a1f" strokeWidth="3.5" />
-      <clipPath id="cr2bar"><rect x="6" y="22" width="128" height="24" rx="3" /></clipPath>
+    <svg viewBox="0 0 152 78" width="152" height="78">
+      <rect x="24" y="50" width="18" height="26" rx="4" fill="#d6dae3" stroke={INK} strokeWidth="3" />
+      <rect x="110" y="50" width="18" height="26" rx="4" fill="#d6dae3" stroke={INK} strokeWidth="3" />
+      <rect x="4" y="14" width="144" height="42" rx="7" fill="#f8b324" stroke={INK} strokeWidth="3.5" />
+      <rect x="6" y="16" width="140" height="10" rx="4" fill="#ffd25a" />
+      <clipPath id="cr2bar"><rect x="7" y="27" width="138" height="26" rx="3" /></clipPath>
       <g clipPath="url(#cr2bar)">
-        <rect x="6" y="22" width="128" height="24" fill="#3c4250" />
-        {Array.from({ length: 9 }).map((_, i) => (
-          <path key={i} d={`M${i * 18 - 8} 46 l14 -24 h10 l-14 24z`} fill="#f6b21a" />
+        <rect x="7" y="27" width="138" height="26" fill="#404654" />
+        {Array.from({ length: 10 }).map((_, i) => (
+          <path key={i} d={`M${i * 18 - 8} 53 l15 -26 h10 l-15 26z`} fill="#f8b324" />
         ))}
       </g>
-      <rect x="22" y="4" width="16" height="12" rx="3" fill="#d8dbe2" stroke="#3a2a1f" strokeWidth="3" />
-      <rect x="102" y="4" width="16" height="12" rx="3" fill="#d8dbe2" stroke="#3a2a1f" strokeWidth="3" />
+      <rect x="24" y="4" width="18" height="14" rx="4" fill="#d6dae3" stroke={INK} strokeWidth="3" />
+      <rect x="110" y="4" width="18" height="14" rx="4" fill="#d6dae3" stroke={INK} strokeWidth="3" />
     </svg>
   );
 }
@@ -294,21 +343,52 @@ function CarArt({ kind }: { kind: number }) {
 function Bush({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <rect x="-32" y="-28" width="64" height="58" rx="16" fill="#5ea12a" stroke="#3a6b1a" strokeWidth="3" />
-      <circle cx="-14" cy="-10" r="4" fill="#79bf3c" />
-      <circle cx="12" cy="4" r="4" fill="#79bf3c" />
-      <circle cx="-4" cy="16" r="3" fill="#79bf3c" />
+      <circle cx="-14" cy="4" r="22" fill="#4f9a2c" stroke="#386e1e" strokeWidth="3" />
+      <circle cx="14" cy="0" r="24" fill="#5aa832" stroke="#386e1e" strokeWidth="3" />
+      <circle cx="0" cy="-14" r="20" fill="#66b63a" stroke="#386e1e" strokeWidth="3" />
+      <circle cx="-6" cy="-18" r="4" fill="#8fd35a" />
+      <circle cx="16" cy="-4" r="4" fill="#8fd35a" />
     </g>
   );
 }
 function Tree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
-      <ellipse cx="6" cy="60" rx="50" ry="22" fill="rgba(0,0,0,.15)" />
-      <path d="M-6 50 L-2 20 L6 20 L10 50 L18 58 L-14 58 Z" fill="#7b4a2a" />
-      <circle cx="0" cy="-6" r="56" fill="#7eae2f" stroke="#4f7a1d" strokeWidth="3" />
-      {[[-20, -24], [18, -18], [-8, 14], [26, 12], [-30, 4]].map(([a, b], i) => (
-        <circle key={i} cx={a} cy={b} r="4" fill="#9ccc45" />
+      <ellipse cx="10" cy="14" rx="66" ry="56" fill="rgba(0,0,0,.14)" />
+      <circle cx="-26" cy="-8" r="38" fill="#5aa832" stroke="#3b7a1f" strokeWidth="3" />
+      <circle cx="22" cy="-22" r="42" fill="#62b136" stroke="#3b7a1f" strokeWidth="3" />
+      <circle cx="18" cy="24" r="40" fill="#56a22f" stroke="#3b7a1f" strokeWidth="3" />
+      <circle cx="-22" cy="30" r="32" fill="#5aa832" stroke="#3b7a1f" strokeWidth="3" />
+      {[[-28, -18], [26, -34], [8, 18], [34, 30], [-30, 30], [-6, -2]].map(([a, b], i) => (
+        <circle key={i} cx={a} cy={b} r="4.5" fill="#8fd35a" />
+      ))}
+    </g>
+  );
+}
+function Bricks({ x0, x1, color = "#afaca7", line = "#9a9792" }: { x0: number; x1: number; color?: string; line?: string }) {
+  const rows = Math.ceil(FIELD_H / 34);
+  return (
+    <g>
+      <rect x={x0} width={x1 - x0} height={FIELD_H} fill={color} />
+      {Array.from({ length: rows }).map((_, r) => (
+        <g key={r}>
+          <line x1={x0} x2={x1} y1={r * 34} y2={r * 34} stroke={line} strokeWidth="2.5" />
+          {Array.from({ length: Math.ceil((x1 - x0) / 46) + 1 }).map((__, k) => {
+            const bx = x0 + k * 46 + (r % 2 ? 23 : 0);
+            return bx > x0 && bx < x1 ? <line key={k} x1={bx} x2={bx} y1={r * 34} y2={r * 34 + 34} stroke={line} strokeWidth="2.5" /> : null;
+          })}
+        </g>
+      ))}
+    </g>
+  );
+}
+function Curb({ x }: { x: number }) {
+  return (
+    <g>
+      <rect x={x} width="16" height={FIELD_H} fill="#8f8d89" />
+      <rect x={x} width="4" height={FIELD_H} fill="#c4c1bb" />
+      {Array.from({ length: Math.ceil(FIELD_H / 60) }).map((_, i) => (
+        <line key={i} x1={x} x2={x + 16} y1={i * 60} y2={i * 60} stroke="#77756f" strokeWidth="2" />
       ))}
     </g>
   );
@@ -317,28 +397,22 @@ function Tree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
 function StartArea() {
   return (
     <svg width={START_W} height={FIELD_H} viewBox={`0 0 ${START_W} ${FIELD_H}`} style={{ position: "absolute", left: 0, top: 0 }}>
-      <rect width="70" height={FIELD_H} fill="#86c540" />
-      {[60, 210, 380, 540].map((y) => (
-        <Bush key={y} x={36} y={y} s={0.9} />
-      ))}
-      <rect x="70" width={START_W - 70} height={FIELD_H} fill="#bdbdbd" />
-      {Array.from({ length: 16 }).map((_, r) => (
-        <g key={r}>
-          <line x1="70" x2={START_W - 22} y1={r * 40} y2={r * 40} stroke="#a3a3a3" strokeWidth="3" />
-          <line x1={r % 2 ? 120 : 160} x2={r % 2 ? 120 : 160} y1={r * 40} y2={r * 40 + 40} stroke="#a3a3a3" strokeWidth="3" />
-          <line x1={r % 2 ? 200 : 230} x2={r % 2 ? 200 : 230} y1={r * 40} y2={r * 40 + 40} stroke="#a3a3a3" strokeWidth="3" />
-        </g>
-      ))}
-      <rect x={START_W - 22} width="22" height={FIELD_H} fill="#8e8e8e" />
-      <rect x={START_W - 22} width="5" height={FIELD_H} fill="#a9a9a9" />
-      {/* lamp post */}
+      <rect width="24" height={FIELD_H} fill="#7cc243" />
+      <Bricks x0={24} x1={START_W - 16} />
+      <Curb x={START_W - 16} />
+      <Bush x={6} y={330} s={0.9} />
+      <Bush x={4} y={440} s={0.9} />
+      <Tree x={-10} y={70} s={1} />
+      {/* street lamp */}
       <g>
-        <ellipse cx="118" cy="300" rx="22" ry="10" fill="rgba(0,0,0,.2)" />
-        <path d="M118 296 V 70 Q118 50 140 50 H 190" stroke="#7d7d7d" strokeWidth="16" fill="none" strokeLinecap="round" />
-        <path d="M118 296 V 70 Q118 50 140 50 H 190" stroke="#9b9b9b" strokeWidth="6" fill="none" strokeLinecap="round" />
-        <rect x="168" y="38" width="54" height="22" rx="6" fill="#8a8a8a" stroke="#555" strokeWidth="3" />
-        <circle cx="195" cy="66" r="34" fill="rgba(255,240,170,.18)" />
-        <circle cx="118" cy="296" r="16" fill="#8a8a8a" stroke="#555" strokeWidth="3" />
+        <circle cx="150" cy="40" r="44" fill="rgba(255,244,170,.20)" />
+        <ellipse cx="96" cy="222" rx="24" ry="10" fill="rgba(0,0,0,.18)" />
+        <path d="M96 218 V 46 Q96 22 120 22 H 150" stroke="#6b6b6d" strokeWidth="18" fill="none" strokeLinecap="round" />
+        <path d="M92 214 V 48 Q92 18 120 18 H 148" stroke="#9a9a9c" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <path d="M134 12 h34 a6 6 0 0 1 6 6 v12 a6 6 0 0 1 -6 6 h-34 z" fill="#7d7d80" stroke="#4d4d50" strokeWidth="3" />
+        <rect x="140" y="32" width="26" height="6" rx="3" fill="#fff4b0" />
+        <circle cx="96" cy="218" r="18" fill="#848487" stroke="#4d4d50" strokeWidth="3" />
+        <circle cx="96" cy="218" r="9" fill="#9c9ca0" />
       </g>
     </svg>
   );
@@ -347,43 +421,61 @@ function StartArea() {
 function FinishArea({ left }: { left: number }) {
   return (
     <svg width={FINISH_W} height={FIELD_H} viewBox={`0 0 ${FINISH_W} ${FIELD_H}`} style={{ position: "absolute", left, top: 0 }}>
-      <rect width="22" height={FIELD_H} fill="#8e8e8e" />
-      <rect x="17" width="5" height={FIELD_H} fill="#a9a9a9" />
-      <rect x="22" width="120" height={FIELD_H} fill="#c2c2c2" />
-      {Array.from({ length: 16 }).map((_, r) => (
-        <g key={r}>
-          <line x1="22" x2="142" y1={r * 40} y2={r * 40} stroke="#a7a7a7" strokeWidth="3" />
-          <line x1={r % 2 ? 70 : 100} x2={r % 2 ? 70 : 100} y1={r * 40} y2={r * 40 + 40} stroke="#a7a7a7" strokeWidth="3" />
-        </g>
+      <Curb x={0} />
+      <Bricks x0={16} x1={150} />
+      <rect x="150" width={FINISH_W - 150} height={FIELD_H} fill="#7cc243" />
+      {Array.from({ length: 30 }).map((_, i) => (
+        <circle key={i} cx={165 + ((i * 97) % (FINISH_W - 180))} cy={(i * 61) % FIELD_H} r="3" fill="#a3d65a" />
       ))}
-      <rect x="142" width={FINISH_W - 142} height={FIELD_H} fill="#8fcb45" />
-      {Array.from({ length: 26 }).map((_, i) => (
-        <circle key={i} cx={160 + ((i * 97) % (FINISH_W - 170))} cy={(i * 61) % FIELD_H} r="3" fill="#c9d64a" />
-      ))}
-      <rect x="142" y="420" width={FINISH_W - 142} height="90" fill="#c2c2c2" />
-      {[0, 1, 2, 3].map((i) => (
-        <line key={i} x1={170 + i * 70} x2={170 + i * 70} y1="420" y2="510" stroke="#a7a7a7" strokeWidth="3" />
-      ))}
-      <Tree x={240} y={90} s={1} />
-      <Tree x={380} y={200} s={0.9} />
-      <Bush x={190} y={250} s={1} />
-      <Bush x={310} y={560} s={1} />
-      <Tree x={240} y={560} s={0.8} />
-      {/* trophy statue */}
-      <g transform="translate(320 330)">
-        <ellipse cx="0" cy="62" rx="34" ry="10" fill="rgba(0,0,0,.2)" />
-        <rect x="-16" y="10" width="32" height="52" rx="6" fill="#ededed" stroke="#888" strokeWidth="3" />
-        <path d="M-30 -40 h60 v18 a30 30 0 0 1 -60 0z" fill="#f4c430" stroke="#a87b10" strokeWidth="4" />
-        <rect x="-6" y="-2" width="12" height="14" fill="#f4c430" stroke="#a87b10" strokeWidth="3" />
-        <path d="M-30 -34 q-18 2 -12 18 q4 8 14 6 M30 -34 q18 2 12 18 q-4 8 -14 6" stroke="#a87b10" strokeWidth="4" fill="none" />
+      {/* checkered finish line */}
+      <g transform="translate(30 0)">
+        {Array.from({ length: Math.ceil(FIELD_H / 18) }).map((_, r) =>
+          [0, 1].map((c) => <rect key={`${r}-${c}`} x={c * 14} y={r * 18} width="14" height="18" fill={(r + c) % 2 ? "#ffffff" : "#2c2c2c"} opacity=".9" />),
+        )}
       </g>
-      {/* finish flag line */}
-      <g transform="translate(36 0)">
-        {Array.from({ length: 31 }).map((_, i) => (
-          <rect key={i} x={i % 2 ? 0 : 12} y={i * 20} width="12" height="20" fill="#fff" opacity=".85" />
-        ))}
+      <Tree x={250} y={70} s={0.95} />
+      <Tree x={400} y={200} s={0.85} />
+      <Bush x={190} y={210} s={1} />
+      <Bush x={330} y={420} s={1} />
+      {/* trophy */}
+      <g transform="translate(300 300)">
+        <ellipse cx="0" cy="64" rx="38" ry="10" fill="rgba(0,0,0,.2)" />
+        <rect x="-26" y="40" width="52" height="22" rx="5" fill="#8b5a2b" stroke={INK} strokeWidth="3" />
+        <rect x="-8" y="8" width="16" height="34" fill="#f7c531" stroke="#a87b10" strokeWidth="3" />
+        <path d="M-32 -42 h64 v20 a32 32 0 0 1 -64 0z" fill="#f7c531" stroke="#a87b10" strokeWidth="4" />
+        <path d="M-32 -34 q-20 2 -14 20 q4 8 16 6 M32 -34 q20 2 14 20 q-4 8 -16 6" stroke="#a87b10" strokeWidth="4" fill="none" />
+        <path d="M-12 -36 v18" stroke="#fff3c0" strokeWidth="5" strokeLinecap="round" />
       </g>
     </svg>
+  );
+}
+
+function CoinBadge({ size = 18 }: { size?: number }) {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-extrabold"
+      style={{ width: size, height: size, background: "#f2f2f2", color: "#3a3a3a", fontSize: size * 0.42, lineHeight: 1 }}
+    >
+      {CUR}
+    </span>
+  );
+}
+
+function Logo() {
+  const word = (t: string) => (
+    <span style={{ WebkitTextStroke: "1px #1b1b1b", textShadow: "0 2px 0 #1b1b1b", letterSpacing: "-.3px" }}>{t}</span>
+  );
+  return (
+    <div className="relative flex items-end font-black uppercase leading-none" style={{ fontSize: 17, fontFamily: "Montserrat, Arial, sans-serif" }}>
+      {word("Chicken")}
+      <span
+        className="relative mx-[-3px]"
+        style={{ color: "#e8322e", fontSize: 30, lineHeight: 0.8, top: -2, WebkitTextStroke: "1.5px #1b1b1b", textShadow: "0 2px 0 #1b1b1b", zIndex: 0 }}
+      >
+        2
+      </span>
+      {word("Road")}
+    </div>
   );
 }
 
@@ -408,7 +500,7 @@ export default function ChickenRoad2Game({
 
   const saved = useMemo(() => {
     try {
-      return JSON.parse(localStorage.getItem(SET_KEY) || "null") as { bet?: number; level?: Level; sound?: boolean } | null;
+      return JSON.parse(localStorage.getItem(SET_KEY) || "null") as { bet?: number; level?: Level; sound?: boolean; music?: boolean } | null;
     } catch {
       return null;
     }
@@ -417,6 +509,7 @@ export default function ChickenRoad2Game({
   const [level, setLevel] = useState<Level>(saved?.level || "EASY");
   const [betStr, setBetStr] = useState(String(saved?.bet || DEFAULT_BET));
   const [sound, setSound] = useState(saved?.sound !== false);
+  const [music, setMusic] = useState(!!saved?.music);
   const [phase, setPhase] = useState<Phase>("idle");
   const [pos, setPos] = useState(-1);
   const [round, setRound] = useState<Round | null>(null);
@@ -434,6 +527,7 @@ export default function ChickenRoad2Game({
   const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState<null | "rules" | "history" | "how">(null);
   const [blink, setBlink] = useState(false);
+  const [tickIdx, setTickIdx] = useState(0);
   const [jumpKey, setJumpKey] = useState(0);
   const [viewW, setViewW] = useState(400);
   const viewRef = useRef<HTMLDivElement>(null);
@@ -445,7 +539,7 @@ export default function ChickenRoad2Game({
   const activeLevel = round?.level || level;
   const coefs = COEFS[activeLevel];
   const N = coefs.length;
-  const S = VIEW_PX / FIELD_H;
+  const S = viewW / DESIGN_W;
   const bet = Number(betStr) || 0;
   const busy = phase !== "idle";
 
@@ -466,11 +560,23 @@ export default function ChickenRoad2Game({
   // save settings
   useEffect(() => {
     try {
-      localStorage.setItem(SET_KEY, JSON.stringify({ bet: Number(betStr) || DEFAULT_BET, level, sound }));
+      localStorage.setItem(SET_KEY, JSON.stringify({ bet: Number(betStr) || DEFAULT_BET, level, sound, music }));
     } catch {
       /* ignore */
     }
-  }, [SET_KEY, betStr, level, sound]);
+  }, [SET_KEY, betStr, level, sound, music]);
+
+  // soft background music loop
+  useEffect(() => {
+    if (!music) return;
+    const notes = [523, 659, 784, 659, 587, 698, 880, 698, 523, 659, 784, 1046, 784, 659, 587, 523];
+    let i = 0;
+    const t = setInterval(() => {
+      beep([notes[i % notes.length] ?? 523], 0.22, "sine", 0.025);
+      i++;
+    }, 260);
+    return () => clearInterval(t);
+  }, [music]);
 
   // restore a round left open
   useEffect(() => {
@@ -525,6 +631,12 @@ export default function ChickenRoad2Game({
     return () => clearInterval(t);
   }, []);
 
+  // rotate the "my wins" ticker
+  useEffect(() => {
+    const t = setInterval(() => setTickIdx((n) => n + 1), 2800);
+    return () => clearInterval(t);
+  }, []);
+
   // ambient traffic
   const posRef = useRef(pos);
   posRef.current = pos;
@@ -535,13 +647,13 @@ export default function ChickenRoad2Game({
     const t = setInterval(() => {
       if (phaseRef.current === "dead" || phaseRef.current === "won") return;
       const p = posRef.current;
-      const from = p + 2;
-      const to = Math.min(N - 1, p + 6);
+      const from = p + 1;
+      const to = Math.min(N - 1, p + 4);
       if (from > to) return;
       const lane = from + Math.floor(rnd() * (to - from + 1));
       setCars((cs) => {
-        if (cs.some((c) => c.lane === lane) || cs.length > 6) return cs;
-        return [...cs, { id: carId.current++, lane, kind: Math.floor(rnd() * 6), dur: lv.carMs * (0.9 + rnd() * 0.35) }];
+        if (cs.some((c) => c.lane === lane) || cs.filter((c) => c.stopY === undefined).length > 6) return cs;
+        return [...cs, { id: carId.current++, lane, kind: Math.floor(rnd() * 6), dur: lv.carMs * (0.9 + rnd() * 0.35), t0: performance.now() }];
       });
     }, 520);
     return () => clearInterval(t);
@@ -550,6 +662,7 @@ export default function ChickenRoad2Game({
   const removeCar = (id: number) => setCars((cs) => cs.filter((c) => c.id !== id));
 
   const resetToStart = () => {
+    setCars((cs) => cs.filter((c) => c.stopY === undefined));
     setPhase("idle");
     setPos(-1);
     setRound(null);
@@ -590,7 +703,7 @@ export default function ChickenRoad2Game({
       onSettleBet?.(r.betId, false, 0);
       saveRound(null);
       pushHist({ id: r.id, time: Date.now(), amount: r.amount, level: lv, steps: next, coef: 0, win: 0 });
-      setCars((cs) => [...cs.filter((c) => c.lane !== next), { id: carId.current++, lane: next, kind: Math.floor(rnd() * 6), dur: 620, killer: true }]);
+      setCars((cs) => [...cs.filter((c) => c.lane !== next), { id: carId.current++, lane: next, kind: Math.floor(rnd() * 6), dur: 620, t0: performance.now(), killer: true }]);
       later(() => {
         setPhase("dead");
         setCrashLane(next);
@@ -600,7 +713,19 @@ export default function ChickenRoad2Game({
       return;
     }
     // traffic stops in a lane once the chicken is in it
-    later(() => setCars((cs) => cs.filter((c) => c.lane !== next || c.killer)), 120);
+    // the barrier drops: cars still above it brake and wait, cars already past drive on
+    setCars((cs) => {
+      const now = performance.now();
+      return cs.flatMap((c) => {
+        if (c.lane !== next || c.killer || c.stopY !== undefined) return [c];
+        const y = carY(c, now);
+        const h = CAR_H[c.kind] ?? 200;
+        const stopAt = 128 - h + 6;
+        if (y <= stopAt) return [{ ...c, stopY: Math.max(y, stopAt - 60) }];
+        if (y > ROAD_Y + 70) return [c];
+        return [];
+      });
+    });
     const nr = { ...r, pos: next };
     setRound(nr);
     saveRound(nr);
@@ -656,54 +781,50 @@ export default function ChickenRoad2Game({
 
   const setBetClamped = (v: number) => setBetStr(String(Math.max(MIN_BET, Math.min(MAX_BET, Math.round(v * 100) / 100))));
 
+  const myWins = hist.filter((h) => h.win > 0);
+  const tick = myWins.length ? myWins[tickIdx % Math.min(myWins.length, 10)] : undefined;
+  const coefText = (v: number) => (v >= 10000 ? fmt(Math.round(v)) : v.toFixed(2)) + "x";
+  const fieldH = FIELD_H * S;
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto select-none" style={{ background: C.page, color: C.text, fontFamily: "Montserrat, Inter, Arial, sans-serif" }}>
+    <div className="fixed inset-0 z-50 overflow-y-auto select-none" style={{ background: C.page, color: C.text, fontFamily: "Montserrat, 'Roboto Flex', Inter, Arial, sans-serif" }}>
       <style>{`
-        @keyframes cr2jump { 0%{transform:translateY(0) scale(1,1)} 15%{transform:translateY(4px) scale(1.08,.9)} 50%{transform:translateY(-60px) scale(.95,1.06)} 85%{transform:translateY(0) scale(1.06,.92)} 100%{transform:translateY(0) scale(1,1)} }
-        @keyframes cr2bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
-        @keyframes cr2drop { 0%{transform:translateY(-260px)} 70%{transform:translateY(12px)} 85%{transform:translateY(-6px)} 100%{transform:translateY(0)} }
-        @keyframes cr2car { from{transform:translateY(-300px)} to{transform:translateY(${FIELD_H + 80}px)} }
-        @keyframes cr2flat { 0%{transform:scale(1,1)} 40%{transform:scale(1.3,.5)} 100%{transform:scale(1.1,.85) rotate(-8deg)} }
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap');
+        @keyframes cr2jump { 0%{transform:translateY(0) scale(1,1)} 15%{transform:translateY(4px) scale(1.08,.9)} 50%{transform:translateY(-70px) scale(.95,1.06)} 85%{transform:translateY(0) scale(1.08,.9)} 100%{transform:translateY(0) scale(1,1)} }
+        @keyframes cr2breath { 0%,100%{transform:scale(1,1)} 50%{transform:scale(1.02,.975)} }
+        @keyframes cr2drop { 0%{transform:translateY(-300px)} 70%{transform:translateY(10px)} 85%{transform:translateY(-5px)} 100%{transform:translateY(0)} }
+        @keyframes cr2car { from{transform:translateY(${CAR_FROM}px)} to{transform:translateY(${FIELD_H + 60}px)} }
+        @keyframes cr2flat { 0%{transform:scale(1,1)} 35%{transform:scale(1.35,.45)} 100%{transform:scale(1,1)} }
         @keyframes cr2feather { 0%{transform:translate(0,0) rotate(0);opacity:1} 100%{transform:translate(var(--dx),var(--dy)) rotate(260deg);opacity:0} }
-        @keyframes cr2win { 0%{transform:translateX(-50%) scale(.8);opacity:0} 20%{transform:translateX(-50%) scale(1.1);opacity:1} 40%{transform:translateX(-50%) scale(1)} 60%{transform:translateX(-50%) scale(1.05)} 100%{transform:translateX(-50%) scale(1);opacity:1} }
-        @keyframes cr2tag { from{transform:translateY(-14px);opacity:0} to{transform:translateY(0);opacity:1} }
-        @keyframes cr2glow { 0%,100%{filter:drop-shadow(0 0 0 rgba(255,255,255,0))} 50%{filter:drop-shadow(0 0 10px rgba(255,255,255,.55))} }
-        @keyframes cr2conf { 0%{transform:translateY(0) rotate(0);opacity:1} 100%{transform:translateY(240px) rotate(540deg);opacity:0} }
+        @keyframes cr2win { 0%{transform:translateX(-50%) scale(.6);opacity:0} 18%{transform:translateX(-50%) scale(1.08);opacity:1} 30%{transform:translateX(-50%) scale(1)} 85%{opacity:1} 100%{transform:translateX(-50%) scale(1);opacity:0} }
+        @keyframes cr2tag { from{transform:translateY(-12px);opacity:0} to{transform:translateY(0);opacity:1} }
+        @keyframes cr2tick { from{transform:translateY(8px);opacity:0} to{transform:translateY(0);opacity:1} }
+        @keyframes cr2conf { 0%{transform:translateY(0) rotate(0);opacity:1} 100%{transform:translateY(260px) rotate(540deg);opacity:0} }
+        @keyframes cr2drop2 { from{transform:translateY(8px);opacity:0} to{transform:translateY(0);opacity:1} }
+        .cr2btn{transition:transform .08s, filter .15s}
+        .cr2btn:active:not(:disabled){transform:translateY(2px) scale(.985)}
       `}</style>
 
       <div className="mx-auto w-full" style={{ maxWidth: 480 }}>
         {/* header */}
-        <div className="flex items-center gap-2 px-2" style={{ height: 46, background: C.header }}>
-          <button onClick={onClose} className="p-1 -ml-1" aria-label="Back">
-            <ChevronLeft size={24} />
+        <div className="flex items-center gap-2 pl-1 pr-2" style={{ height: 44, background: C.header }}>
+          <button onClick={onClose} className="p-1" aria-label="Back">
+            <ChevronLeft size={22} color="#d9d9d9" />
           </button>
-          <div className="flex items-center font-black italic tracking-tight" style={{ fontSize: 17, textShadow: "0 2px 0 #000" }}>
-            <span>CHICKEN</span>
-            <span className="mx-0.5 inline-flex items-center justify-center rounded-full" style={{ width: 20, height: 20, background: "#e8322e", fontSize: 13, fontStyle: "normal" }}>2</span>
-            <span>ROAD</span>
+          <Logo />
+          <div className="ml-auto flex items-center justify-end gap-2 rounded-md pl-3 pr-2" style={{ height: 32, background: C.balance, width: "44%", maxWidth: 190 }}>
+            <span className="font-semibold truncate" style={{ fontSize: 16 }}>{fmt(balance)}</span>
+            <CoinBadge size={18} />
           </div>
-          <div className="ml-auto flex items-center gap-1.5 rounded-md px-2.5" style={{ height: 30, background: "#3a3b40", minWidth: 110, justifyContent: "flex-end" }}>
-            <span className="font-bold text-sm">{fmt(balance)}</span>
-            <span className="inline-flex items-center justify-center rounded-full text-[9px] font-black" style={{ width: 18, height: 18, background: "#e9e9e9", color: "#333" }}>{CUR}</span>
-          </div>
-          <button onClick={() => setMenu((m) => !m)} className="p-1" aria-label="Menu">
-            <Menu size={22} color="#c9c9c9" />
+          <button onClick={() => { sfx("click"); setMenu((m) => !m); }} className="flex flex-col justify-center gap-[4px] px-1.5 py-2" aria-label="Menu">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="block rounded" style={{ width: 18, height: 2, background: "#d9d9d9" }} />
+            ))}
           </button>
-        </div>
-
-        {/* strip: my recent wins */}
-        <div className="flex items-center gap-3 px-2 overflow-hidden whitespace-nowrap" style={{ height: 24, background: C.strip, fontSize: 10.5 }}>
-          <span style={{ color: C.sub }} className="font-bold">My wins:</span>
-          {hist.filter((h) => h.win > 0).slice(0, 6).map((h) => (
-            <span key={h.id} className="font-bold">
-              <span style={{ color: C.sub }}>{h.coef.toFixed(2)}x</span> <span style={{ color: "#5fe07a" }}>+{CUR}{fmt(h.win)}</span>
-            </span>
-          ))}
-          {!hist.some((h) => h.win > 0) && <span style={{ color: C.sub }}>no wins yet</span>}
         </div>
 
         {/* game field */}
-        <div ref={viewRef} className="relative overflow-hidden" style={{ height: VIEW_PX, background: C.asphalt }}>
+        <div ref={viewRef} className="relative overflow-hidden" style={{ height: fieldH, background: C.asphalt }}>
           <div
             style={{
               position: "absolute",
@@ -713,41 +834,40 @@ export default function ChickenRoad2Game({
               height: FIELD_H,
               transformOrigin: "0 0",
               transform: `scale(${S}) translateX(${-camera}px)`,
-              transition: phase === "idle" && pos === -1 ? "transform .6s ease-in-out" : "transform .4s ease-out",
+              transition: phase === "idle" && pos === -1 ? "transform .7s ease-in-out" : "transform .45s ease-out",
             }}
           >
             <StartArea />
             {/* lanes */}
-            {Array.from({ length: lastLane - firstLane + 1 }).map((_, k) => {
+            {Array.from({ length: Math.max(0, lastLane - firstLane + 1) }).map((_, k) => {
               const i = firstLane + k;
               const x = START_W + i * LANE_W;
               const passed = round ? i < pos && pos <= N : false;
               const current = i === pos && (phase === "playing" || phase === "moving" || phase === "won");
               const st: "next" | "far" | "gold" | "crash" = crashLane === i ? "crash" : passed ? "gold" : i === pos + 1 ? "next" : "far";
-              const label = `${(coefs[i] ?? 0) >= 10000 ? fmt(Math.round((coefs[i] ?? 0))) : (coefs[i] ?? 0).toFixed(2)}x`;
               return (
                 <div key={i} style={{ position: "absolute", left: x, top: 0, width: LANE_W, height: FIELD_H }}>
                   {i < N - 1 && (
-                    <div style={{ position: "absolute", right: -3, top: 0, width: 6, height: FIELD_H, backgroundImage: "linear-gradient(#f2f2f2 0 50%, transparent 50% 100%)", backgroundSize: "6px 64px" }} />
+                    <div style={{ position: "absolute", right: -3, top: 0, width: 6, height: FIELD_H, backgroundImage: "linear-gradient(#ececec 0 56%, transparent 56% 100%)", backgroundSize: "6px 80px", backgroundPosition: "0 -10px" }} />
                   )}
                   {!current && (
                     <div
                       onClick={() => st === "next" && (phase === "playing" ? go() : phase === "idle" ? play() : undefined)}
-                      style={{ position: "absolute", left: (LANE_W - 130) / 2, top: ROAD_Y - 65, cursor: st === "next" ? "pointer" : "default", animation: st === "next" && phase === "playing" ? "cr2glow 1.2s infinite" : undefined }}
+                      style={{ position: "absolute", left: (LANE_W - HOLE) / 2, top: ROAD_Y - HOLE / 2, cursor: st === "next" ? "pointer" : "default" }}
                     >
-                      <Manhole text={label} state={st} />
+                      <Manhole text={coefText(coefs[i] ?? 0)} state={st} />
                     </div>
                   )}
                   {(passed || current) && crashLane !== i && (
-                    <div key={`b${i}`} style={{ position: "absolute", left: (LANE_W - 140) / 2, top: 150, animation: current ? "cr2drop .45s ease-out" : undefined }}>
+                    <div key={`b${i}`} style={{ position: "absolute", left: (LANE_W - 152) / 2, top: 128, zIndex: 3, animation: current && phase === "moving" ? "cr2drop .45s ease-out" : undefined }}>
                       <Barrier />
                     </div>
                   )}
                   {current && phase !== "won" && (
-                    <div key={`t${i}${pos}`} style={{ position: "absolute", left: LANE_W / 2 - 62, top: 430, width: 124, animation: "cr2tag .3s ease-out" }}>
-                      <div style={{ width: 0, height: 0, margin: "0 auto", borderLeft: "14px solid transparent", borderRight: "14px solid transparent", borderBottom: `14px solid ${C.navy}` }} />
-                      <div className="text-center font-black" style={{ background: C.navy, borderRadius: 8, padding: "8px 0", fontSize: (coefs[i] ?? 0) >= 1000 ? 24 : 32, boxShadow: "0 5px 0 #2a355a" }}>
-                        {(coefs[i] ?? 0) >= 10000 ? fmt(Math.round(coefs[i] ?? 0)) : (coefs[i] ?? 0).toFixed(2)}x
+                    <div key={`t${i}${pos}`} style={{ position: "absolute", left: LANE_W / 2 - 56, top: 358, width: 112, zIndex: 6, animation: "cr2tag .3s ease-out" }}>
+                      <div style={{ width: 0, height: 0, margin: "0 auto", borderLeft: "13px solid transparent", borderRight: "13px solid transparent", borderBottom: `13px solid ${C.navy}` }} />
+                      <div className="text-center font-extrabold" style={{ background: C.navy, borderRadius: 6, height: 48, lineHeight: "48px", fontSize: (coefs[i] ?? 0) >= 1000 ? 20 : 28, boxShadow: "0 4px 0 #2b3a5e", textShadow: "0 2px 0 #26324f" }}>
+                        {coefText(coefs[i] ?? 0)}
                       </div>
                     </div>
                   )}
@@ -761,7 +881,11 @@ export default function ChickenRoad2Game({
               <div
                 key={c.id}
                 onAnimationEnd={() => removeCar(c.id)}
-                style={{ position: "absolute", left: laneX(c.lane) - 55, top: 0, zIndex: c.killer ? 6 : 4, animation: `cr2car ${c.dur}ms linear forwards` }}
+                style={
+                  c.stopY !== undefined
+                    ? { position: "absolute", left: laneX(c.lane) - 54, top: 0, zIndex: 2, transform: `translateY(${c.stopY}px)`, transition: "transform .25s ease-out" }
+                    : { position: "absolute", left: laneX(c.lane) - 54, top: 0, zIndex: c.killer ? 8 : 4, animation: `cr2car ${c.dur}ms linear forwards` }
+                }
               >
                 <CarArt kind={c.kind} />
               </div>
@@ -771,37 +895,55 @@ export default function ChickenRoad2Game({
             <div
               style={{
                 position: "absolute",
-                left: chickX(pos, N) - 80,
-                top: ROAD_Y - 115,
+                left: chickX(pos, N) - 72,
+                top: ROAD_Y - 98,
                 zIndex: 5,
-                transition: phase === "idle" && pos === -1 ? "left .6s ease-in-out" : "left .25s ease-out",
+                transition: phase === "idle" && pos === -1 ? "left .7s ease-in-out" : "left .28s ease-out",
               }}
             >
-              <div key={jumpKey} style={{ animation: phase === "dead" ? "cr2flat .3s ease-out forwards" : jumpKey ? "cr2jump .25s ease-out" : undefined, transformOrigin: "50% 90%" }}>
-                <div style={{ animation: phase === "playing" || phase === "idle" ? "cr2bob 1.4s ease-in-out infinite" : undefined }}>
-                  <ChickenArt dead={phase === "dead"} blink={blink} />
+              <div key={jumpKey} style={{ animation: phase === "dead" ? "cr2flat .35s ease-out" : jumpKey ? "cr2jump .28s ease-out" : undefined, transformOrigin: "50% 92%" }}>
+                <div style={{ animation: phase === "playing" || phase === "idle" ? "cr2breath 1.6s ease-in-out infinite" : undefined, transformOrigin: "50% 95%" }}>
+                  <ChickenArt dead={phase === "dead"} blink={blink} size={144} />
                 </div>
               </div>
               {phase === "dead" &&
-                [[-90, -120], [70, -140], [120, -40], [-120, 10], [20, -170]].map(([dx, dy], i) => (
-                  <svg key={i} viewBox="0 0 40 16" width="44" height="18" style={{ position: "absolute", left: 60, top: 50, ["--dx" as string]: `${dx}px`, ["--dy" as string]: `${dy}px`, animation: `cr2feather 1.1s ease-out ${i * 0.04}s forwards` } as React.CSSProperties}>
+                [[-90, -120], [70, -140], [120, -40], [-120, 10], [20, -170], [-40, -150]].map(([dx, dy], i) => (
+                  <svg key={i} viewBox="0 0 40 16" width="46" height="18" style={{ position: "absolute", left: 50, top: 50, ["--dx" as string]: `${dx}px`, ["--dy" as string]: `${dy}px`, animation: `cr2feather 1.1s ease-out ${i * 0.04}s forwards` } as React.CSSProperties}>
                     <path d="M2 8 Q20 -4 38 8 Q20 18 2 8z" fill="#fff" stroke="#bbb" strokeWidth="1.5" />
                   </svg>
                 ))}
               {phase === "won" && pos >= N &&
-                Array.from({ length: 14 }).map((_, i) => (
-                  <div key={i} style={{ position: "absolute", left: 10 + ((i * 37) % 150), top: -80 - ((i * 23) % 60), width: 10, height: 14, background: ["#f4c430", "#e8322e", "#3dbb57", "#3aa0ff"][i % 4], animation: `cr2conf 1.6s ease-in ${i * 0.05}s forwards` }} />
+                Array.from({ length: 16 }).map((_, i) => (
+                  <div key={i} style={{ position: "absolute", left: ((i * 37) % 160) - 10, top: -90 - ((i * 23) % 60), width: 10, height: 14, background: ["#f7c531", "#e8322e", "#3dc55b", "#3aa0ff"][i % 4], animation: `cr2conf 1.6s ease-in ${i * 0.05}s forwards` }} />
                 ))}
             </div>
           </div>
 
+          {/* top overlay: my wins */}
+          <div className="pointer-events-none absolute left-0 right-0 top-0" style={{ zIndex: 12, background: "linear-gradient(rgba(40,40,40,.55), rgba(40,40,40,0))", paddingBottom: 8 }}>
+            <div className="flex items-center gap-3 px-3 font-semibold" style={{ height: 26, fontSize: 11.5, color: "#e6e6e6" }}>
+              <span>My wins:</span>
+              <span className="flex items-center gap-1.5" style={{ color: "#d0d0d0" }}>
+                <span className="inline-block rounded-full" style={{ width: 6, height: 6, background: "#36d35a" }} />
+                Rounds: {hist.length}
+              </span>
+            </div>
+            {tick && (
+              <div key={`${tick.id}-${tickIdx}`} className="ml-2 inline-flex items-center gap-2 rounded px-1.5 py-0.5 font-semibold" style={{ fontSize: 11.5, background: "rgba(40,40,40,.45)", animation: "cr2tick .3s ease-out" }}>
+                <span className="inline-flex items-center justify-center rounded-full" style={{ width: 18, height: 18, background: "#e8322e", fontSize: 11 }}>🐔</span>
+                <span>{tick.coef.toFixed(2)}x</span>
+                <span style={{ color: "#4ee06e" }}>+{CUR}{fmt(tick.win)}</span>
+              </div>
+            )}
+          </div>
+
           {/* win notification */}
           {win && (
-            <div key={win.key} className="absolute flex flex-col items-center" style={{ left: "50%", top: 8, zIndex: 20, animation: "cr2win 1.5s ease-out forwards" }}>
-              <div className="font-black uppercase" style={{ background: "#ffd23a", color: "#342d24", borderRadius: 999, padding: "1px 22px", fontSize: 12, position: "relative", top: 8, zIndex: 1, boxShadow: "0 2px 0 #b8901a" }}>WIN!</div>
-              <div className="flex items-center gap-1 font-black" style={{ background: "rgba(56,94,66,.95)", border: "2px solid #5fc274", borderRadius: 10, padding: "12px 34px 6px", fontSize: 20, textShadow: "0 1.5px 0 #141b15", minWidth: 160, justifyContent: "center" }}>
+            <div key={win.key} className="absolute flex flex-col items-center" style={{ left: "50%", top: 72 * S, zIndex: 20, animation: "cr2win 1.6s ease-out forwards" }}>
+              <div className="font-extrabold uppercase" style={{ background: "#ffe03a", color: "#3a2f10", borderRadius: 999, padding: "2px 26px", fontSize: 12, position: "relative", top: 10, zIndex: 1, boxShadow: "0 2px 0 #c5a01c" }}>WIN!</div>
+              <div className="flex items-center justify-center gap-1.5 font-extrabold" style={{ background: "rgba(48,104,64,.92)", border: "2px solid #5fd27a", borderRadius: 12, padding: "16px 38px 10px", fontSize: 20, minWidth: 230, textShadow: "0 1.5px 0 #13261a" }}>
                 {fmt(win.amount)}
-                <span className="inline-flex items-center justify-center rounded-full text-[8px] font-black" style={{ width: 16, height: 16, background: "#e9e9e9", color: "#333", textShadow: "none" }}>{CUR}</span>
+                <CoinBadge size={16} />
               </div>
             </div>
           )}
@@ -810,26 +952,33 @@ export default function ChickenRoad2Game({
           {menu && (
             <>
               <div className="absolute inset-0" style={{ zIndex: 29 }} onClick={() => setMenu(false)} />
-              <div className="absolute right-2 top-1 rounded-xl p-3" style={{ zIndex: 30, width: 220, background: "#2c2d31", boxShadow: "0 10px 30px rgba(0,0,0,.5)", fontSize: 13 }}>
-                <div className="flex items-center gap-2 pb-2 mb-1" style={{ borderBottom: "1px solid #3d3e43" }}>
-                  <div className="rounded-full flex items-center justify-center" style={{ width: 26, height: 26, background: "#4a4b50" }}>🐔</div>
+              <div className="absolute right-3 rounded-xl px-4 py-3" style={{ top: 18, zIndex: 30, width: 268, background: "#3c3c3c", boxShadow: "0 12px 30px rgba(0,0,0,.45)", fontSize: 14, animation: "cr2drop2 .18s ease-out" }}>
+                <div className="flex items-center gap-2.5 pb-3" style={{ borderBottom: "1px solid #4c4c4c" }}>
+                  <div className="flex items-center justify-center rounded-full" style={{ width: 30, height: 30, background: "#f2f2f2", fontSize: 17 }}>🐔</div>
                   <span className="font-bold truncate">{phone ? `${phone.slice(0, 3)}****${phone.slice(-3)}` : "Player"}</span>
                 </div>
-                <button className="flex w-full items-center gap-2 py-2" onClick={() => setSound((s) => !s)}>
-                  <Volume2 size={15} color={C.sub} /> Sound
-                  <span className="ml-auto rounded-full relative" style={{ width: 32, height: 18, background: sound ? C.green : "#55565b" }}>
-                    <span className="absolute rounded-full bg-white" style={{ width: 14, height: 14, top: 2, left: sound ? 16 : 2, transition: "left .15s" }} />
-                  </span>
-                </button>
-                <button className="flex w-full items-center gap-2 py-2" onClick={() => { setModal("rules"); setMenu(false); }}>
-                  <BookOpen size={15} color={C.sub} /> Game rules
-                </button>
-                <button className="flex w-full items-center gap-2 py-2" onClick={() => { setModal("history"); setMenu(false); }}>
-                  <History size={15} color={C.sub} /> My bet history
-                </button>
-                <div style={{ borderTop: "1px solid #3d3e43" }} className="mt-1 pt-1">
-                  <button className="flex w-full items-center gap-2 py-2" onClick={() => { setModal("how"); setMenu(false); }}>
-                    <HelpCircle size={15} color={C.sub} /> How to play?
+                {[
+                  { label: "Sound", icon: <Volume2 size={16} color="#cfcfcf" />, on: sound, set: () => setSound((s) => !s) },
+                  { label: "Music", icon: <Music size={16} color="#cfcfcf" />, on: music, set: () => setMusic((m) => !m) },
+                ].map((t) => (
+                  <button key={t.label} className="flex w-full items-center gap-2.5 py-2.5" onClick={t.set}>
+                    {t.icon} {t.label}
+                    <span className="ml-auto relative rounded-full" style={{ width: 30, height: 18, background: t.on ? "#2ecc56" : "#6a6a6a", transition: "background .15s" }}>
+                      <span className="absolute rounded-full bg-white" style={{ width: 14, height: 14, top: 2, left: t.on ? 14 : 2, transition: "left .15s" }} />
+                    </span>
+                  </button>
+                ))}
+                <div className="mt-1 pt-1" style={{ borderTop: "1px solid #4c4c4c" }}>
+                  <button className="flex w-full items-center gap-2.5 py-2.5" onClick={() => { setModal("rules"); setMenu(false); }}>
+                    <BookOpen size={16} color="#cfcfcf" /> Game rules
+                  </button>
+                  <button className="flex w-full items-center gap-2.5 py-2.5" onClick={() => { setModal("history"); setMenu(false); }}>
+                    <History size={16} color="#cfcfcf" /> My bet history
+                  </button>
+                </div>
+                <div className="mt-1 pt-1" style={{ borderTop: "1px solid #4c4c4c" }}>
+                  <button className="flex w-full items-center gap-2.5 py-2.5" onClick={() => { setModal("how"); setMenu(false); }}>
+                    <HelpCircle size={16} color="#cfcfcf" /> How to play?
                   </button>
                 </div>
               </div>
@@ -838,28 +987,28 @@ export default function ChickenRoad2Game({
         </div>
 
         {/* control panel */}
-        <div className="p-3" style={{ background: C.page }}>
-          <div className="rounded-xl p-3 space-y-2.5" style={{ background: C.panel }}>
+        <div style={{ background: C.page, padding: "18px 18px 24px" }}>
+          <div className="rounded-xl" style={{ background: C.panel, border: `1px solid ${C.panelBorder}`, padding: 16 }}>
             {/* bet input */}
-            <div className="flex items-center rounded-lg px-1.5" style={{ height: 40, background: C.card, opacity: busy ? 0.55 : 1 }}>
-              <button disabled={busy} onClick={() => { sfx("click"); setBetClamped(MIN_BET); }} className="rounded px-2.5 py-1 text-xs font-bold" style={{ background: C.chip, color: "#d6d6d6" }}>MIN</button>
+            <div className="flex items-center rounded-lg px-2" style={{ height: 54, background: C.card, opacity: busy ? 0.5 : 1 }}>
+              <button disabled={busy} onClick={() => { sfx("click"); setBetClamped(MIN_BET); }} className="cr2btn rounded-md px-2.5 font-semibold" style={{ height: 38, background: C.chip, color: "#f0f0f0", fontSize: 15 }}>MIN</button>
               <input
                 disabled={busy}
                 inputMode="decimal"
                 value={betStr}
                 onChange={(e) => setBetStr(e.target.value.replace(/[^0-9.]/g, ""))}
                 onBlur={() => setBetClamped(Number(betStr) || MIN_BET)}
-                className="flex-1 min-w-0 bg-transparent text-center font-bold outline-none"
-                style={{ fontSize: 15, color: "#fff" }}
+                className="flex-1 min-w-0 bg-transparent text-center font-medium outline-none"
+                style={{ fontSize: 16, color: "#fff" }}
               />
-              <button disabled={busy} onClick={() => { sfx("click"); setBetClamped(Math.min(MAX_BET, Math.max(MIN_BET, Math.floor(balance)))); }} className="rounded px-2.5 py-1 text-xs font-bold" style={{ background: C.chip, color: "#d6d6d6" }}>MAX</button>
+              <button disabled={busy} onClick={() => { sfx("click"); setBetClamped(Math.min(MAX_BET, Math.max(MIN_BET, Math.floor(balance)))); }} className="cr2btn rounded-md px-2.5 font-semibold" style={{ height: 38, background: C.chip, color: "#f0f0f0", fontSize: 15 }}>MAX</button>
             </div>
             {/* presets */}
-            <div className="grid grid-cols-4 gap-2" style={{ opacity: busy ? 0.55 : 1 }}>
+            <div className="mt-3.5 grid grid-cols-4 gap-3.5" style={{ opacity: busy ? 0.5 : 1 }}>
               {PRESETS.map((p) => (
-                <button key={p} disabled={busy} onClick={() => { sfx("click"); setBetStr(String(p)); }} className="flex items-center justify-center gap-1 rounded-lg font-bold" style={{ height: 34, background: C.card, fontSize: 13, outline: bet === p ? "1.5px solid #6a6b72" : "none" }}>
+                <button key={p} disabled={busy} onClick={() => { sfx("click"); setBetStr(String(p)); }} className="cr2btn flex items-center justify-center gap-1.5 rounded-lg font-semibold" style={{ height: 52, background: C.card, fontSize: 15 }}>
                   {p}
-                  <span className="inline-flex items-center justify-center rounded-full text-[7px] font-black" style={{ width: 14, height: 14, background: "#d0d0d0", color: "#333" }}>{CUR}</span>
+                  <CoinBadge size={18} />
                 </button>
               ))}
             </div>
@@ -867,20 +1016,19 @@ export default function ChickenRoad2Game({
             {!inRound ? (
               <>
                 {/* difficulty */}
-                <div className="relative">
-                  <button disabled={busy} onClick={() => { sfx("click"); setLvlOpen((o) => !o); }} className="flex w-full items-center rounded-lg px-3 font-semibold" style={{ height: 40, background: C.card, fontSize: 14, opacity: busy ? 0.55 : 1 }}>
+                <div className="relative mt-3.5">
+                  <button disabled={busy} onClick={() => { sfx("click"); setLvlOpen((o) => !o); }} className="flex w-full items-center rounded-lg px-4 font-medium" style={{ height: 54, background: C.card, fontSize: 16, opacity: busy ? 0.5 : 1 }}>
                     {LEVELS.find((l) => l.key === level)!.label}
-                    <ChevronDown size={18} className="ml-auto" style={{ transform: lvlOpen ? "rotate(180deg)" : undefined }} />
+                    <ChevronDown size={20} className="ml-auto" style={{ transform: lvlOpen ? "rotate(180deg)" : undefined, transition: "transform .15s" }} />
                   </button>
                   {lvlOpen && (
                     <>
                       <div className="fixed inset-0" style={{ zIndex: 39 }} onClick={() => setLvlOpen(false)} />
-                      <div className="absolute left-0 right-0 bottom-[46px] rounded-lg py-1" style={{ zIndex: 40, background: C.card, boxShadow: "0 -6px 20px rgba(0,0,0,.4)" }}>
+                      <div className="absolute left-0 right-0 bottom-[60px] rounded-lg py-1.5" style={{ zIndex: 40, background: "#4b4b4b", boxShadow: "0 -8px 24px rgba(0,0,0,.4)", animation: "cr2drop2 .15s ease-out" }}>
                         {LEVELS.map((l) => (
-                          <button key={l.key} onClick={() => { sfx("click"); setLevel(l.key); setLvlOpen(false); setPos(-1); }} className="flex w-full items-center gap-2 px-3 py-2 text-left" style={{ fontSize: 14 }}>
+                          <button key={l.key} onClick={() => { sfx("click"); setLevel(l.key); setLvlOpen(false); setPos(-1); }} className="flex w-full items-center gap-2 px-4 py-2.5 text-left" style={{ fontSize: 15 }}>
                             {l.label}
-                            <span className="text-[11px]" style={{ color: C.sub }}>{COEFS[l.key].length} lanes · up to {fmt(cf(l.key, COEFS[l.key].length - 1))}x</span>
-                            {level === l.key && <Check size={15} className="ml-auto" color={C.yellow} />}
+                            {level === l.key && <Check size={16} color={C.yellow} />}
                           </button>
                         ))}
                       </div>
@@ -890,49 +1038,40 @@ export default function ChickenRoad2Game({
                 <button
                   disabled={busy}
                   onClick={play}
-                  className="w-full rounded-xl font-black"
-                  style={{ height: 52, fontSize: 22, background: C.green, boxShadow: `0 4px 0 ${C.greenDark}`, opacity: busy ? 0.6 : 1 }}
+                  className="cr2btn mt-3.5 w-full rounded-[10px] font-bold"
+                  style={{ height: 68, fontSize: 30, background: C.green, textShadow: "0 1px 0 rgba(0,0,0,.15)", opacity: busy ? 0.6 : 1 }}
                 >
                   Play
                 </button>
               </>
             ) : (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="mt-3.5 grid grid-cols-2 gap-3.5">
                 <button
                   disabled={phase !== "playing"}
                   onClick={cashOut}
-                  className="rounded-xl font-black leading-tight"
-                  style={{ height: 76, background: C.yellow, color: "#2b2410", boxShadow: "0 4px 0 #b88d1c", opacity: phase === "playing" ? 1 : 0.6, fontSize: 17 }}
+                  className="cr2btn rounded-[10px] font-bold leading-tight"
+                  style={{ height: 118, background: C.yellow, color: "#2c2616", opacity: phase === "playing" ? 1 : 0.62, fontSize: 22 }}
                 >
                   CASH OUT
-                  <div style={{ fontSize: 16 }}>{fmt(cashAmount)} {CUR}</div>
+                  <div style={{ fontSize: 22 }}>{fmt(cashAmount)} {CUR}</div>
                 </button>
                 <button
                   disabled={phase !== "playing"}
                   onClick={go}
-                  className="rounded-xl font-black"
-                  style={{ height: 76, background: C.green, boxShadow: `0 4px 0 ${C.greenDark}`, opacity: phase === "playing" ? 1 : 0.6, fontSize: 20 }}
+                  className="cr2btn rounded-[10px] font-extrabold"
+                  style={{ height: 118, background: C.green, color: "#eafbee", opacity: phase === "playing" ? 1 : 0.62, fontSize: 24 }}
                 >
                   GO
                 </button>
               </div>
             )}
           </div>
-
-          {/* level info */}
-          <div className="mt-3 rounded-xl p-3" style={{ background: C.panel, fontSize: 12 }}>
-            <div className="flex justify-between" style={{ color: C.sub }}>
-              <span>Min {CUR}{MIN_BET} · Max {CUR}{fmt(MAX_BET)}</span>
-              <span>Max win {CUR}{fmt(MAX_WIN)}</span>
-            </div>
-          </div>
         </div>
       </div>
-
       {/* modals */}
       {modal && (
         <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,.65)" }} onClick={() => setModal(null)}>
-          <div className="w-full rounded-t-2xl sm:rounded-2xl p-4 overflow-y-auto" style={{ maxWidth: 480, maxHeight: "80vh", background: "#26272b" }} onClick={(e) => e.stopPropagation()}>
+          <div className="w-full rounded-t-2xl sm:rounded-2xl p-4 overflow-y-auto" style={{ maxWidth: 480, maxHeight: "80vh", background: "#3a3a3a" }} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center mb-3">
               <div className="font-bold text-base">{modal === "rules" ? "Game rules" : modal === "history" ? "My bet history" : "How to play?"}</div>
               <button className="ml-auto p-1" onClick={() => setModal(null)}><X size={20} /></button>
@@ -946,7 +1085,7 @@ export default function ChickenRoad2Game({
                     <span>Time</span><span className="text-center">Bet</span><span className="text-center">Multiplier</span><span className="text-right">Win</span>
                   </div>
                   {hist.map((h) => (
-                    <div key={h.id} className="grid grid-cols-4 items-center rounded-lg px-2 py-2 text-xs" style={{ background: "#323338" }}>
+                    <div key={h.id} className="grid grid-cols-4 items-center rounded-lg px-2 py-2 text-xs" style={{ background: "#474747" }}>
                       <span style={{ color: C.sub }}>
                         {new Date(h.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         <div className="text-[10px]">{LEVELS.find((l) => l.key === h.level)?.label}</div>
