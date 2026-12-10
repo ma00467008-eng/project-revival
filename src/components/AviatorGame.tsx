@@ -160,6 +160,47 @@ const multColor = (m: number) => (m >= 10 ? C.pink : m >= 2 ? C.purple : C.blue)
 const roundLabel = (key: number) => `${Math.floor(key / 100000)}${String(key % 100000).padStart(5, "0")}`;
 const maskPhone = (p: string) => (p && p.length > 4 ? `${p.slice(0, 1)}***${p.slice(-1)}` : p || "Player");
 
+// ---------------- other players (simulated, same for everyone) ----------------
+// Every round gets the same list of other players for all users, built from the round key.
+type Bot = { id: string; name: string; seed: string; amount: number; target: number; join: number };
+const BOT_AMOUNTS = [50, 50, 100, 100, 100, 150, 200, 200, 250, 300, 500, 500, 1000, 1000, 1500, 2000, 2500, 5000, 10000, 20000];
+const botCache = new Map<number, Bot[]>();
+function botsFor(r: Round): Bot[] {
+  const hit = botCache.get(r.key);
+  if (hit) return hit;
+  const R = (n: number) => rnd(r.key, 7000 + n);
+  const count = 45 + Math.floor(R(0) * 110); // 45 – 154 players per round
+  const list: Bot[] = [];
+  for (let i = 0; i < count; i++) {
+    const a = R(i * 5 + 1), b = R(i * 5 + 2), c = R(i * 5 + 3), d = R(i * 5 + 4), e = R(i * 5 + 5);
+    const first = Math.floor(a * 10);
+    const last = Math.floor(b * 10);
+    let amount = BOT_AMOUNTS[Math.floor(c * BOT_AMOUNTS.length)]!;
+    if (d > 0.7) amount = Math.round(amount * (1 + d) / 10) * 10;
+    // cash-out target: most players go out early, a few chase big multipliers
+    const target = e < 0.08 ? 99999 : r2(Math.max(1.01, Math.min(200, 1 / (1 - Math.min(0.995, e * 0.97)) * (0.9 + a * 0.3))));
+    list.push({ id: `${r.key}-${i}`, name: `${first}***${last}`, seed: `${first}${i}${last}`, amount, target, join: R(i * 5 + 6) * (BET_MS - 400) });
+  }
+  list.sort((x, y) => y.amount - x.amount);
+  botCache.set(r.key, list);
+  if (botCache.size > 6) { const k = botCache.keys().next().value; if (k !== undefined && k !== r.key) botCache.delete(k); }
+  return list;
+}
+type LiveBot = Bot & { cashed: number | null; lost: boolean };
+// state of each other player at `now` for round r
+function liveBots(r: Round, now: number): LiveBot[] {
+  const ph = phaseOf(r, now);
+  const mult = ph === "fly" ? Math.min(multAt(now - r.start - BET_MS), r.crash) : ph === "end" ? r.crash : 1;
+  const sinceOpen = now - r.start;
+  const out: LiveBot[] = [];
+  for (const b of botsFor(r)) {
+    if (ph === "bet" && b.join > sinceOpen) continue; // players keep joining during betting time
+    const won = b.target < r.crash && ph !== "bet" && mult >= b.target;
+    out.push({ ...b, cashed: won ? b.target : null, lost: ph === "end" && !won });
+  }
+  return out;
+}
+
 type BetStatus = "idle" | "placed" | "flying";
 type Panel = {
   status: BetStatus;
@@ -497,6 +538,10 @@ export default function AviatorGame({
   const roundRows = rows.filter((r) => r.key === round.key);
   const prevRound = history[0];
   const prevRows = prevRound ? rows.filter((r) => r.key === prevRound.key) : [];
+  const bots = liveBots(round, now);
+  const prevBots = useMemo(() => (prevRound ? liveBots(prevRound, prevRound.start + prevRound.len) : []), [prevRound?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const totalBetsRound = bots.length + roundRows.length;
+  const cashedRound = bots.filter((b) => b.cashed).length + roundRows.filter((r) => (r.win || 0) > 0).length;
   const topRows = useMemo(() => {
     if (betsTab !== "top") return { bets: [] as Row[], rounds: [] as Round[] };
     const span = topPeriod === "day" ? DAY_MS : topPeriod === "month" ? 30 * DAY_MS : 365 * DAY_MS;
@@ -612,7 +657,20 @@ export default function AviatorGame({
     );
   };
 
-  const totalWinRound = roundRows.reduce((s, r) => s + (r.win || 0), 0);
+  const BotRow = ({ b }: { b: LiveBot }) => {
+    const won = !!b.cashed;
+    return (
+      <div className="grid grid-cols-[1.3fr_1fr_.7fr_1fr] items-center h-[38px] px-2.5 mb-[3px] rounded-full text-[13px]"
+        style={{ background: won ? "#123405" : "#101112", border: `1px solid ${won ? "#427f00" : "transparent"}`, opacity: b.lost ? 0.55 : 1 }}>
+        <div className="flex items-center gap-1.5 min-w-0"><Avatar seed={b.seed} size={24} /><span className="text-[#c9cbcd] truncate">{b.name}</span></div>
+        <div className="text-white">{fmt(b.amount)}</div>
+        <div>{won ? <span className="px-2 py-[2px] rounded-full text-[11.5px] font-bold" style={{ background: "rgba(0,0,0,.4)", color: multColor(b.cashed!) }}>{b.cashed!.toFixed(2)}x</span> : null}</div>
+        <div className="text-right text-white">{won ? fmt(r2(b.amount * b.cashed!)) : ""}</div>
+      </div>
+    );
+  };
+
+  const totalWinRound = roundRows.reduce((s, r) => s + (r.win || 0), 0) + bots.reduce((s, b) => s + (b.cashed ? r2(b.amount * b.cashed) : 0), 0);
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto select-none" style={{ background: C.page, color: C.text, fontFamily: "Roboto, Inter, Arial, sans-serif" }}>
@@ -735,16 +793,25 @@ export default function AviatorGame({
             <>
               <div className="mt-2 rounded-xl px-2.5 py-2 flex items-center justify-between" style={{ background: C.dark }}>
                 <div>
-                  <Avatar seed={phone} size={26} />
-                  <div className="text-[12.5px] text-[#c9cbcd] mt-1">{roundRows.length} <span className="text-[#7c7e81]">My bets this round</span></div>
+                  <div className="flex">
+                    {[phone, ...bots.slice(0, 2).map((b) => b.seed)].map((sd, i) => (
+                      <span key={sd + i} style={{ marginLeft: i ? -8 : 0 }}><Avatar seed={sd} size={26} /></span>
+                    ))}
+                  </div>
+                  <div className="text-[12.5px] text-[#c9cbcd] mt-1">{cashedRound}/{totalBetsRound} <span className="text-[#7c7e81]">Bets</span></div>
                 </div>
                 <div className="text-right">
                   <div className="text-[19px] font-bold">{fmt(totalWinRound)}</div>
                   <div className="text-[12px] text-[#7c7e81]">Total win {CUR}</div>
                 </div>
               </div>
+              <div className="h-[3px] rounded-full mt-1.5 overflow-hidden" style={{ background: C.dark }}>
+                <div className="h-full" style={{ width: `${totalBetsRound ? (cashedRound / totalBetsRound) * 100 : 0}%`, background: C.green, transition: "width .2s" }} />
+              </div>
               <ListHead />
-              {roundRows.length ? roundRows.map((r) => <BetRow key={r.id} r={r} />) : <Empty text={panels.some((p) => p.status !== "idle") ? "Your bet is waiting for take-off" : "Place a bet to see it here"} />}
+              {roundRows.map((r) => <BetRow key={r.id} r={r} />)}
+              {bots.slice(0, 60).map((b) => <BotRow key={b.id} b={b} />)}
+              {!roundRows.length && !bots.length && <Empty text="Waiting for bets…" />}
             </>
           )}
 
@@ -755,7 +822,9 @@ export default function AviatorGame({
                 <div className="text-[24px] font-bold" style={{ color: prevRound ? multColor(prevRound.crash) : "#fff" }}>{prevRound ? `${prevRound.crash.toFixed(2)}x` : "-"}</div>
               </div>
               <ListHead />
-              {prevRows.length ? prevRows.map((r) => <BetRow key={r.id} r={r} />) : <Empty text="You had no bets in the previous round" />}
+              {prevRows.map((r) => <BetRow key={r.id} r={r} />)}
+              {prevBots.slice(0, 60).map((b) => <BotRow key={b.id} b={b} />)}
+              {!prevRows.length && !prevBots.length && <Empty text="No bets in the previous round" />}
             </>
           )}
 
