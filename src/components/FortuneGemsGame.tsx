@@ -873,28 +873,131 @@ export default function FortuneGemsGame({
           </div>
         )}
 
-        {/* ---------- start screen ---------- */}
-        {!started && (
-          <div className="absolute inset-0 z-[90] flex flex-col items-center justify-end pb-[18%]">
-            <Scene tall />
-            <div className="relative" style={{ animation: "fgPop .7s ease-out both" }}>
-              <Logo />
+        {/* ---------- NG splash + loading + continue ---------- */}
+        {!started && <FgLoader onContinue={() => setStarted(true)} lowBalance={balance < BET_STEPS[0]!} onDeposit={onDeposit} />}
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------- loader ----------------------------- */
+function FgLoader({ onContinue, lowBalance, onDeposit }: { onContinue: () => void; lowBalance: boolean; onDeposit?: () => void }) {
+  const [phase, setPhase] = useState<"ng" | "load" | "ready">("ng");
+  const [pct, setPct] = useState(1);
+
+  // NG New Gaming intro
+  useEffect(() => {
+    if (phase !== "ng") return;
+    const t = setTimeout(() => setPhase("load"), 3000);
+    return () => clearTimeout(t);
+  }, [phase]);
+
+  // 1% -> 100% over 5-7 seconds, with small uneven pauses like a real loader
+  useEffect(() => {
+    if (phase !== "load") return;
+    const total = 5000 + Math.random() * 2000;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / total);
+      const eased = t < 1 ? t - Math.sin(t * Math.PI * 6) * 0.018 : 1;
+      setPct(Math.max(1, Math.min(100, Math.floor(1 + eased * 99))));
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else setTimeout(() => setPhase("ready"), 350);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [phase]);
+
+  const W = "min(100vw,480px)";
+  return (
+    <div className="absolute inset-0 z-[90] overflow-hidden select-none" style={{ background: "#000" }}>
+      <style>{`
+        @keyframes ngIn { 0% { transform: scale(.2) rotate(-20deg); opacity:0; filter: blur(8px) } 60% { transform: scale(1.12) rotate(3deg); opacity:1; filter: blur(0) } 100% { transform: scale(1) rotate(0) } }
+        @keyframes ngRing { from { transform: rotate(0) } to { transform: rotate(360deg) } }
+        @keyframes ngShine { 0% { transform: translateX(-160%) skewX(-20deg) } 100% { transform: translateX(260%) skewX(-20deg) } }
+        @keyframes ngLetter { 0% { opacity:0; transform: translateY(14px); letter-spacing:.9em } 100% { opacity:1; transform: translateY(0); letter-spacing:.32em } }
+        @keyframes ngOut { 0%,85% { opacity:1 } 100% { opacity:0 } }
+        @keyframes ngOpen { from { max-width:0; opacity:0 } to { max-width:80vw; opacity:1 } }
+        @keyframes ngText { from { opacity:0; transform: translateX(-18px) } to { opacity:1; transform: translateX(0) } }
+        @keyframes ngSpark { 0% { transform: scale(0); opacity:1 } 100% { transform: scale(1); opacity:0 } }
+        @keyframes fgLoadIn { from { opacity:0 } to { opacity:1 } }
+        @keyframes fgBarShine { 0% { background-position: -120px 0 } 100% { background-position: 320px 0 } }
+        @keyframes fgFloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+      `}</style>
+
+      {phase === "ng" ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ background: "radial-gradient(circle at 50% 45%, #1d1240 0%, #07051a 55%, #000 100%)", animation: "ngOut 3s ease-in both" }}>
+          {/* glow behind plate */}
+          <div className="absolute rounded-full" style={{ width: "calc(" + W + " * .9)", height: "calc(" + W + " * .5)", background: "radial-gradient(ellipse, rgba(255,190,40,.28), transparent 70%)", animation: "fgLoadIn 1s .2s both" }} />
+          {/* one rectangle: NG first, then it opens to reveal NEW GAMING */}
+          <div
+            className="relative flex items-center overflow-hidden rounded-[12px]"
+            style={{
+              height: "calc(" + W + " * .2)",
+              padding: "0 calc(" + W + " * .035)",
+              background: "linear-gradient(180deg,#2e2068 0%,#140b38 60%,#0b0624 100%)",
+              boxShadow: "0 0 0 3px #ffcb3d, 0 0 0 5px #6a3a06, 0 0 28px rgba(255,190,40,.55), inset 0 2px 0 rgba(255,255,255,.18), inset 0 -10px 18px rgba(0,0,0,.55)",
+              animation: "ngIn .8s cubic-bezier(.2,1.4,.4,1) both",
+            }}
+          >
+            <span style={{ fontFamily: "'Arial Black', Impact, sans-serif", fontWeight: 900, fontStyle: "italic", fontSize: "calc(" + W + " * .13)", lineHeight: 1, background: "linear-gradient(180deg,#fffbe0 0%,#ffd84a 45%,#e07800 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", WebkitTextStroke: "1px #5a2a04", filter: "drop-shadow(0 3px 2px rgba(0,0,0,.7))", paddingRight: "4px" }}>NG</span>
+            <div className="flex items-center overflow-hidden whitespace-nowrap" style={{ animation: "ngOpen .7s 1s cubic-bezier(.3,.9,.3,1) both" }}>
+              <div className="shrink-0" style={{ width: 3, height: "calc(" + W + " * .11)", margin: "0 calc(" + W + " * .03)", background: "linear-gradient(180deg,transparent,#ffcb3d,transparent)" }} />
+              <span className="font-black uppercase" style={{ fontSize: "calc(" + W + " * .062)", letterSpacing: ".12em", color: "#fff", textShadow: "0 0 12px rgba(255,200,60,.6), 0 2px 2px rgba(0,0,0,.8)", animation: "ngText .6s 1.3s ease-out both" }}>
+                New <span style={{ color: "#ffcb3d" }}>Gaming</span>
+              </span>
             </div>
-            <button
-              onClick={() => setStarted(true)}
-              className="relative mt-8 px-10 h-[52px] rounded-full font-black text-[18px] tracking-wide text-[#4a2200] active:scale-95"
-              style={{ background: "linear-gradient(180deg,#fff2a8,#ffc21a 55%,#c46a00)", boxShadow: "0 0 0 3px #5a2a04, 0 6px 16px rgba(0,0,0,.6)", animation: "fgPulse 1.4s ease-in-out infinite" }}
-            >
-              GET STARTED
-            </button>
-            {balance < BET_STEPS[0]! && (
-              <button onClick={onDeposit} className="relative mt-4 text-[13px] font-bold text-[#ffd84a] underline">
-                Deposit to play
+            {/* shine sweep across the whole plate */}
+            <div className="absolute inset-y-0 left-0 w-[30%] pointer-events-none" style={{ background: "linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent)", animation: "ngShine 1s 1.9s ease-in-out both" }} />
+          </div>
+        </div>
+      ) : (
+        <div className="absolute inset-0 flex flex-col items-center justify-end pb-[16%]" style={{ animation: "fgLoadIn .5s ease-out both" }}>
+          <Scene tall />
+          <div className="relative" style={{ animation: "fgPop .7s ease-out both, fgFloat 3s 1s ease-in-out infinite" }}>
+            <Logo />
+          </div>
+
+          <div className="relative mt-8 w-[78%] h-[64px] flex flex-col items-center justify-center">
+            {phase === "load" ? (
+              <>
+                <div className="w-full h-[16px] rounded-full p-[3px]" style={{ background: "linear-gradient(180deg,#2a1300,#120800)", boxShadow: "0 0 0 2px #c58a1c, 0 4px 10px rgba(0,0,0,.6)" }}>
+                  <div
+                    className="h-full rounded-full"
+                    style={{
+                      width: pct + "%",
+                      backgroundImage: "linear-gradient(100deg,transparent 0,rgba(255,255,255,.65) 40px,transparent 80px), linear-gradient(180deg,#fff2a8,#ffc21a 50%,#d27200)",
+                      backgroundRepeat: "no-repeat, repeat",
+                      animation: "fgBarShine 1.3s linear infinite",
+                      boxShadow: "0 0 10px rgba(255,200,40,.8)",
+                      transition: "width .12s linear",
+                    }}
+                  />
+                </div>
+                <div className="mt-2 flex w-full justify-between text-[13px] font-bold text-[#ffe9a8]" style={{ textShadow: "0 1px 2px #000" }}>
+                  <span>Loading...</span>
+                  <span>{pct}%</span>
+                </div>
+              </>
+            ) : (
+              <button
+                onClick={onContinue}
+                className="px-12 h-[52px] rounded-full font-black text-[18px] tracking-wide text-[#4a2200] active:scale-95"
+                style={{ background: "linear-gradient(180deg,#fff2a8,#ffc21a 55%,#c46a00)", boxShadow: "0 0 0 3px #5a2a04, 0 6px 16px rgba(0,0,0,.6)", animation: "fgPop .45s ease-out both, fgPulse 1.4s .5s ease-in-out infinite" }}
+              >
+                CONTINUE
               </button>
             )}
           </div>
-        )}
-      </div>
+          {phase === "ready" && lowBalance && (
+            <button onClick={onDeposit} className="relative mt-3 text-[13px] font-bold text-[#ffd84a] underline">
+              Deposit to play
+            </button>
+          )}
+          <div className="relative mt-4 text-[10px] tracking-[.3em] text-white/60 font-bold">NG · NEW GAMING</div>
+        </div>
+      )}
     </div>
   );
 }
