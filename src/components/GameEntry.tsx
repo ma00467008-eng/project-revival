@@ -34,6 +34,12 @@ export function EnterGameConfirm({ onConfirm, onCancel }: { game?: GameItem; onC
 
 // Step 2: full-screen INOUT loading screen (4-7 seconds) before the game opens
 export function InoutLoader({ game, durationMs }: { game: GameItem; durationMs: number }) {
+  // Aviator games get the Spribe loading screen instead of INOUT
+  if (game.id.startsWith("aviator")) return <SpribeLoader game={game} durationMs={durationMs} />;
+  return <InoutScreen game={game} durationMs={durationMs} />;
+}
+
+function useProgress(durationMs: number) {
   const [pct, setPct] = useState(0);
   useEffect(() => {
     const start = Date.now();
@@ -44,6 +50,51 @@ export function InoutLoader({ game, durationMs }: { game: GameItem; durationMs: 
     }, 60);
     return () => clearInterval(t);
   }, [durationMs]);
+  return pct;
+}
+
+// Spribe-style loading screen: Aviator logo, plane, red progress bar, "Powered by SPRIBE"
+function SpribeLoader({ durationMs }: { game: GameItem; durationMs: number }) {
+  const pct = useProgress(durationMs);
+  return (
+    <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center select-none" style={{ background: "#0e0e0e" }}>
+      <style>{`
+        @keyframes spPlane { 0%,100% { transform: translate(0,0) rotate(-8deg); } 50% { transform: translate(6px,-8px) rotate(-12deg); } }
+        @keyframes spGlow { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+      `}</style>
+
+      <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(circle at 50% 42%, rgba(229,9,20,.22) 0%, rgba(14,14,14,0) 55%)", animation: "spGlow 2s ease-in-out infinite" }} />
+
+      <svg width="96" height="60" viewBox="0 0 96 60" style={{ animation: "spPlane 1.8s ease-in-out infinite" }} className="relative mb-2">
+        <path d="M6 34 L58 26 L80 12 L88 14 L74 30 L92 30 L94 34 L74 38 L84 52 L76 54 L58 42 L8 40 Z" fill="#E50914" />
+        <circle cx="90" cy="32" r="3" fill="#fff" opacity=".85" />
+      </svg>
+
+      <div
+        className="relative font-black italic leading-none"
+        style={{ fontSize: 54, color: "#E50914", fontFamily: "'Brush Script MT','Segoe Script',cursive", textShadow: "0 0 18px rgba(229,9,20,.55)" }}
+      >
+        Aviator
+      </div>
+
+      <div className="relative mt-8 w-60 h-[6px] rounded-full overflow-hidden" style={{ background: "#2a2a2a" }}>
+        <div className="h-full rounded-full transition-[width] duration-100" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#9b0a12,#E50914,#ff4d55)" }} />
+      </div>
+      <div className="relative mt-2 text-[12px] font-mono text-[#9a9a9a]">Loading... {pct}%</div>
+
+      <div className="absolute bottom-10 flex flex-col items-center">
+        <span className="text-[11px] tracking-[0.25em] uppercase text-[#7a7a7a]">Powered by</span>
+        <div className="mt-1 flex items-center gap-1.5">
+          <svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2 L21 7 V17 L12 22 L3 17 V7 Z" fill="#E50914" /><path d="M8.5 9.5 Q12 6.5 15.5 9.5 Q12 12 8.5 14.5 Q12 17.5 15.5 14.5" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" /></svg>
+          <span className="text-[22px] font-black tracking-[0.12em] text-white">SPRIBE</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InoutScreen({ game, durationMs }: { game: GameItem; durationMs: number }) {
+  const pct = useProgress(durationMs);
 
   return (
     <div
