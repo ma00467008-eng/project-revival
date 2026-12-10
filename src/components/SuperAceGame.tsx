@@ -205,7 +205,7 @@ function Title({ w }: { w: number }) {
 /* --------------------------------------------------------------------- */
 type HistRow = { id: string; time: number; bet: number; nums: string; sp: SpSym; win: number };
 
-export default function MoneyComingGame({
+export default function SuperAceGame({
   phone, balance, onClose, onAdjustBalance, onRecordBet, onSettleBet, onDeposit, onWithdraw, onToast,
 }: {
   phone: string;
@@ -778,13 +778,40 @@ export default function MoneyComingGame({
   );
 }
 
-/* ---------------- NG New Gaming intro + loading screen ---------------- */
+/* ---------------- JILI intro + JILI-style loading screen ---------------- */
+function JiliWord({ size }: { size: number }) {
+  return (
+    <span style={{ fontFamily: "'Rockwell Extra Bold', 'Rockwell', 'Cooper Black', Georgia, 'Times New Roman', serif", fontWeight: 900, fontSize: size, lineHeight: 1, letterSpacing: ".02em", background: "linear-gradient(180deg,#fff6c0 0%,#ffd23a 30%,#f5b000 55%,#ffe27a 70%,#d98a00 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", WebkitTextStroke: `${Math.max(1, size * 0.02)}px #7a2400`, filter: `drop-shadow(0 ${size * 0.03}px 0 #5a1600) drop-shadow(0 0 ${size * 0.12}px rgba(255,170,30,.35))` }}>JILI</span>
+  );
+}
+
+function Chili({ on, s }: { on: boolean; s: number }) {
+  return (
+    <svg width={s} height={s} viewBox="0 0 24 24" style={{ transform: "rotate(-25deg)" }}>
+      <path d="M15 4c1-1.5 3-2 4-1" stroke={on ? "#3fae2a" : "rgba(255,255,255,.25)"} strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M14 5c3 0 5 2 5 5 0 6-7 11-14 11-1.5 0-2-1 0-1.6C10 18 12 13 12 9c0-2 .8-4 2-4z" fill={on ? "#e8261a" : "none"} stroke={on ? "#8a0a00" : "rgba(255,255,255,.3)"} strokeWidth="1.2" />
+      {on && <path d="M14 8c1.5 0 2.5 1 2.5 2.5" stroke="rgba(255,255,255,.6)" strokeWidth="1.2" fill="none" strokeLinecap="round" />}
+    </svg>
+  );
+}
+
+const MC_SLIDES = [
+  { big: "10000x", text: "Win up to 10,000x your bet" },
+  { big: "BET UP", text: "Bet 10+ to unlock the 10x symbol" },
+  { big: "2x · 5x · 10x", text: "The special reel multiplies your win" },
+  { big: "ALL RESPIN", text: "Respin all number reels for free" },
+  { big: "SCATTER", text: "Land a scatter to spin the Lucky Wheel" },
+  { big: "RED WHEEL", text: "Bet 50+ for the bigger red wheel" },
+];
+
 function McLoader({ W, onContinue, lowBalance, onDeposit }: { W: number; onContinue: () => void; lowBalance: boolean; onDeposit?: () => void }) {
-  const [phase, setPhase] = useState<"ng" | "load" | "ready">("ng");
-  const [pct, setPct] = useState(1);
+  const [phase, setPhase] = useState<"jili" | "load" | "ready">("jili");
+  const [pct, setPct] = useState(0);
+  const [slide, setSlide] = useState(0);
+  const [noShow, setNoShow] = useState(false);
   useEffect(() => {
-    if (phase !== "ng") return;
-    const t = setTimeout(() => setPhase("load"), 3000);
+    if (phase !== "jili") return;
+    const t = setTimeout(() => setPhase("load"), 2800);
     return () => clearTimeout(t);
   }, [phase]);
   useEffect(() => {
@@ -795,62 +822,94 @@ function McLoader({ W, onContinue, lowBalance, onDeposit }: { W: number; onConti
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / total);
       const eased = t < 1 ? t - Math.sin(t * Math.PI * 6) * 0.018 : 1;
-      setPct(Math.max(1, Math.min(100, Math.floor(1 + eased * 99))));
+      setPct(Math.max(0, Math.min(100, Math.floor(eased * 100))));
       if (t < 1) raf = requestAnimationFrame(tick);
-      else setTimeout(() => setPhase("ready"), 350);
+      else setTimeout(() => setPhase("ready"), 300);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [phase]);
+  useEffect(() => {
+    if (phase === "jili") return;
+    const t = setInterval(() => setSlide((x) => (x + 1) % MC_SLIDES.length), 2500);
+    return () => clearInterval(t);
+  }, [phase]);
+  const cur = MC_SLIDES[slide]!;
 
   return (
     <div className="absolute inset-0 z-[90] overflow-hidden select-none" style={{ background: "#000" }}>
       <style>{`
-        @keyframes ngIn { 0% { transform: scale(.2) rotate(-20deg); opacity:0; filter: blur(8px) } 60% { transform: scale(1.12) rotate(3deg); opacity:1; filter: blur(0) } 100% { transform: scale(1) rotate(0) } }
-        @keyframes ngShine { 0% { transform: translateX(-160%) skewX(-20deg) } 100% { transform: translateX(260%) skewX(-20deg) } }
-        @keyframes ngOut { 0%,85% { opacity:1 } 100% { opacity:0 } }
-        @keyframes ngOpen { from { max-width:0; opacity:0 } to { max-width:80vw; opacity:1 } }
-        @keyframes ngText { from { opacity:0; transform: translateX(-18px) } to { opacity:1; transform: translateX(0) } }
+        @keyframes jiliIn { 0% { opacity:0; transform: scale(.85) } 100% { opacity:1; transform: scale(1) } }
+        @keyframes jiliShine { 0% { transform: translateX(-180%) skewX(-20deg) } 100% { transform: translateX(320%) skewX(-20deg) } }
+        @keyframes jiliLine { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+        @keyframes jiliOut { 0%,88% { opacity:1 } 100% { opacity:0 } }
         @keyframes mcLoadIn { from { opacity:0 } to { opacity:1 } }
-        @keyframes mcBarShine { 0% { background-position: -120px 0 } 100% { background-position: 320px 0 } }
-        @keyframes mcFloat { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
-        @keyframes mcSpinSlow { from { transform: rotate(0) } to { transform: rotate(360deg) } }
+        @keyframes mcSlideIn { from { opacity:0; transform: translateX(24px) } to { opacity:1; transform: translateX(0) } }
+        @keyframes mcBarShine { 0% { background-position: -80px 0 } 100% { background-position: 260px 0 } }
+        @keyframes mcGlow { 0%,100% { opacity:.55 } 50% { opacity:1 } }
       `}</style>
-      {phase === "ng" ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ background: "radial-gradient(circle at 50% 45%, #1d1240 0%, #07051a 55%, #000 100%)", animation: "ngOut 3s ease-in both" }}>
-          <div className="absolute rounded-full" style={{ width: W * 0.9, height: W * 0.5, background: "radial-gradient(ellipse, rgba(255,190,40,.28), transparent 70%)", animation: "mcLoadIn 1s .2s both" }} />
-          <div className="relative flex items-center overflow-hidden rounded-[12px]" style={{ height: W * 0.2, padding: `0 ${W * 0.035}px`, background: "linear-gradient(180deg,#2e2068 0%,#140b38 60%,#0b0624 100%)", boxShadow: "0 0 0 3px #ffcb3d, 0 0 0 5px #6a3a06, 0 0 28px rgba(255,190,40,.55), inset 0 2px 0 rgba(255,255,255,.18), inset 0 -10px 18px rgba(0,0,0,.55)", animation: "ngIn .8s cubic-bezier(.2,1.4,.4,1) both" }}>
-            <span style={{ fontFamily: "'Arial Black', Impact, sans-serif", fontWeight: 900, fontStyle: "italic", fontSize: W * 0.13, lineHeight: 1, background: "linear-gradient(180deg,#fffbe0 0%,#ffd84a 45%,#e07800 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", WebkitTextStroke: "1px #5a2a04", filter: "drop-shadow(0 3px 2px rgba(0,0,0,.7))", paddingRight: 4 }}>NG</span>
-            <div className="flex items-center overflow-hidden whitespace-nowrap" style={{ animation: "ngOpen .7s 1s cubic-bezier(.3,.9,.3,1) both" }}>
-              <div className="shrink-0" style={{ width: 3, height: W * 0.11, margin: `0 ${W * 0.03}px`, background: "linear-gradient(180deg,transparent,#ffcb3d,transparent)" }} />
-              <span className="font-black uppercase" style={{ fontSize: W * 0.062, letterSpacing: ".12em", color: "#fff", textShadow: "0 0 12px rgba(255,200,60,.6), 0 2px 2px rgba(0,0,0,.8)", animation: "ngText .6s 1.3s ease-out both" }}>
-                New <span style={{ color: "#ffcb3d" }}>Gaming</span>
-              </span>
-            </div>
-            <div className="absolute inset-y-0 left-0 w-[30%] pointer-events-none" style={{ background: "linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent)", animation: "ngShine 1s 1.9s ease-in-out both" }} />
+      {phase === "jili" ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ background: "#000", animation: "jiliOut 2.8s ease-in both" }}>
+          <div className="relative overflow-hidden" style={{ animation: "jiliIn .9s ease-out both", padding: "4px 8px" }}>
+            <JiliWord size={W * 0.2} />
+            <div className="absolute inset-y-0 left-0 w-[28%] pointer-events-none" style={{ background: "linear-gradient(90deg,transparent,rgba(255,255,230,.75),transparent)", mixBlendMode: "screen", animation: "jiliShine 1.1s .9s ease-in-out both" }} />
           </div>
+          <div style={{ width: W * 0.42, height: Math.max(3, W * 0.011), marginTop: W * 0.04, borderRadius: 99, background: "#e8b53a", transformOrigin: "center", animation: "jiliLine .9s .3s ease-out both" }} />
         </div>
       ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-end pb-[16%]" style={{ animation: "mcLoadIn .5s ease-out both", background: "radial-gradient(ellipse at 50% 35%, rgba(255,120,60,.35), transparent 60%), repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 2px, transparent 2px 9px), repeating-linear-gradient(90deg, rgba(0,0,0,.28) 0 2px, transparent 2px 9px), linear-gradient(180deg,#8a2a12,#6a1a0a 60%,#3a0a04)" }}>
-          <div className="absolute left-1/2 -translate-x-1/2" style={{ top: "12%", animation: "mcSpinSlow 18s linear infinite" }}>
-            <Wheel size={W * 0.7} values={GREEN_WHEEL} red={false} rot={0} spinning={false} bet={100} hiIdx={-1} />
+        <div className="absolute inset-0 flex flex-col items-center" style={{ animation: "mcLoadIn .5s ease-out both", background: "radial-gradient(ellipse at 50% 40%, rgba(255,140,60,.35), transparent 65%), repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 2px, transparent 2px 8px), repeating-linear-gradient(90deg, rgba(0,0,0,.22) 0 2px, transparent 2px 8px), linear-gradient(180deg,#a3260f,#8a1c0a 50%,#5a0e04)" }}>
+          {/* volatility + title */}
+          <div className="w-full flex flex-col items-center" style={{ paddingTop: W * 0.1 }}>
+            <Title w={W * 1.45} />
+            <div className="flex items-center mt-3" style={{ gap: W * 0.01 }}>
+              <span className="font-black" style={{ color: "#e8e2d8", fontSize: W * 0.042, textShadow: "0 2px 2px rgba(0,0,0,.6)", marginRight: W * 0.015 }}>Volatility :</span>
+              {[0, 1, 2, 3, 4].map((k) => <Chili key={k} on={k < 2} s={W * 0.06} />)}
+            </div>
           </div>
-          <div className="relative" style={{ animation: "mcFloat 3s ease-in-out infinite" }}>
-            <Title w={W * 1.35} />
+          {/* feature carousel */}
+          <div className="relative w-full flex-1 flex items-center justify-center">
+            <button onClick={() => setSlide((x) => (x + MC_SLIDES.length - 1) % MC_SLIDES.length)} className="absolute left-[3%] font-black" style={{ color: "#f5c242", fontSize: W * 0.12, textShadow: "0 2px 3px rgba(0,0,0,.6)" }}>‹</button>
+            <div key={slide} className="flex flex-col items-center text-center" style={{ animation: "mcSlideIn .45s ease-out both", width: "74%" }}>
+              <div style={{ position: "relative" }}>
+                <Wheel size={W * 0.5} values={GREEN_WHEEL} red={slide === 5} rot={slide * 45} spinning={false} bet={100} hiIdx={-1} />
+              </div>
+              <div className="font-black mt-3" style={{ fontSize: W * 0.085, lineHeight: 1, color: "#fff6c8", WebkitTextStroke: "1.5px #b0120a", textShadow: "0 3px 0 #2a1a8a, 0 6px 8px rgba(0,0,0,.6)" }}>{cur.big}</div>
+              <div className="font-bold mt-2" style={{ fontSize: W * 0.036, color: "#ffe9b0", textShadow: "0 1px 2px #000" }}>{cur.text}</div>
+            </div>
+            <button onClick={() => setSlide((x) => (x + 1) % MC_SLIDES.length)} className="absolute right-[3%] font-black" style={{ color: "#f5c242", fontSize: W * 0.12, textShadow: "0 2px 3px rgba(0,0,0,.6)" }}>›</button>
           </div>
-          <div className="relative mt-8 w-[78%] h-[64px] flex flex-col items-center justify-center">
+          <div className="flex items-center" style={{ gap: W * 0.022, marginBottom: W * 0.05 }}>
+            {MC_SLIDES.map((_, k) => <span key={k} className="rounded-full" style={{ width: W * 0.022, height: W * 0.022, background: k === slide ? "#ffcf3a" : "rgba(255,190,60,.45)", boxShadow: k === slide ? "0 0 6px #ffcf3a" : undefined }} />)}
+          </div>
+          {/* progress bar / continue */}
+          <div className="w-[76%] flex flex-col items-center justify-center" style={{ height: W * 0.2 }}>
             {phase === "load" ? (
               <>
-                <div className="w-full h-[18px] rounded-full p-[3px]" style={{ background: "linear-gradient(180deg,#3a1a00,#1a0a00)", boxShadow: "0 0 0 2px #c58a2a, 0 2px 6px rgba(0,0,0,.6)" }}>
-                  <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#ffd84a,#ff9a1a), linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent)", backgroundSize: "100% 100%, 120px 100%", backgroundRepeat: "no-repeat", animation: "mcBarShine 1.2s linear infinite", boxShadow: "0 0 10px rgba(255,200,60,.8)" }} />
+                <div className="w-full rounded-full p-[3px]" style={{ height: W * 0.045, background: "linear-gradient(180deg,#2a0a04,#4a1206)", boxShadow: "inset 0 2px 4px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.08)" }}>
+                  <div className="h-full rounded-full" style={{ width: `${Math.max(4, pct)}%`, background: "linear-gradient(180deg,#9df2ff 0%,#2fb8ff 45%,#0a78d8 100%), linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent)", backgroundSize: "100% 100%, 80px 100%", backgroundRepeat: "no-repeat", backgroundBlendMode: "screen", animation: "mcBarShine 1.3s linear infinite", boxShadow: "0 0 8px rgba(80,200,255,.8)" }} />
                 </div>
-                <span className="mt-2 font-black text-[#ffe9a8]" style={{ textShadow: "0 2px 2px #000" }}>Loading… {pct}%</span>
+                <span className="mt-2" style={{ color: "#e9e4dc", fontSize: W * 0.045, textShadow: "0 2px 2px rgba(0,0,0,.6)" }}>Loading… {pct}%</span>
               </>
             ) : lowBalance ? (
-              <button onClick={onDeposit} className="px-10 py-3 rounded-full font-black text-lg" style={{ background: "linear-gradient(180deg,#ffe28a,#d48a1a)", color: "#3a1a00", boxShadow: "0 0 0 3px #7a4300, 0 6px 14px rgba(0,0,0,.6)", animation: "mcLoadIn .4s both" }}>Deposit to play</button>
+              <button onClick={onDeposit} className="rounded-[10px] font-bold" style={{ padding: `${W * 0.026}px ${W * 0.1}px`, fontSize: W * 0.055, color: "#fff", background: "linear-gradient(180deg,#ffcf5a,#e08a10)", border: "2px solid #ffe7a0", boxShadow: "0 4px 0 #8a4a00, 0 6px 12px rgba(0,0,0,.5)", animation: "mcLoadIn .4s both" }}>Deposit to play</button>
             ) : (
-              <button onClick={onContinue} className="px-12 py-3 rounded-full font-black text-xl" style={{ background: "radial-gradient(circle at 45% 35%,#b8ff8a,#38c22a 45%,#0f6a10 85%)", color: "#fff", textShadow: "0 2px 2px rgba(0,0,0,.6)", boxShadow: "0 0 0 3px #ffd34a, 0 0 0 6px #7a4300, 0 6px 14px rgba(0,0,0,.6)", animation: "mcLoadIn .4s both, mcPulse 1.2s .4s infinite" }}>Continue</button>
+              <button onClick={onContinue} className="rounded-[10px] font-bold" style={{ padding: `${W * 0.026}px ${W * 0.14}px`, fontSize: W * 0.06, color: "#fff", textShadow: "0 2px 2px rgba(0,0,0,.45)", background: "linear-gradient(180deg,#5fe05a 0%,#2fb52a 50%,#1a8a18 100%)", border: "2px solid #9af58a", boxShadow: "0 4px 0 #0d5a0c, 0 6px 14px rgba(0,0,0,.55)", animation: "mcLoadIn .4s both, mcPulse 1.2s .4s infinite" }}>Continue</button>
             )}
+          </div>
+          {/* footer */}
+          <div className="w-full flex items-end justify-between" style={{ padding: `0 ${W * 0.04}px ${W * 0.04}px` }}>
+            <div className="flex flex-col">
+              <div className="flex items-center" style={{ gap: W * 0.025 }}>
+                <JiliWord size={W * 0.06} />
+                <span className="font-bold text-white flex items-center" style={{ fontSize: W * 0.036 }}><span style={{ fontSize: W * 0.04, marginRight: 2 }}>◣◢</span>MGA</span>
+                <span className="font-bold italic text-white" style={{ fontSize: W * 0.04 }}>ga</span>
+              </div>
+              <span style={{ color: "rgba(255,255,255,.85)", fontSize: W * 0.024, marginTop: W * 0.015 }}>JILI.COM {new Date().getFullYear()} © JILI® ALL RIGHTS RESERVED</span>
+            </div>
+            <button onClick={() => setNoShow((v) => !v)} className="flex items-center font-bold text-white" style={{ fontSize: W * 0.03, gap: W * 0.015 }}>
+              <span className="rounded-[4px] flex items-center justify-center" style={{ width: W * 0.045, height: W * 0.045, background: "rgba(0,0,0,.55)", border: "1px solid rgba(255,255,255,.25)", color: "#ffd23a" }}>{noShow ? "✓" : ""}</span>
+              Don't show next time
+            </button>
           </div>
         </div>
       )}
