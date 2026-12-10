@@ -82,6 +82,11 @@ const MESSAGES: Record<string, string> = {
   ORDER_NOT_FOUND: "Order not found",
   ALREADY_DECIDED: "This order was already processed",
   REASON_REQUIRED: "Please enter a reason",
+  LOW_SALARY: "Not enough salary balance",
+  SALARY_PAID: "Salary for this day was already added",
+  NOTHING_TO_PAY: "Team deposits for this day are 0, nothing to pay",
+  BAD_RATE: "Salary rate must be 7% or 12%",
+  BAD_RANK: "Invalid agent rank",
   NETWORK: "Network error. Please check your connection and try again.",
   SERVER_NOT_READY: "Server is not set up yet. Run the wallet SQL in Supabase.",
 };
@@ -302,3 +307,85 @@ export const adminClearRisk = (phone: string) => rpc("admin_clear_risk", { p_tok
 // tells open admin screens to reload right away
 export const ADMIN_REFRESH_EVENT = "winzo-admin-refresh";
 export const adminRefreshNow = () => window.dispatchEvent(new Event(ADMIN_REFRESH_EVENT));
+
+// ---------------------------------------------------------------- //
+// agents: daily team stats, commission and salary                   //
+// ---------------------------------------------------------------- //
+export type AgentSide = { register: number; depositors: number; deposit: number; first: number; members: number };
+export type AgentStats = { direct: AgentSide; team: AgentSide; team_bet: number; commission: number };
+const emptySide: AgentSide = { register: 0, depositors: 0, deposit: 0, first: 0, members: 0 };
+export const emptyAgentStats: AgentStats = { direct: emptySide, team: emptySide, team_bet: 0, commission: 0 };
+const side = (x: any): AgentSide => ({
+  register: Number(x?.register) || 0, depositors: Number(x?.depositors) || 0, deposit: Number(x?.deposit) || 0,
+  first: Number(x?.first) || 0, members: Number(x?.members) || 0,
+});
+export const normAgentStats = (x: any): AgentStats => ({
+  direct: side(x?.direct), team: side(x?.team), team_bet: Number(x?.team_bet) || 0, commission: Number(x?.commission) || 0,
+});
+export type AgentMe = {
+  day: string;
+  yesterday: AgentStats;
+  yesterday_commission: number;
+  week_commission: number;
+  total_commission: number;
+  salary_balance: number;
+  rank: "agent" | "head";
+  history: { day: string; team_bet: number; commission: number }[];
+  salaries: { day: string; rate: number; base: number; amount: number; created_at: string }[];
+};
+export async function agentMe(): Promise<AgentMe | null> {
+  if (!getToken()) return null;
+  const r: any = await rpc("agent_me", { p_token: getToken() }, true);
+  if (!r.ok) return null;
+  return {
+    day: String(r.day || ""),
+    yesterday: normAgentStats(r.yesterday),
+    yesterday_commission: Number(r.yesterday_commission) || 0,
+    week_commission: Number(r.week_commission) || 0,
+    total_commission: Number(r.total_commission) || 0,
+    salary_balance: Number(r.salary_balance) || 0,
+    rank: r.rank === "head" ? "head" : "agent",
+    history: ((r.history as any[]) || []).map((h) => ({ day: String(h.day), team_bet: Number(h.team_bet) || 0, commission: Number(h.commission) || 0 })),
+    salaries: ((r.salaries as any[]) || []).map((h) => ({ ...h, rate: Number(h.rate) || 0, base: Number(h.base) || 0, amount: Number(h.amount) || 0 })),
+  };
+}
+export const withdrawSalary = (id: string, method: string, amount: number) =>
+  rpc("agent_withdraw_salary", { p_token: getToken(), p_id: id, p_method: method, p_amount: amount });
+
+export type AdminAgent = {
+  id: string; phone: string; uid: string; rank: "agent" | "head"; balance: number; salary_balance: number; is_admin: boolean; created_at: string;
+  direct_count: number; team_count: number; yesterday: AgentStats; yesterday_commission: number; total_commission: number; today: AgentStats; salary_paid_yesterday: boolean;
+};
+export async function adminAgents(): Promise<{ day: string; items: AdminAgent[] } | null> {
+  const r: any = await rpc("admin_agents", { p_token: getAdminToken() });
+  if (!r.ok) return null;
+  return {
+    day: String(r.day || ""),
+    items: ((r.items as any[]) || []).map((a) => ({
+      ...a,
+      rank: a.rank === "head" ? "head" : "agent",
+      balance: Number(a.balance) || 0, salary_balance: Number(a.salary_balance) || 0,
+      direct_count: Number(a.direct_count) || 0, team_count: Number(a.team_count) || 0,
+      yesterday: normAgentStats(a.yesterday), today: normAgentStats(a.today),
+      yesterday_commission: Number(a.yesterday_commission) || 0, total_commission: Number(a.total_commission) || 0,
+    })),
+  };
+}
+export type AdminAgentDetail = {
+  history: { day: string; stats: AgentStats; team_bet: number; team_deposit: number; commission: number }[];
+  salaries: { day: string; rank: string; rate: number; base: number; amount: number; created_at: string }[];
+  members: { phone: string; uid: string; level: number; deposit: number; joined: string }[];
+};
+export async function adminAgentDetail(phone: string): Promise<AdminAgentDetail | null> {
+  const r: any = await rpc("admin_agent_detail", { p_token: getAdminToken(), p_phone: phone });
+  if (!r.ok) return null;
+  return {
+    history: ((r.history as any[]) || []).map((h) => ({ day: String(h.day), stats: normAgentStats(h.stats), team_bet: Number(h.team_bet) || 0, team_deposit: Number(h.team_deposit) || 0, commission: Number(h.commission) || 0 })),
+    salaries: ((r.salaries as any[]) || []).map((h) => ({ ...h, rate: Number(h.rate) || 0, base: Number(h.base) || 0, amount: Number(h.amount) || 0 })),
+    members: ((r.members as any[]) || []).map((m) => ({ ...m, level: Number(m.level) || 0, deposit: Number(m.deposit) || 0 })),
+  };
+}
+export const adminAgentSetRank = (phone: string, rank: "agent" | "head") =>
+  rpc("admin_agent_set_rank", { p_token: getAdminToken(), p_phone: phone, p_rank: rank });
+export const adminAgentPaySalary = (pin: string, phone: string, day: string, rate: 7 | 12, amount = 0) =>
+  rpc("admin_agent_pay_salary", { p_token: getAdminToken(), p_pin: pin, p_phone: phone, p_day: day, p_rate: rate, p_amount: amount });
