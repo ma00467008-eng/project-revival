@@ -5480,7 +5480,7 @@ export function WinzoApp() {
           onToast={triggerToast}
         />
       )}
-      {activeGame?.id === "fortune-gems" && user && (
+ {(activeGame?.id === "fortune-gems" || activeGame?.id === "fortune-gems-2") && user && (
         <FortuneGemsGame
           phone={user.phone}
           balance={user.balance}
