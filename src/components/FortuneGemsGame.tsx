@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Minus, Plus, Zap, RefreshCw, Menu, X, Wallet } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ChevronLeft, Zap, X, Wallet, Coins, Play, List, Award, BookOpen, History, LogOut, Square } from "lucide-react";
+import FG from "./fortuneGemsAssets";
 
 /* =====================================================================
    Fortune Gems – 3x3 slot with a 4th multiplier reel (original artwork)
@@ -118,205 +119,45 @@ function Defs() {
   );
 }
 
-function polygon(n: number, r: number, cx = 50, cy = 50, rot = 0) {
-  return Array.from({ length: n }, (_, i) => {
-    const a = rot + (i * 2 * Math.PI) / n;
-    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
-  }).join(" ");
-}
-
-function Gem({ kind }: { kind: "R" | "P" | "G" }) {
-  const n = kind === "R" ? 12 : kind === "P" ? 8 : 6;
-  const rot = kind === "R" ? 0 : kind === "P" ? Math.PI / 8 : Math.PI / 6;
-  const fill = kind === "R" ? "url(#fgRed)" : kind === "P" ? "url(#fgPurple)" : "url(#fgGreen)";
-  const outer = polygon(n, 40, 50, 50, rot);
-  const inner = polygon(n, 22, 50, 46, rot);
-  const pts = (r: number, cy: number) =>
-    Array.from({ length: n }, (_, i) => {
-      const a = rot + (i * 2 * Math.PI) / n;
-      return [50 + r * Math.cos(a), cy + r * Math.sin(a)] as const;
-    });
-  const o = pts(40, 50);
-  const ii = pts(22, 46);
-  return (
-    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ filter: "drop-shadow(0 3px 3px rgba(0,0,0,.5))" }}>
-      <polygon points={outer} fill={fill} stroke="#fff" strokeOpacity=".35" strokeWidth="1.5" />
-      {o.map((p, i) => (
-        <line key={i} x1={p[0]} y1={p[1]} x2={ii[i]![0]} y2={ii[i]![1]} stroke="#fff" strokeOpacity=".28" strokeWidth="1" />
-      ))}
-      <polygon points={inner} fill="#fff" fillOpacity=".18" stroke="#fff" strokeOpacity=".45" strokeWidth="1" />
-      <ellipse cx="40" cy="34" rx="9" ry="5" fill="#fff" opacity=".55" transform="rotate(-25 40 34)" />
-      <circle cx="62" cy="62" r="2" fill="#fff" opacity=".7" />
-    </svg>
-  );
-}
-
-function Letter({ ch }: { ch: "A" | "K" | "Q" | "J" }) {
-  const dot = ch === "A" ? "url(#fgRed)" : ch === "K" ? "url(#fgPurple)" : ch === "Q" ? "#3aa7ff" : "url(#fgGreen)";
-  return (
-    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ filter: "drop-shadow(0 3px 2px rgba(0,0,0,.55))" }}>
-      <text
-        x="50"
-        y="74"
-        textAnchor="middle"
-        fontSize="72"
-        fontWeight="900"
-        fontFamily="Georgia, 'Times New Roman', serif"
-        fill="url(#fgGold)"
-        stroke="#5a2a04"
-        strokeWidth="4"
-        style={{ paintOrder: "stroke" }}
-      >
-        {ch}
-      </text>
-      <polygon points={polygon(4, 8, ch === "J" ? 38 : 50, ch === "A" ? 56 : 50, 0)} fill={dot} stroke="#fff6c2" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-function WildMask() {
-  return (
-    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ filter: "drop-shadow(0 3px 3px rgba(0,0,0,.55))" }}>
-      {/* side feathers */}
-      <path d="M14 30 L4 22 L10 44 L4 52 L16 60 Z" fill="url(#fgGoldDark)" stroke="#6b3a05" strokeWidth="1.5" />
-      <path d="M86 30 L96 22 L90 44 L96 52 L84 60 Z" fill="url(#fgGoldDark)" stroke="#6b3a05" strokeWidth="1.5" />
-      {/* face */}
-      <path d="M50 8 C72 8 86 22 86 44 C86 66 70 80 50 84 C30 80 14 66 14 44 C14 22 28 8 50 8 Z" fill="url(#fgGold)" stroke="#6b3a05" strokeWidth="2" />
-      {/* crown */}
-      <path d="M34 14 L40 4 L46 12 L50 2 L54 12 L60 4 L66 14 Z" fill="url(#fgGoldDark)" stroke="#6b3a05" strokeWidth="1.5" />
-      <polygon points="50,18 58,26 50,34 42,26" fill="url(#fgRed)" stroke="#fff6c2" strokeWidth="1.5" />
-      {/* brows */}
-      <path d="M24 38 Q34 30 44 38" fill="none" stroke="#7a4306" strokeWidth="4" strokeLinecap="round" />
-      <path d="M56 38 Q66 30 76 38" fill="none" stroke="#7a4306" strokeWidth="4" strokeLinecap="round" />
-      {/* eyes */}
-      <ellipse cx="34" cy="45" rx="7" ry="5.5" fill="#fffbe6" stroke="#6b3a05" strokeWidth="1.5" />
-      <ellipse cx="66" cy="45" rx="7" ry="5.5" fill="#fffbe6" stroke="#6b3a05" strokeWidth="1.5" />
-      <circle cx="35" cy="45" r="3" fill="#1b0e00" />
-      <circle cx="65" cy="45" r="3" fill="#1b0e00" />
-      {/* beak */}
-      <path d="M50 44 C58 50 58 62 50 72 C42 62 42 50 50 44 Z" fill="url(#fgGoldDark)" stroke="#6b3a05" strokeWidth="1.5" />
-      {/* cheeks */}
-      <rect x="18" y="52" width="10" height="5" rx="1.5" fill="#ff4f8a" stroke="#6b3a05" strokeWidth="1" />
-      <rect x="72" y="52" width="10" height="5" rx="1.5" fill="#ff4f8a" stroke="#6b3a05" strokeWidth="1" />
-      {/* WILD ribbon */}
-      <path d="M12 76 L88 76 L84 96 L16 96 Z" fill="#b5121b" stroke="#ffd84a" strokeWidth="2" />
-      <text x="50" y="92" textAnchor="middle" fontSize="17" fontWeight="900" fontFamily="Georgia, serif" fill="url(#fgGold)" stroke="#4a0707" strokeWidth="1.2" style={{ paintOrder: "stroke" }}>
-        WILD
-      </text>
-    </svg>
-  );
-}
-
 function SymbolArt({ s }: { s: Sym }) {
-  if (s === "W") return <WildMask />;
-  if (s === "R" || s === "P" || s === "G") return <Gem kind={s} />;
-  return <Letter ch={s} />;
+  return <img src={FG.sym[s]} alt={NAMES[s]} draggable={false} className="w-full h-full object-contain pointer-events-none" style={{ filter: "drop-shadow(0 3px 3px rgba(60,25,0,.55))" }} />;
 }
 
-const LOTUS: Record<number, [string, string]> = {
-  1: ["#9aa3b5", "#5d6577"],
-  2: ["#5ee36b", "#16852a"],
-  3: ["#6f8bff", "#2b3fb8"],
-  5: ["#c46bff", "#6d1fb5"],
-  10: ["#ff5a5a", "#a51414"],
-  15: ["#ff6ad5", "#a01385"],
-};
 function MultDisc({ v, dim }: { v: number; dim?: boolean }) {
-  const [c1, c2] = LOTUS[v] ?? LOTUS[1]!;
   return (
-    <svg viewBox="0 0 100 100" className="w-full h-full" style={{ opacity: dim ? 0.45 : 1 }}>
-      <circle cx="50" cy="50" r="44" fill="url(#fgGoldDark)" stroke="#5a2a04" strokeWidth="2" />
-      <circle cx="50" cy="50" r="38" fill={c2} />
-      {Array.from({ length: 8 }, (_, i) => (
-        <ellipse key={i} cx="50" cy="28" rx="8" ry="17" fill={c1} opacity=".85" transform={`rotate(${i * 45} 50 50)`} />
-      ))}
-      <circle cx="50" cy="50" r="12" fill={c2} />
-      <text
-        x="50"
-        y="62"
-        textAnchor="middle"
-        fontSize={v >= 10 ? 34 : 38}
-        fontWeight="900"
-        fontStyle="italic"
-        fontFamily="Georgia, serif"
-        fill="url(#fgGold)"
-        stroke="#7a0d0d"
-        strokeWidth="5"
-        style={{ paintOrder: "stroke" }}
-      >
-        {v}x
-      </text>
-    </svg>
+    <div className="relative w-full h-full" style={{ opacity: dim ? 0.55 : 1 }}>
+      <img src={FG.mult[v] ?? FG.mult[1]} alt="" draggable={false} className="absolute inset-0 w-full h-full object-contain pointer-events-none" style={{ filter: "drop-shadow(0 3px 4px rgba(0,0,0,.6))" }} />
+      <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+        <defs>
+          <linearGradient id="fgMultTxt" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fffbe0" />
+            <stop offset=".45" stopColor="#ffd84a" />
+            <stop offset="1" stopColor="#f08c00" />
+          </linearGradient>
+        </defs>
+        <text x="50" y="64" textAnchor="middle" fontSize={v >= 10 ? 36 : 42} fontWeight="900" fontStyle="italic" fontFamily="Georgia, 'Times New Roman', serif" fill="url(#fgMultTxt)" stroke="#6a0e04" strokeWidth="7" strokeLinejoin="round" style={{ paintOrder: "stroke", filter: "drop-shadow(0 2px 1px rgba(0,0,0,.6))" }}>
+          {v}x
+        </text>
+      </svg>
+    </div>
   );
 }
 
 function Logo({ small }: { small?: boolean }) {
-  return (
-    <div className="flex flex-col items-center select-none" style={{ lineHeight: 1 }}>
-      <div style={{ width: small ? 54 : 110, height: small ? 54 : 110 }}>
-        <WildMask />
-      </div>
-      <div
-        className="font-black tracking-wide"
-        style={{
-          fontFamily: "Georgia, 'Times New Roman', serif",
-          fontSize: small ? 24 : 44,
-          marginTop: small ? -6 : -10,
-          background: "linear-gradient(180deg,#fff6c2 0%,#ffd84a 40%,#e09a12 75%,#a8600a 100%)",
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
-          WebkitTextStroke: small ? "1px #5a2a04" : "1.5px #5a2a04",
-          filter: "drop-shadow(0 3px 2px rgba(0,0,0,.6))",
-        }}
-      >
-        FORTUNE GEMS
-      </div>
-    </div>
-  );
+  return <img src={FG.logo} alt="Fortune Gems" draggable={false} className="block select-none pointer-events-none" style={{ width: small ? "62%" : "84%", maxWidth: small ? 300 : 400, margin: "0 auto", filter: "drop-shadow(0 4px 4px rgba(0,0,0,.65))" }} />;
 }
 
-/* temple scene (drawn with CSS, not copied artwork) */
+/* temple scene (original artwork) */
 function Scene({ tall }: { tall?: boolean }) {
-  const stars = useMemo(
-    () => Array.from({ length: 46 }, () => ({ x: Math.random() * 100, y: Math.random() * 60, s: Math.random() * 1.8 + 0.6, d: Math.random() * 3 })),
-    [],
-  );
-  return (
-    <div className="absolute inset-0 overflow-hidden" style={{ background: "linear-gradient(180deg,#071042 0%,#0d2a8a 45%,#1b5cc4 70%,#1f3f6e 100%)" }}>
-      {stars.map((st, i) => (
-        <span
-          key={i}
-          className="absolute rounded-full bg-white"
-          style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.s, height: st.s, animation: `fgTwinkle 2.6s ${st.d}s ease-in-out infinite` }}
-        />
-      ))}
-      <div className="absolute" style={{ left: "28%", top: tall ? "6%" : "-10%", width: "40%", height: "50%", background: "radial-gradient(ellipse at center, rgba(60,255,170,.45), transparent 65%)", filter: "blur(14px)", transform: "rotate(-25deg)" }} />
-      {/* pyramid */}
-      <div className="absolute left-1/2 -translate-x-1/2" style={{ bottom: tall ? "38%" : "6%", width: tall ? "62%" : "56%", height: tall ? "26%" : "62%" }}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <div
-            key={i}
-            className="absolute left-1/2 -translate-x-1/2"
-            style={{
-              bottom: `${i * 19}%`,
-              width: `${100 - i * 17}%`,
-              height: "21%",
-              background: "linear-gradient(180deg,#e6b37a,#a8714a)",
-              borderTop: "2px solid #f6d3a0",
-              boxShadow: "inset 0 -4px 0 rgba(0,0,0,.18)",
-            }}
-          />
-        ))}
-        <div className="absolute left-1/2 -translate-x-1/2 bottom-0" style={{ width: "16%", height: "92%", background: "linear-gradient(180deg,#c48a57,#7d4d2c)", borderLeft: "2px solid #6b3f22", borderRight: "2px solid #6b3f22" }} />
+  if (tall)
+    return (
+      <div className="absolute inset-0 overflow-hidden" style={{ background: "#0b0820" }}>
+        <img src={FG.temple} alt="" className="absolute inset-x-0 top-0 w-full h-[62%] object-cover" draggable={false} />
+        <img src={FG.dock} alt="" className="absolute inset-x-0 bottom-0 w-full h-[45%] object-cover object-top" draggable={false} />
+        <div className="absolute inset-x-0 top-[52%] h-[16%]" style={{ background: "linear-gradient(180deg,transparent,#0b0820 55%,transparent)" }} />
       </div>
-      {/* jungle */}
-      <div className="absolute inset-x-0" style={{ bottom: tall ? "30%" : 0, height: tall ? "14%" : "30%", background: "radial-gradient(ellipse at 10% 100%, #0f6b3a 0 40%, transparent 41%), radial-gradient(ellipse at 90% 100%, #0f6b3a 0 42%, transparent 43%), radial-gradient(ellipse at 50% 140%, #13522f 0 60%, transparent 61%)" }} />
-      <div className="absolute left-0" style={{ bottom: tall ? "30%" : 0, width: "18%", height: tall ? "34%" : "85%", background: "linear-gradient(180deg,#2e5b5c,#16333a)", borderRight: "3px solid #0d2226" }} />
-      <div className="absolute right-0" style={{ bottom: tall ? "30%" : 0, width: "18%", height: tall ? "34%" : "85%", background: "linear-gradient(180deg,#2e5b5c,#16333a)", borderLeft: "3px solid #0d2226" }} />
-      {tall && <div className="absolute inset-x-0 bottom-0" style={{ height: "31%", background: "linear-gradient(180deg,#2a1f45,#120c22)" }} />}
-    </div>
-  );
+    );
+  return <img src={FG.temple} alt="" className="absolute inset-0 w-full h-full object-cover object-bottom" draggable={false} />;
 }
 
 /* ----------------------------- component ----------------------------- */
@@ -367,6 +208,8 @@ export default function FortuneGemsGame({
   const [autoOpen, setAutoOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState<null | "rules" | "history">(null);
   const [exTip, setExTip] = useState(false);
+  const [betOpen, setBetOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [hist, setHist] = useState<HistRow[]>(() => {
     try {
@@ -582,251 +425,373 @@ export default function FortuneGemsGame({
         @keyframes fgExGlow { 0%,100% { filter: drop-shadow(0 0 4px #4dff6a) } 50% { filter: drop-shadow(0 0 12px #4dff6a) } }
       `}</style>
       <Defs />
-      <div className="relative w-full max-w-[480px] h-full flex flex-col overflow-hidden" style={{ background: "linear-gradient(180deg,#2a1f45 0%,#1a1330 60%,#120c22 100%)" }}>
-        {/* ---------- scene + logo ---------- */}
-        <div className="relative shrink-0" style={{ height: "24%" }}>
+      {/* blurred backdrop on wide screens, like the original */}
+      <img src={FG.temple} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover pointer-events-none" style={{ filter: "blur(18px) brightness(.75)", transform: "scale(1.1)" }} draggable={false} />
+      <div className="relative w-full max-w-[480px] h-full flex flex-col overflow-hidden" style={{ background: "#0b0820", boxShadow: "0 0 40px rgba(0,0,0,.6)" }}>
+        {/* ---------- temple ---------- */}
+        <div className="relative min-h-[90px]" style={{ flex: "1.08 1 0" }}>
           <Scene />
-          <button onClick={onClose} className="absolute left-2 top-2 z-10 w-9 h-9 rounded-full flex items-center justify-center bg-black/40 text-white active:scale-95" aria-label="Back">
-            <ChevronLeft size={22} />
+          <button onClick={onClose} className="absolute left-2 top-2 z-10 w-8 h-8 rounded-full flex items-center justify-center bg-black/35 text-white/90 active:scale-95" aria-label="Back">
+            <ChevronLeft size={20} />
           </button>
-          <div className="absolute inset-x-0 bottom-[-12px] flex justify-center z-10">
+        </div>
+
+        {/* ---------- title bar ---------- */}
+        <div className="relative shrink-0 z-[2]" style={{ height: "calc(min(100vw,480px) * 0.115)" }}>
+          <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,#8a6a4a 0%,#5c4330 12%,#4a3526 60%,#3a291d 100%)", borderTop: "3px solid #c99a3a", boxShadow: "inset 0 -2px 0 #2a1c12" }} />
+          <div className="absolute left-0 top-0 bottom-0 w-[7%]" style={{ background: "linear-gradient(90deg,#6e675d,#9a9185 50%,#5a544c)", borderRight: "2px solid #c99a3a" }} />
+          <div className="absolute right-0 top-0 bottom-0 w-[7%]" style={{ background: "linear-gradient(90deg,#5a544c,#9a9185 50%,#6e675d)", borderLeft: "2px solid #c99a3a" }} />
+          <div className="absolute inset-x-0 -top-[42%] bottom-[-12%] flex items-center justify-center" style={{ animation: "fgPop .7s ease-out both" }}>
             <Logo small />
           </div>
         </div>
 
         {/* ---------- reels ---------- */}
-        <div className="relative shrink-0 px-2 pt-6 pb-2">
-          <div className="relative mx-auto rounded-[14px] p-[6px]" style={{ background: "linear-gradient(180deg,#ffe27a,#c47d10 50%,#7a4306)", boxShadow: "0 6px 18px rgba(0,0,0,.6)" }}>
-            <div className="relative rounded-[10px] p-2 flex gap-2" style={{ background: "linear-gradient(180deg,#2f2450,#1b1431)" }}>
-              {/* line numbers */}
-              <div className="absolute -left-[13px] top-0 bottom-0 flex flex-col justify-around py-3 z-10">
-                {[2, 4, 1, 5, 3].map((n) => (
-                  <span key={n} className="w-[18px] h-[18px] rounded-full text-[10px] font-black flex items-center justify-center" style={{ background: LINE_COLORS[n - 1], color: "#2a1405", border: "1.5px solid #fff3" }}>
-                    {n}
-                  </span>
-                ))}
-              </div>
+        <div className="relative shrink-0" style={{ aspectRatio: "607 / 360", backgroundImage: `url(${FG.frame})`, backgroundSize: "100% 100%" }}>
+          {/* line numbers */}
+          {[
+            { n: 4, t: 9 },
+            { n: 2, t: 21 },
+            { n: 1, t: 50 },
+            { n: 3, t: 79 },
+            { n: 5, t: 91 },
+          ].map(({ n, t }) => (
+            <span
+              key={n}
+              className="absolute z-10 flex items-center justify-center font-black italic"
+              style={{
+                left: "2.2%",
+                top: `calc(7% + ${t * 0.86}%)`,
+                transform: "translateY(-50%)",
+                width: "5.2%",
+                aspectRatio: "1/1.15",
+                fontSize: "calc(min(100vw,480px) * 0.026)",
+                color: "#3a1a04",
+                background: "linear-gradient(180deg,#fff0a8,#e2a52a 55%,#9a5c0c)",
+                border: "1px solid #4a2604",
+                borderRadius: 3,
+                boxShadow: "0 1px 2px rgba(0,0,0,.6)",
+              }}
+            >
+              {n}
+            </span>
+          ))}
 
-              {/* 3x3 grid */}
-              <div className="relative flex-[3] grid grid-cols-3 gap-[6px]">
-                {[0, 1, 2].map((col) => (
-                  <div
-                    key={`${col}-${spinNo}`}
-                    className="flex flex-col gap-[6px]"
-                    style={
-                      falling
-                        ? { animation: `fgFall ${200 * k}ms ease-in forwards` }
-                        : spinNo > 0
-                          ? { animation: `fgDrop ${420 * k}ms ${col * 130 * k}ms cubic-bezier(.3,.7,.4,1) both` }
-                          : undefined
-                    }
-                  >
-                    {[0, 1, 2].map((row) => {
-                      const c = row * 3 + col;
-                      const s = grid[c]!;
-                      const lit = winCells.has(c);
-                      const dim = showLines && !lit;
-                      return (
-                        <div
-                          key={row}
-                          className="relative aspect-square rounded-[8px] flex items-center justify-center"
-                          style={{
-                            background: "radial-gradient(circle at 50% 40%, #463a6e, #221a3d 75%)",
-                            border: lit ? "2px solid #ffd84a" : "2px solid rgba(255,216,74,.25)",
-                            animation: lit ? "fgGlow 1s ease-in-out infinite" : undefined,
-                            opacity: dim ? 0.45 : 1,
-                            transition: "opacity .25s",
-                          }}
-                        >
-                          <div className="w-[84%] h-[84%]" style={{ animation: lit ? "fgPulse .9s ease-in-out infinite" : undefined }}>
-                            <SymbolArt s={s} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
-                {/* winning lines */}
-                {visibleLines.length > 0 && (
-                  <svg viewBox="0 0 300 300" className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none">
-                    {visibleLines.map((l) => {
-                      const pts = LINES[l.line]!.map((c) => centre(c).join(",")).join(" ");
-                      return (
-                        <g key={l.line}>
-                          <polyline points={pts} fill="none" stroke="#000" strokeOpacity=".5" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-                          <polyline points={pts} fill="none" stroke={LINE_COLORS[l.line]} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-                        </g>
-                      );
-                    })}
-                  </svg>
-                )}
-              </div>
-
-              {/* multiplier reel */}
-              <div className="relative flex-1 flex flex-col">
-                <div className="relative flex-1 rounded-[8px] overflow-hidden" style={{ background: "linear-gradient(180deg,#140f26,#2b2148 50%,#140f26)", border: "2px solid rgba(255,216,74,.35)" }}>
-                  <div
-                    className="absolute inset-x-0 top-0"
-                    style={{
-                      height: `${(strip.length / 3) * 100}%`,
-                      transform: stripMove ? `translateY(-${((strip.length - 3) / strip.length) * 100}%)` : "translateY(0)",
-                      transition: stripMove ? `transform ${1350 * k}ms cubic-bezier(.15,.6,.25,1.04)` : "none",
-                    }}
-                  >
-                    {strip.map((v, i) => (
-                      <div key={i} className="flex items-center justify-center" style={{ height: `${100 / strip.length}%` }}>
-                        <div className="w-[86%] aspect-square">
-                          <MultDisc v={v} dim={!stripMove && i !== 1} />
+          <div className="absolute flex gap-[1.2%]" style={{ left: "8.5%", right: "8.5%", top: "7%", bottom: "7%" }}>
+            {/* 3x3 grid */}
+            <div className="relative flex-[3] grid grid-cols-3 grid-rows-1 gap-[1.6%] overflow-hidden min-h-0">
+              {[0, 1, 2].map((col) => (
+                <div
+                  key={`${col}-${spinNo}`}
+                  className="flex flex-col gap-[2%] h-full min-h-0"
+                  style={
+                    falling
+                      ? { animation: `fgFall ${200 * k}ms ease-in forwards` }
+                      : spinNo > 0
+                        ? { animation: `fgDrop ${420 * k}ms ${col * 130 * k}ms cubic-bezier(.3,.7,.4,1) both` }
+                        : undefined
+                  }
+                >
+                  {[0, 1, 2].map((row) => {
+                    const c = row * 3 + col;
+                    const s = grid[c]!;
+                    const lit = winCells.has(c);
+                    const dim = showLines && !lit;
+                    return (
+                      <div
+                        key={row}
+                        className="relative flex-1 basis-0 min-h-0 flex items-center justify-center"
+                        style={{
+                          backgroundImage: `url(${FG.tile})`,
+                          backgroundSize: "100% 100%",
+                          boxShadow: lit ? "0 0 0 2px #fff3a0, 0 0 14px 4px rgba(255,220,90,.95)" : "inset 0 0 0 1px rgba(90,50,0,.55)",
+                          filter: dim ? "brightness(.45)" : undefined,
+                          transition: "filter .25s",
+                          zIndex: lit ? 2 : 1,
+                        }}
+                      >
+                        <div className="absolute inset-[6%]" style={{ animation: lit ? "fgPulse .9s ease-in-out infinite" : undefined }}>
+                          <SymbolArt s={s} />
                         </div>
                       </div>
-                    ))}
-                  </div>
-                  {/* centre frame */}
-                  <div
-                    className="absolute inset-x-[2px] rounded-[8px] pointer-events-none"
-                    style={{
-                      top: "33.3%",
-                      height: "33.3%",
-                      border: "3px solid #ffd84a",
-                      boxShadow: result && result.win > 0 && !busy ? "0 0 14px 4px rgba(255,216,74,.9)" : "0 0 8px rgba(255,216,74,.5)",
-                      animation: result && result.win > 0 && !busy ? "fgPulse 0.9s ease-in-out infinite" : undefined,
-                    }}
-                  />
+                    );
+                  })}
                 </div>
-                {/* EX button */}
-                <button
-                  onClick={toggleExtra}
-                  className="absolute -right-[4px] -top-[22px] z-10 px-2 h-[30px] rounded-full font-black italic text-[15px] flex items-center gap-0.5 active:scale-95"
+              ))}
+              {/* winning lines */}
+              {visibleLines.length > 0 && (
+                <svg viewBox="0 0 300 300" className="absolute inset-0 w-full h-full pointer-events-none z-[3]" preserveAspectRatio="none">
+                  {visibleLines.map((l) => {
+                    const pts = LINES[l.line]!.map((c) => centre(c).join(",")).join(" ");
+                    return (
+                      <g key={l.line}>
+                        <polyline points={pts} fill="none" stroke="#5a2a00" strokeOpacity=".7" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+                        <polyline points={pts} fill="none" stroke="#ffe46b" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                      </g>
+                    );
+                  })}
+                </svg>
+              )}
+            </div>
+
+            {/* multiplier reel */}
+            <div className="relative flex-1 overflow-hidden" style={{ background: "linear-gradient(90deg,#3a160c,#5a2414 50%,#3a160c)", boxShadow: "inset 0 0 10px rgba(0,0,0,.8), 0 0 0 2px #b98420" }}>
+              <div
+                className="absolute inset-x-0 top-0"
+                style={{
+                  height: `${(strip.length / 3) * 100}%`,
+                  transform: stripMove ? `translateY(-${((strip.length - 3) / strip.length) * 100}%)` : "translateY(0)",
+                  transition: stripMove ? `transform ${1350 * k}ms cubic-bezier(.15,.6,.25,1.04)` : "none",
+                }}
+              >
+                {strip.map((v, i) => (
+                  <div key={i} className="flex items-center justify-center" style={{ height: `${100 / strip.length}%` }}>
+                    <div className="w-[94%] aspect-square">
+                      <MultDisc v={v} dim={!stripMove && i !== 1} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {/* centre highlight */}
+              <div
+                className="absolute inset-x-0 pointer-events-none"
+                style={{
+                  top: "33.3%",
+                  height: "33.4%",
+                  border: "2px solid #ffd84a",
+                  boxShadow: result && result.win > 0 && !busy ? "0 0 14px 4px rgba(255,216,74,.9), inset 0 0 10px rgba(255,216,74,.6)" : "inset 0 0 8px rgba(255,216,74,.35)",
+                  animation: result && result.win > 0 && !busy ? "fgGlow 1s ease-in-out infinite" : undefined,
+                }}
+              />
+            </div>
+          </div>
+
+        </div>
+
+        {/* ---------- dock + controls ---------- */}
+        <div className="relative min-h-[170px] flex flex-col" style={{ flex: "1 1 0", backgroundImage: `url(${FG.dock})`, backgroundSize: "100% auto", backgroundPosition: "top center", backgroundColor: "#0d0a22" }}>
+          <div style={{ flex: "0.9 1 0" }} />
+          {/* win amount on the dock */}
+          {result && result.win > 0 && !busy && !bigWin && (
+            <div className="absolute inset-x-0 top-[2px] z-20 flex justify-center pointer-events-none" style={{ animation: "fgPop .4s ease-out both" }}>
+              <div className="px-4 py-0.5 rounded-full text-center flex items-baseline gap-2" style={{ background: "linear-gradient(180deg,rgba(40,14,0,.88),rgba(20,6,0,.88))", border: "2px solid #e8b13a" }}>
+                <div
+                  className="font-black leading-none"
                   style={{
-                    background: extra ? "linear-gradient(180deg,#fff2a8,#ffb300 60%,#b86a00)" : "linear-gradient(180deg,#f2f2f2,#a9a9a9 60%,#5c5c5c)",
-                    color: extra ? "#6a1c00" : "#2b2b2b",
-                    border: extra ? "2px solid #4dff6a" : "2px solid #ffffff55",
-                    animation: extra ? "fgExGlow 1.2s ease-in-out infinite" : undefined,
-                    opacity: busy || autoLeft > 0 ? 0.7 : 1,
+                    fontFamily: "Georgia, serif",
+                    fontSize: "calc(min(100vw,480px) * 0.06)",
+                    background: "linear-gradient(180deg,#fff6c2,#ffd84a 50%,#e09a12)",
+                    WebkitBackgroundClip: "text",
+                    backgroundClip: "text",
+                    color: "transparent",
                   }}
-                  aria-label="Extra bet"
                 >
-                  EX<span className="text-[12px] not-italic">↑</span>
-                </button>
+                  {fmt(winShown)}
+                </div>
+                <div className="text-[10px] font-bold text-[#ffe9a8]">
+                  {fmt(result.base)} × {result.mult}x
+                </div>
               </div>
             </div>
+          )}
+          {/* balance / bet / win */}
+          <div className="relative flex gap-[1.5%] px-[1.5%] shrink-0">
+            {[
+              { icon: <Wallet size={18} />, val: fmt(balance), key: "bal" },
+              { icon: <Coins size={18} />, val: fmt(cost), key: "bet", extra },
+              { icon: <Award size={18} />, val: fmt(winShown), key: "win" },
+            ].map((b) => (
+              <div key={b.key} className="flex-1 h-[34px] rounded-[8px] flex items-center gap-1.5 px-2" style={{ background: "linear-gradient(180deg,rgba(20,14,30,.82),rgba(8,6,16,.9))", border: "1px solid rgba(255,255,255,.08)" }}>
+                <span className="text-[#e9b64a] shrink-0">{b.icon}</span>
+                <span className="flex-1 text-center text-[15px] font-bold tabular-nums truncate" style={{ color: "#f3cf55" }}>
+                  {b.val}
+                </span>
+                {b.key === "bet" && extra && <span className="text-[9px] font-black text-[#4dff6a]">EX</span>}
+              </div>
+            ))}
           </div>
-        </div>
-
-        {/* ---------- win board ---------- */}
-        <div className="shrink-0 px-4">
-          <div className="relative mx-auto h-[54px] rounded-[12px] flex flex-col items-center justify-center overflow-hidden" style={{ background: "linear-gradient(180deg,#3a1d0a,#1e0e04)", border: "2px solid #c88a1c" }}>
-            <div className="text-[11px] font-black tracking-[0.25em] text-[#ffd84a]">WIN</div>
-            <div
-              className="text-[22px] font-black leading-none"
-              style={{
-                fontFamily: "Georgia, serif",
-                background: "linear-gradient(180deg,#fff6c2,#ffd84a 50%,#e09a12)",
-                WebkitBackgroundClip: "text",
-                backgroundClip: "text",
-                color: "transparent",
-              }}
-            >
-              {fmt(winShown)}
-            </div>
-            {result && result.win > 0 && !busy && (
-              <div className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-[#ffe9a8]">
-                {fmt(result.base)} × {result.mult}
-              </div>
-            )}
-            <div className="absolute inset-0 pointer-events-none" style={{ background: "linear-gradient(100deg,transparent 30%,rgba(255,255,255,.12) 50%,transparent 70%)", backgroundSize: "200% 100%", animation: "fgShine 3.5s linear infinite" }} />
-          </div>
-          <div className="text-center text-[10px] text-white/35 mt-1 h-[14px]">{result ? `Round ID ${result.id}` : ""}</div>
-        </div>
-
-        {/* ---------- control panel (wooden dock) ---------- */}
-        <div
-          className="relative flex-1 min-h-[180px] mt-1 px-3 pt-3 pb-4 flex flex-col justify-between"
-          style={{
-            background:
-              "repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 78px), linear-gradient(180deg,#a87443 0%,#7d5130 18%,#4a2c17 19%,#2a1a10 100%)",
-            borderTop: "3px solid #d9a46a",
-          }}
-        >
-          {/* balance + bet */}
-          <div className="flex items-stretch gap-2">
-            <div className="flex-1 rounded-[10px] px-3 py-1.5" style={{ background: "rgba(0,0,0,.45)", border: "1px solid #ffffff22" }}>
-              <div className="text-[10px] font-bold text-white/55 flex items-center gap-1">
-                <Wallet size={11} /> Balance
-              </div>
-              <div className="text-[15px] font-black text-white leading-tight">
-                {fmt(balance)} <span className="text-[10px] text-white/60">{CUR}</span>
-              </div>
-            </div>
-            <div className="flex-1 rounded-[10px] px-2 py-1.5 flex items-center justify-between" style={{ background: "rgba(0,0,0,.45)", border: "1px solid #ffffff22" }}>
-              <button onClick={() => changeBet(-1)} disabled={betIdx === 0 || busy || autoLeft > 0} className="w-8 h-8 rounded-full flex items-center justify-center text-white disabled:opacity-30 active:scale-90" style={{ background: "linear-gradient(180deg,#7a5bd6,#3d2a85)" }} aria-label="Lower bet">
-                <Minus size={16} />
-              </button>
-              <div className="text-center">
-                <div className="text-[10px] font-bold text-white/55">Bet{extra ? " (EX)" : ""}</div>
-                <div className="text-[15px] font-black text-[#ffd84a] leading-tight">{fmt(cost)}</div>
-              </div>
-              <button onClick={() => changeBet(1)} disabled={betIdx === BET_STEPS.length - 1 || busy || autoLeft > 0} className="w-8 h-8 rounded-full flex items-center justify-center text-white disabled:opacity-30 active:scale-90" style={{ background: "linear-gradient(180deg,#7a5bd6,#3d2a85)" }} aria-label="Raise bet">
-                <Plus size={16} />
-              </button>
-            </div>
-          </div>
+          <div style={{ flex: "0.5 1 0" }} />
 
           {/* buttons */}
-          <div className="flex items-center justify-between px-1 mt-2">
-            <button onClick={() => setMenuOpen("rules")} className="w-12 h-12 rounded-full flex items-center justify-center text-white active:scale-90" style={{ background: "rgba(0,0,0,.5)", border: "2px solid #ffffff30" }} aria-label="Menu">
-              <Menu size={20} />
-            </button>
-            <button
-              onClick={() => {
-                const n = !turbo;
-                setTurbo(n);
-                flash(n ? "Turbo Spin Enabled" : "Turbo Spin Disabled");
-              }}
-              className="w-12 h-12 rounded-full flex items-center justify-center active:scale-90"
-              style={{ background: turbo ? "linear-gradient(180deg,#ffe27a,#d18a0e)" : "rgba(0,0,0,.5)", border: turbo ? "2px solid #fff3b0" : "2px solid #ffffff30", color: turbo ? "#4a2200" : "#fff" }}
-              aria-label="Turbo"
-            >
-              <Zap size={20} fill={turbo ? "#4a2200" : "none"} />
-            </button>
+          <div className="relative flex items-center justify-between px-[3.5%] shrink-0">
+            {(() => {
+              const ring = (on = false): CSSProperties => ({
+                background: on ? "radial-gradient(circle at 50% 35%, #7a4a12, #3a2008)" : "radial-gradient(circle at 50% 35%, #4a2c12, #24140a 75%)",
+                boxShadow: "0 0 0 2.5px #e2a93a, 0 0 0 4px #6a3e0a, 0 4px 8px rgba(0,0,0,.6)",
+                color: "#f1c24e",
+              });
+              const size = "calc(min(100vw,480px) * 0.125)";
+              return (
+                <>
+                  <button onClick={() => { setNavOpen((o) => !o); setBetOpen(false); }} className="rounded-full flex items-center justify-center active:scale-90" style={{ ...ring(navOpen), width: size, height: size }} aria-label="Menu">
+                    <List size={26} strokeWidth={2.6} />
+                  </button>
+                  <button onClick={() => { if (!busy && autoLeft <= 0) { setBetOpen((o) => !o); setNavOpen(false); } }} className="rounded-full flex items-center justify-center active:scale-90" style={{ ...ring(betOpen), width: size, height: size, opacity: busy || autoLeft > 0 ? 0.6 : 1 }} aria-label="Bet">
+                    <Coins size={26} strokeWidth={2.4} />
+                  </button>
 
-            {/* spin */}
-            <button
-              onClick={() => {
-                if (autoLeft > 0) {
-                  setAutoLeft(0);
-                  return;
-                }
-                doSpin();
-              }}
-              className="relative w-[92px] h-[92px] rounded-full flex items-center justify-center active:scale-95"
-              style={{ background: "radial-gradient(circle at 50% 35%, #fff4b5, #ffc21a 45%, #c46a00 80%, #7a3a00)", boxShadow: "0 0 0 4px #5a2a04, 0 0 0 7px #ffd84a, 0 8px 18px rgba(0,0,0,.6)" }}
-              aria-label="Spin"
-            >
-              <RefreshCw size={46} strokeWidth={3} color="#5a2a04" style={{ animation: busy ? `fgSpinBtn ${turbo ? 0.35 : 0.7}s linear infinite` : undefined }} />
-              {autoLeft > 0 && (
-                <span className="absolute inset-0 flex flex-col items-center justify-center rounded-full" style={{ background: "rgba(90,42,4,.82)" }}>
-                  <span className="text-[24px] font-black text-[#ffd84a] leading-none">{autoLeft}</span>
-                  <span className="text-[9px] font-bold text-white/80 mt-0.5">TAP TO STOP</span>
-                </span>
-              )}
-            </button>
+                  {/* spin */}
+                  <button
+                    onClick={() => {
+                      setBetOpen(false);
+                      setNavOpen(false);
+                      setAutoOpen(false);
+                      if (autoLeft > 0) {
+                        setAutoLeft(0);
+                        return;
+                      }
+                      doSpin();
+                    }}
+                    className="relative rounded-full flex items-center justify-center active:scale-95"
+                    style={{
+                      width: "calc(min(100vw,480px) * 0.2)",
+                      height: "calc(min(100vw,480px) * 0.2)",
+                      background: "radial-gradient(circle at 50% 30%, #ffefb0, #e9a92e 40%, #9a5a0c 75%, #5a2e04)",
+                      boxShadow: "0 0 0 3px #4a2604, 0 6px 14px rgba(0,0,0,.7), 0 0 18px rgba(255,190,60,.35)",
+                    }}
+                    aria-label="Spin"
+                  >
+                    <span className="absolute rounded-full" style={{ inset: "11%", background: "radial-gradient(circle at 45% 35%, #d9542e, #9a2410 60%, #5a1006)", boxShadow: "inset 0 3px 6px rgba(255,200,150,.45), inset 0 -4px 8px rgba(0,0,0,.5)" }} />
+                    <svg viewBox="0 0 100 100" className="relative w-[58%] h-[58%]" style={{ animation: busy ? `fgSpinBtn ${turbo ? 0.35 : 0.7}s linear infinite` : undefined }}>
+                      <path d="M50 14 A36 36 0 0 1 86 50 L74 50 A24 24 0 0 0 50 26 Z" fill="#fff4e0" />
+                      <path d="M86 50 L96 38 L96 62 Z" fill="#fff4e0" transform="rotate(-8 86 50)" />
+                      <path d="M50 86 A36 36 0 0 1 14 50 L26 50 A24 24 0 0 0 50 74 Z" fill="#fff4e0" />
+                      <path d="M14 50 L4 62 L4 38 Z" fill="#fff4e0" transform="rotate(-8 14 50)" />
+                    </svg>
+                    {autoLeft > 0 && (
+                      <span className="absolute inset-[11%] flex flex-col items-center justify-center rounded-full" style={{ background: "rgba(70,14,4,.85)" }}>
+                        <span className="text-[22px] font-black text-[#ffd84a] leading-none">{autoLeft > 999 ? "∞" : autoLeft}</span>
+                        <Square size={12} className="mt-1 text-white/85" fill="currentColor" />
+                      </span>
+                    )}
+                  </button>
 
-            <button
-              onClick={() => {
-                if (autoLeft > 0) setAutoLeft(0);
-                else setAutoOpen(true);
-              }}
-              className="w-12 h-12 rounded-full flex items-center justify-center text-[11px] font-black active:scale-90"
-              style={{ background: autoLeft > 0 ? "linear-gradient(180deg,#ffe27a,#d18a0e)" : "rgba(0,0,0,.5)", border: "2px solid #ffffff30", color: autoLeft > 0 ? "#4a2200" : "#fff" }}
-              aria-label="Auto spin"
-            >
-              AUTO
-            </button>
-            <button onClick={() => setMenuOpen("history")} className="w-12 h-12 rounded-full flex items-center justify-center text-[10px] font-black text-white active:scale-90" style={{ background: "rgba(0,0,0,.5)", border: "2px solid #ffffff30" }} aria-label="History">
-              REC
-            </button>
+                  <button
+                    onClick={() => {
+                      setBetOpen(false);
+                      setNavOpen(false);
+                      if (autoLeft > 0) setAutoLeft(0);
+                      else setAutoOpen((o) => !o);
+                    }}
+                    className="rounded-full flex items-center justify-center active:scale-90"
+                    style={{ ...ring(autoLeft > 0 || autoOpen), width: size, height: size }}
+                    aria-label="Auto spin"
+                  >
+                    {autoLeft > 0 ? <Square size={20} fill="currentColor" /> : <Play size={26} fill="currentColor" />}
+                  </button>
+                  <button
+                    onClick={() => {
+                      const n = !turbo;
+                      setTurbo(n);
+                      flash(n ? "Turbo Spin Enabled" : "Turbo Spin Disabled");
+                    }}
+                    className="relative rounded-full flex items-center justify-center active:scale-90"
+                    style={{ ...ring(turbo), width: size, height: size, color: turbo ? "#ffe066" : "#b99a5a" }}
+                    aria-label="Turbo"
+                  >
+                    <Zap size={26} fill={turbo ? "#ffe066" : "none"} strokeWidth={2.4} />
+                    {!turbo && <span className="absolute w-[60%] h-[2.5px] rounded bg-[#b99a5a]" style={{ transform: "rotate(-45deg)" }} />}
+                  </button>
+                </>
+              );
+            })()}
           </div>
+          <div style={{ flex: "0.6 1 0", minHeight: 10 }} />
+
+          {/* bet picker */}
+          {betOpen && (
+            <>
+              <div className="fixed inset-0 z-[30]" onClick={() => setBetOpen(false)} />
+              <div className="absolute left-[3%] right-[3%] z-[31] rounded-[14px] p-3" style={{ bottom: "calc(min(100vw,480px) * 0.2 + 30px)", background: "rgba(12,9,24,.96)", border: "1.5px solid #c99a3a", animation: "fgPop .25s ease-out both" }}>
+                <div className="text-center text-[13px] font-bold text-[#f3cf55] mb-2">Bet Amount</div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {BET_STEPS.map((v, i) => (
+                    <button
+                      key={v}
+                      onClick={() => {
+                        setBetIdx(i);
+                        setBetOpen(false);
+                      }}
+                      className="h-9 rounded-[8px] text-[14px] font-bold"
+                      style={{ background: i === betIdx ? "linear-gradient(180deg,#ffe27a,#d18a0e)" : "#1d1730", color: i === betIdx ? "#3a1a00" : "#f3cf55", border: "1px solid rgba(255,255,255,.08)" }}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+                <button onClick={toggleExtra} className="mt-3 w-full h-10 rounded-[10px] flex items-center justify-between px-3" style={{ background: "#1d1730", border: extra ? "1.5px solid #4dff6a" : "1px solid rgba(255,255,255,.08)" }}>
+                  <span className="text-[13px] font-bold text-white">Extra Bet <span className="text-white/50 font-normal">(+50%)</span></span>
+                  <span className="w-10 h-5 rounded-full relative transition-colors" style={{ background: extra ? "#2fbf4a" : "#4a4458" }}>
+                    <span className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all" style={{ left: extra ? 22 : 2 }} />
+                  </span>
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* menu */}
+          {navOpen && (
+            <>
+              <div className="fixed inset-0 z-[30]" onClick={() => setNavOpen(false)} />
+              <div className="absolute z-[31] flex flex-col gap-3" style={{ left: "3.5%", bottom: "calc(min(100vw,480px) * 0.2 + 26px)", width: "calc(min(100vw,480px) * 0.125)", animation: "fgPop .25s ease-out both" }}>
+                {[
+                  { icon: <LogOut size={22} />, on: onClose, label: "Exit" },
+                  { icon: <BookOpen size={22} />, on: () => setMenuOpen("rules"), label: "Guide" },
+                  { icon: <History size={22} />, on: () => setMenuOpen("history"), label: "History" },
+                ].map((m) => (
+                  <button
+                    key={m.label}
+                    onClick={() => {
+                      setNavOpen(false);
+                      m.on();
+                    }}
+                    className="aspect-square rounded-full flex items-center justify-center active:scale-90"
+                    style={{ background: "radial-gradient(circle at 50% 35%, #4a2c12, #24140a 75%)", boxShadow: "0 0 0 2.5px #e2a93a, 0 4px 8px rgba(0,0,0,.6)", color: "#f1c24e" }}
+                    aria-label={m.label}
+                  >
+                    {m.icon}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {/* auto spin choices */}
+          {autoOpen && (
+            <>
+              <div className="fixed inset-0 z-[30]" onClick={() => setAutoOpen(false)} />
+              {[
+                { n: 30, x: "56%", y: 26 },
+                { n: 50, x: "71%", y: 42 },
+                { n: 9999, x: "84%", y: 26 },
+              ].map((o) => (
+                <button
+                  key={o.n}
+                  onClick={() => {
+                    setAutoOpen(false);
+                    setAutoCfg({ spins: o.n, singleWin: null, stopBelow: null, stopAbove: null });
+                    setResult(null);
+                    setAutoLeft(o.n);
+                  }}
+                  className="absolute z-[31] rounded-full flex items-center justify-center font-black active:scale-90"
+                  style={{
+                    left: o.x,
+                    bottom: `calc(min(100vw,480px) * 0.16 + ${o.y}px)`,
+                    width: "calc(min(100vw,480px) * 0.115)",
+                    height: "calc(min(100vw,480px) * 0.115)",
+                    fontSize: o.n > 999 ? 30 : 22,
+                    color: "#fff6dc",
+                    background: "radial-gradient(circle at 50% 35%, #a0661a, #5a3006 75%)",
+                    boxShadow: "0 0 0 3px #f1c24e, 0 4px 10px rgba(0,0,0,.7)",
+                    textShadow: "0 2px 0 #3a1a00",
+                    animation: "fgPop .25s ease-out both",
+                  }}
+                >
+                  {o.n > 999 ? "∞" : o.n}
+                </button>
+              ))}
+            </>
+          )}
         </div>
 
         {/* ---------- toast ---------- */}
@@ -893,36 +858,17 @@ export default function FortuneGemsGame({
           </div>
         )}
 
-        {/* ---------- auto spin settings ---------- */}
-        {autoOpen && (
-          <AutoPanel
-            onCancel={() => setAutoOpen(false)}
-            onStart={(cfg) => {
-              setAutoOpen(false);
-              setAutoCfg(cfg);
-              setResult(null);
-              setAutoLeft(cfg.spins);
-            }}
-          />
-        )}
-
-        {/* ---------- menu: rules / history ---------- */}
+        {/* ---------- guide / history ---------- */}
         {menuOpen && (
-          <div className="absolute inset-0 z-[85] flex flex-col" style={{ background: "#140f24" }}>
-            <div className="flex items-center h-12 px-2 shrink-0" style={{ borderBottom: "1px solid #ffffff1a" }}>
-              <div className="flex flex-1 gap-1">
-                {(["rules", "history"] as const).map((t) => (
-                  <button key={t} onClick={() => setMenuOpen(t)} className="px-4 h-9 rounded-full text-[13px] font-bold" style={{ background: menuOpen === t ? "linear-gradient(180deg,#ffe27a,#d18a0e)" : "transparent", color: menuOpen === t ? "#4a2200" : "#fff" }}>
-                    {t === "rules" ? "Rules" : "History"}
-                  </button>
-                ))}
+          <div className="absolute inset-0 z-[85] flex items-center justify-center px-3 py-[6%]" style={{ background: "rgba(0,0,0,.55)", backdropFilter: "blur(6px)" }}>
+            <div className="relative w-full h-full rounded-[12px] flex flex-col overflow-hidden" style={{ background: "#050716" }}>
+              <div className="relative flex items-center justify-center h-14 shrink-0">
+                <div className="text-[17px] font-bold text-[#f5b515]">{menuOpen === "rules" ? "Game Guide" : "Game History Record"}</div>
+                <button onClick={() => setMenuOpen(null)} className="absolute right-3 w-9 h-9 flex items-center justify-center text-[#f5b515]" aria-label="Close">
+                  <X size={22} strokeWidth={3} />
+                </button>
               </div>
-              <button onClick={() => setMenuOpen(null)} className="w-9 h-9 rounded-full flex items-center justify-center text-white" aria-label="Close">
-                <X size={20} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-4 py-4 text-white">
-              {menuOpen === "rules" ? <Rules bet={bet} /> : <HistoryList rows={hist} />}
+              <div className="flex-1 overflow-y-auto px-4 pb-4 text-white">{menuOpen === "rules" ? <Rules bet={bet} /> : <HistoryList rows={hist} />}</div>
             </div>
           </div>
         )}
@@ -948,52 +894,6 @@ export default function FortuneGemsGame({
             )}
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-/* ----------------------------- auto panel ----------------------------- */
-function AutoPanel({ onCancel, onStart }: { onCancel: () => void; onStart: (c: AutoCfg) => void }) {
-  const OPTIONS = [10, 30, 50, 80, 100, 500];
-  const [spins, setSpins] = useState(10);
-  const [single, setSingle] = useState("");
-  const [below, setBelow] = useState("");
-  const [above, setAbove] = useState("");
-  const num = (s: string) => {
-    const n = parseFloat(s);
-    return Number.isFinite(n) && n > 0 ? n : null;
-  };
-  const field = (label: string, val: string, set: (s: string) => void, ph: string) => (
-    <label className="flex items-center justify-between gap-3 py-2">
-      <span className="text-[13px] text-white/80">{label}</span>
-      <input value={val} onChange={(e) => set(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder={ph} className="w-[110px] h-9 rounded-lg px-2 text-right text-[14px] font-bold text-white outline-none" style={{ background: "#0d0a18", border: "1px solid #ffffff2a" }} />
-    </label>
-  );
-  return (
-    <div className="absolute inset-0 z-[85] bg-black/70 flex items-end" onClick={onCancel}>
-      <div className="w-full rounded-t-2xl p-4" style={{ background: "linear-gradient(180deg,#2e2350,#171127)", borderTop: "2px solid #ffd84a" }} onClick={(e) => e.stopPropagation()}>
-        <div className="text-[15px] font-black text-white mb-3">Total Spin</div>
-        <div className="grid grid-cols-3 gap-2">
-          {OPTIONS.map((o) => (
-            <button key={o} onClick={() => setSpins(o)} className="h-10 rounded-xl text-[15px] font-black" style={{ background: spins === o ? "linear-gradient(180deg,#ffe27a,#d18a0e)" : "#0d0a18", color: spins === o ? "#4a2200" : "#fff", border: "1px solid #ffffff22" }}>
-              {o}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3">
-          {field("Single win ratio exceeds", single, setSingle, "e.g. 20 (x bet)")}
-          {field("Stop if balance <", below, setBelow, "off")}
-          {field("Stop if balance >", above, setAbove, "off")}
-        </div>
-        <div className="flex gap-3 mt-4">
-          <button onClick={onCancel} className="flex-1 h-11 rounded-full font-bold text-white" style={{ background: "#0d0a18", border: "1px solid #ffffff30" }}>
-            Cancel
-          </button>
-          <button onClick={() => onStart({ spins, singleWin: num(single), stopBelow: num(below), stopAbove: num(above) })} className="flex-1 h-11 rounded-full font-black text-[#4a2200]" style={{ background: "linear-gradient(180deg,#ffe27a,#d18a0e)" }}>
-            Start
-          </button>
-        </div>
       </div>
     </div>
   );
@@ -1065,36 +965,40 @@ function Rules({ bet }: { bet: number }) {
 }
 
 function HistoryList({ rows }: { rows: HistRow[] }) {
-  if (rows.length === 0) return <div className="text-center text-white/50 pt-16">No spins yet</div>;
   return (
     <div>
-      <div className="grid grid-cols-[1.4fr_1fr_.7fr_1fr] text-[11px] text-white/50 px-2 pb-2">
+      <div className="grid grid-cols-[1.25fr_1.15fr_.8fr_.8fr] text-[13px] font-semibold text-white/55 px-1 pb-3">
         <span>Time</span>
+        <span className="text-center">ID</span>
         <span className="text-right">Bet</span>
-        <span className="text-center">Multi</span>
-        <span className="text-right">Win</span>
+        <span className="text-right">Payout</span>
       </div>
-      <div className="space-y-1.5">
-        {rows.map((r) => {
-          const d = new Date(r.time);
-          return (
-            <div key={r.id} className="grid grid-cols-[1.4fr_1fr_.7fr_1fr] items-center rounded-lg px-2 py-2 text-[12px]" style={{ background: r.win > 0 ? "rgba(255,216,74,.12)" : "#1f1836" }}>
-              <span className="text-white/70">
-                {d.toLocaleDateString("en-GB")} {d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-                <span className="block text-[10px] text-white/35">{r.id}</span>
-              </span>
-              <span className="text-right font-bold">
-                {fmt(r.cost)}
-                {r.extra && <span className="ml-1 text-[9px] font-black text-[#ffd84a]">EX</span>}
-              </span>
-              <span className="text-center font-bold text-[#ffd84a]">{r.mult}x</span>
-              <span className="text-right font-black" style={{ color: r.win > 0 ? "#7dff7a" : "#ffffff80" }}>
-                {fmt(r.win)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      {rows.length === 0 ? (
+        <div className="text-center text-white/35 pt-16 text-[13px]">No records yet</div>
+      ) : (
+        <div>
+          {rows.map((r) => {
+            const d = new Date(r.time);
+            return (
+              <div key={r.id} className="grid grid-cols-[1.25fr_1.15fr_.8fr_.8fr] items-center px-1 py-2.5 text-[12px]" style={{ borderBottom: "1px solid rgba(255,255,255,.06)" }}>
+                <span className="text-white/75 leading-tight">
+                  {d.toLocaleDateString("en-GB")}
+                  <span className="block text-white/45">{d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
+                </span>
+                <span className="text-center text-white/55 text-[10px] tracking-tight whitespace-nowrap overflow-hidden text-ellipsis">{r.id}</span>
+                <span className="text-right text-white/85">
+                  {fmt(r.cost)}
+                  {r.extra && <span className="block text-[9px] font-black text-[#4dff6a]">EX</span>}
+                </span>
+                <span className="text-right font-bold" style={{ color: r.win > 0 ? "#f5b515" : "rgba(255,255,255,.55)" }}>
+                  {fmt(r.win)}
+                  {r.win > 0 && <span className="block text-[9px] text-white/45 font-normal">{r.mult}x</span>}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
