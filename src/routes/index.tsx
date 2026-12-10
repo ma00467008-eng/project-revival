@@ -3736,7 +3736,7 @@ export function WinzoApp() {
     if (!g) return;
     setConfirmGame(null);
         // Fortune Gems has its own NG New Gaming loading screen, so skip the INOUT loader
-    if (g.id === "fortune-gems" || g.id === "fortune-gems-2" || g.id === "money-coming") { _setActiveGame; return; }
+    if (g.id === "fortune-gems" || g.id === "fortune-gems-2" || g.id === "money-coming") { _setActiveGame(g); return; }
     const ms = 4000 + Math.floor(Math.random() * 3001); // 4-7 seconds
     setEnteringGame({ game: g, ms });
     setTimeout(() => { _setActiveGame(g); setEnteringGame(null); }, ms);
@@ -5495,7 +5495,14 @@ export function WinzoApp() {
               saveUser({ ...cur, balance: Math.round((Number(cur.balance) + delta) * 100) / 100 });
             } catch {}
           }}
-           {(activeGame?.id === "money-coming" || activeGame?.id === "fortune-gems-2") && user && (
+          onRecordBet={(amount, meta) => (activeGame ? addBet(activeGame, amount, { round: meta.round, pick: meta.pick }) : undefined)}
+          onSettleBet={(id, won, win) => settleBet(id, won, win)}
+          onDeposit={() => { setActiveGame(null); setShowDepositModal(true); }}
+          onWithdraw={() => { setActiveGame(null); setShowWithdrawModal(true); }}
+          onToast={triggerToast}
+        />
+      )}
+      {activeGame?.id === "money-coming" && user && (
           <MoneyComingGame
           phone={user.phone}
           balance={user.balance}
