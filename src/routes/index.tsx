@@ -3808,6 +3808,45 @@ export function WinzoApp() {
   });
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [earnOpen, setEarnOpen] = useState<string | null>(null);
+  // Agent stats for the Earn section: yesterday's numbers (closed every night at 12 AM),
+  // commission totals and the salary wallet
+  const [agent, setAgent] = useState<SW.AgentMe | null>(null);
+  const [earnSlide, setEarnSlide] = useState(0);
+  const earnTouchX = useRef<number | null>(null);
+  const [salaryOpen, setSalaryOpen] = useState(false);
+  const [salaryAccounts, setSalaryAccounts] = useState<SW.ServerBound[]>([]);
+  const [salaryMethod, setSalaryMethod] = useState("");
+  const [salaryAmount, setSalaryAmount] = useState("");
+  const [salaryBusy, setSalaryBusy] = useState(false);
+  useEffect(() => {
+    if (activeTab !== "earn" || !user) return;
+    return SW.poll(() => { SW.agentMe().then((a) => { if (a) setAgent(a); }); }, 30000);
+  }, [activeTab, user?.phone]);
+  useEffect(() => {
+    if (activeTab !== "earn") return;
+    const t = setInterval(() => setEarnSlide((x) => (x + 1) % 2), 6000);
+    return () => clearInterval(t);
+  }, [activeTab, earnSlide]);
+  const openSalaryWithdraw = async () => {
+    setSalaryOpen(true);
+    setSalaryAmount("");
+    const acc = await SW.myAccounts();
+    setSalaryAccounts(acc);
+    setSalaryMethod(acc[0]?.method || "");
+  };
+  const submitSalaryWithdraw = async () => {
+    const amt = Number(salaryAmount) || 0;
+    if (!salaryMethod) return triggerToast("Please bind a withdrawal account first (Wallet → Withdraw)");
+    if (amt < 500 || amt > 50000) return triggerToast("Salary withdrawal must be Rs 500 - Rs 50,000");
+    if (amt > (agent?.salary_balance ?? 0)) return triggerToast("Not enough salary balance");
+    setSalaryBusy(true);
+    const r = await SW.withdrawSalary(`SAL${Date.now()}${Math.floor(Math.random() * 1000)}`, salaryMethod, amt);
+    setSalaryBusy(false);
+    if (!r.ok) return triggerToast(r.message || "Withdrawal failed");
+    triggerToast("Salary withdrawal submitted. It will be processed soon.");
+    setSalaryOpen(false);
+    SW.agentMe().then((a) => { if (a) setAgent(a); });
+  };
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [language, setLanguage] = useState("English");
   useUrdu(language.includes("Urdu"));
@@ -4611,41 +4650,73 @@ export function WinzoApp() {
         {/* TAB: EARN SECTION (agency / invite & earn)                    */}
         {/* ============================================================== */}
         {activeTab === "earn" && (() => {
-          const inviteCode = `${profile.uid}${profile.nickname.replace(/[^A-Z0-9]/g, "").slice(0, 4)}`;
+          const inviteCode = `${profile.uid}${(profile.nickname.toUpperCase().replace(/[^A-Z]/g, "") || "AGNT").slice(0, 4)}`;
           const inviteLink = `${typeof window !== "undefined" ? window.location.origin : ""}/?invitationCode=${inviteCode}`;
           const copy = (text: string, msg: string) => {
             navigator.clipboard.writeText(text);
             triggerToast(msg);
           };
-          const subStats = [
-            { label: "Number of register", value: "0", color: "#E6EBF0" },
-            { label: "Deposit number", value: "0", color: "#17B15E" },
-            { label: "Deposit amount", value: "0", color: "#FFB300" },
-            { label: "Number of people making first deposit", value: "0", color: "#E6EBF0" },
+          const ag = agent;
+          const ys = ag?.yesterday ?? SW.emptyAgentStats;
+          const rs = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const subStatsFor = (x: SW.AgentSide) => [
+            { label: "Number of register", value: String(x.register), color: "#E6EBF0" },
+            { label: "Deposit number", value: String(x.depositors), color: "#17B15E" },
+            { label: "Deposit amount", value: rs(x.deposit), color: "#FFB300" },
+            { label: "Number of people making first deposit", value: String(x.first), color: "#E6EBF0" },
           ];
           const menu: { key: string; label: string; icon: typeof Gift; color: string; action: () => void; expandable?: boolean }[] = [
             { key: "partner", label: "Partner rewards", icon: Gift, color: "#F2554F", action: () => triggerToast("Partner rewards coming soon") },
             { key: "code", label: "Copy invitation code", icon: Copy, color: "#21D9CC", action: () => copy(inviteCode, "Invitation code copied!") },
             { key: "subdata", label: "Subordinate data", icon: Users, color: "#3FA9F5", action: () => triggerToast("No subordinate data yet") },
-            { key: "commission", label: "Commission detail", icon: Receipt, color: "#FFB300", action: () => triggerToast("No commission records yet") },
+            { key: "commission", label: "Commission detail", icon: Receipt, color: "#FFB300", action: () => setEarnOpen(earnOpen === "commission" ? null : "commission"), expandable: true },
             { key: "rules", label: "Invitation rules", icon: FileText, color: "#BED921", action: () => setEarnOpen(earnOpen === "rules" ? null : "rules"), expandable: true },
             { key: "agent", label: "Agent line customer service", icon: Headphones, color: "#21D9CC", action: () => setShowSupportModal(true) },
             { key: "rebate", label: "Rebate ratio", icon: Percent, color: "#B17CFF", action: () => setEarnOpen(earnOpen === "rebate" ? null : "rebate"), expandable: true },
           ];
           return (
           <div className="pb-4 animate-in fade-in duration-200">
-            {/* 1. Yesterday's commission header */}
-            <div className="relative overflow-hidden rounded-3xl px-4 pt-5 pb-16 text-center bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)]">
+            {/* 1. Commission header: slide 1 = yesterday's commission, slide 2 = total + this week (swipe left/right) */}
+            <div
+              className="relative overflow-hidden rounded-3xl pb-16 bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)] select-none"
+              onTouchStart={(e) => { earnTouchX.current = e.touches[0]?.clientX ?? null; }}
+              onTouchEnd={(e) => {
+                const x0 = earnTouchX.current; earnTouchX.current = null;
+                const x1 = e.changedTouches[0]?.clientX;
+                if (x0 == null || x1 == null || Math.abs(x1 - x0) < 30) return;
+                setEarnSlide(x1 < x0 ? 1 : 0);
+              }}
+            >
               <div className="pointer-events-none absolute -top-12 -left-10 w-40 h-40 rounded-full bg-white/10" />
               <div className="pointer-events-none absolute -bottom-14 -right-10 w-44 h-44 rounded-full bg-[#BED921]/15" />
-              <div className="relative">
-                <div className="text-[34px] leading-none font-black text-white drop-shadow-sm">
-                  <span className="text-lg mr-1 opacity-90">Rs</span>0.00
+              <div className="relative flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${earnSlide * 100}%)` }}>
+                <div className="w-full shrink-0 px-4 pt-5 text-center">
+                  <div className="text-[34px] leading-none font-black text-white drop-shadow-sm">
+                    <span className="text-lg mr-1 opacity-90">Rs</span>{rs(ag?.yesterday_commission ?? 0)}
+                  </div>
+                  <div className="mt-2 inline-block px-4 py-1 rounded-full bg-black/20 text-[12px] font-semibold text-white">
+                    Yesterday's total commission
+                  </div>
+                  <p className="mt-2 text-[11px] text-white/80">0.30% of your team's total bets · added at 12:00 AM</p>
                 </div>
-                <div className="mt-2 inline-block px-4 py-1 rounded-full bg-black/20 text-[12px] font-semibold text-white">
-                  Yesterday's total commission
+                <div className="w-full shrink-0 px-4 pt-5">
+                  <div className="grid grid-cols-2 items-center">
+                    <div className="text-center border-r border-white/20">
+                      <div className="text-[24px] leading-none font-black text-white drop-shadow-sm"><span className="text-sm mr-0.5 opacity-90">Rs</span>{rs(ag?.total_commission ?? 0)}</div>
+                      <div className="mt-2 inline-block px-3 py-0.5 rounded-full bg-black/20 text-[11px] font-semibold text-white">Total commission</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-[24px] leading-none font-black text-white drop-shadow-sm"><span className="text-sm mr-0.5 opacity-90">Rs</span>{rs(ag?.week_commission ?? 0)}</div>
+                      <div className="mt-2 inline-block px-3 py-0.5 rounded-full bg-black/20 text-[11px] font-semibold text-white">This week</div>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-center text-[11px] text-white/80">Yesterday your team bet Rs {rs(ys.team_bet)}</p>
                 </div>
-                <p className="mt-2 text-[11px] text-white/80">Upgrade the level to increase commission income</p>
+              </div>
+              <div className="absolute bottom-[52px] inset-x-0 flex justify-center gap-1.5">
+                {[0, 1].map((k) => (
+                  <button key={k} onClick={() => setEarnSlide(k)} className={`h-1.5 rounded-full transition-all ${earnSlide === k ? "w-4 bg-white" : "w-1.5 bg-white/50"}`} />
+                ))}
               </div>
             </div>
 
@@ -4665,7 +4736,7 @@ export function WinzoApp() {
                       <span className="text-[12px] font-bold text-white">{col.title}</span>
                     </div>
                     <div className="px-2 py-1">
-                      {subStats.map((s, i) => (
+                      {subStatsFor(ci === 0 ? ys.direct : ys.team).map((s, i) => (
                         <div key={s.label} className={`py-2 text-center ${i > 0 ? "border-t border-white/[0.05]" : ""}`}>
                           <div className="text-[16px] font-black" style={{ color: s.color }}>{s.value}</div>
                           <div className="text-[10px] text-[#9EA2A8] leading-tight mt-0.5 px-1">{s.label}</div>
@@ -4676,6 +4747,56 @@ export function WinzoApp() {
                 ))}
               </div>
             </div>
+
+            <div className="mt-1.5 px-2 text-[10.5px] text-center text-[#6F7380]">Yesterday's data{ag?.day ? ` (${ag.day})` : ""} · updates every night at 12:00 AM</div>
+
+            {/* Salary wallet: can be withdrawn, can't be used in games */}
+            <div className="mt-3 p-3.5 rounded-2xl border flex items-center justify-between gap-3" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
+              <div>
+                <div className="text-[11px] text-[#9EA2A8]">Salary wallet {ag?.rank === "head" ? "· Head agent" : ""}</div>
+                <div className="text-[20px] font-black text-[#FFB300]"><span className="text-xs mr-0.5">Rs</span>{rs(ag?.salary_balance ?? 0)}</div>
+                <div className="text-[10px] text-[#6F7380]">Withdraw only · can't be used in games</div>
+              </div>
+              <button onClick={openSalaryWithdraw} className="px-4 py-2 rounded-full text-[12px] font-black text-[#15131E] active:scale-95 transition" style={{ background: THEME.gradient }}>Withdraw</button>
+            </div>
+            {salaryOpen && (
+              <div className="fixed inset-0 z-[80] bg-black/70 flex items-end justify-center" onClick={() => setSalaryOpen(false)}>
+                <div className="w-full max-w-md rounded-t-3xl p-5 space-y-3" style={{ backgroundColor: THEME.bgL2 }} onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-[15px] font-black text-white">Withdraw salary</h3>
+                    <button onClick={() => setSalaryOpen(false)} className="text-[#9EA2A8] text-sm">Close</button>
+                  </div>
+                  <div className="text-[12px] text-[#9EA2A8]">Salary balance <b className="text-[#FFB300]">Rs {rs(ag?.salary_balance ?? 0)}</b></div>
+                  {salaryAccounts.length === 0 ? (
+                    <div className="text-[12px] text-[#F2554F]">No withdrawal account bound. Bind one in Wallet → Withdraw first.</div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      {salaryAccounts.map((a) => (
+                        <button key={a.method} onClick={() => setSalaryMethod(a.method)} className={`p-2.5 rounded-xl border text-left ${salaryMethod === a.method ? "border-[#21D9CC] bg-[#21D9CC]/10" : "border-white/10"}`}>
+                          <div className="text-[12px] font-bold text-white capitalize">{a.method}</div>
+                          <div className="text-[10.5px] text-[#9EA2A8] font-mono">{a.account}</div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <input value={salaryAmount} onChange={(e) => setSalaryAmount(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" placeholder="Amount (Rs 500 - 50,000)" className="w-full h-11 px-3 rounded-xl bg-black/30 border border-white/10 text-white text-[14px] outline-none" />
+                  <button disabled={salaryBusy} onClick={submitSalaryWithdraw} className="w-full py-3 rounded-full text-[14px] font-black text-[#15131E] disabled:opacity-60" style={{ background: THEME.gradient }}>{salaryBusy ? "Submitting…" : "Withdraw salary"}</button>
+                  {(ag?.salaries.length ?? 0) > 0 && (
+                    <div className="pt-1">
+                      <div className="text-[11px] font-bold text-[#9EA2A8] mb-1">Salary history</div>
+                      <div className="max-h-36 overflow-y-auto space-y-1">
+                        {ag!.salaries.map((x, i) => (
+                          <div key={i} className="flex justify-between text-[11px] px-2 py-1.5 rounded-lg bg-black/20">
+                            <span className="text-[#9EA2A8]">{x.day} · {x.rate}%</span>
+                            <span className="font-bold text-[#17B15E]">+Rs {rs(x.amount)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* 3. Invitation link button */}
             <button
@@ -4716,18 +4837,34 @@ export function WinzoApp() {
                     </div>
                   )}
 
+                  {item.key === "commission" && earnOpen === "commission" && (
+                    <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.05]">
+                      <div className="grid grid-cols-3 text-[10px] font-bold text-[#9EA2A8] px-2 py-1.5">
+                        <span>Date</span><span className="text-center">Team bets</span><span className="text-right">Commission</span>
+                      </div>
+                      {(ag?.history.length ?? 0) === 0 && <div className="py-3 text-center text-[11px] text-[#6F7380]">No commission records yet</div>}
+                      {ag?.history.map((h, i) => (
+                        <div key={h.day} className={`grid grid-cols-3 text-[11px] px-2 py-1.5 rounded-lg ${i % 2 === 0 ? "bg-[#282537]" : ""}`}>
+                          <span className="text-[#E6EBF0] font-semibold">{h.day}</span>
+                          <span className="text-center font-mono text-[#9EA2A8]">{rs(h.team_bet)}</span>
+                          <span className="text-right font-mono text-[#17B15E]">+{rs(h.commission)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {item.key === "rebate" && earnOpen === "rebate" && (
                     <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.05]">
                       <div className="grid grid-cols-3 text-[10px] font-bold text-[#9EA2A8] px-2 py-1.5">
                         <span>Level</span><span className="text-center">Lottery</span><span className="text-right">Casino</span>
                       </div>
                       {[
-                        ["Level 1", "0.7%", "0.3%"],
-                        ["Level 2", "0.4%", "0.2%"],
-                        ["Level 3", "0.2%", "0.1%"],
-                        ["Level 4", "0.1%", "0.05%"],
-                        ["Level 5", "0.05%", "0.03%"],
-                        ["Level 6", "0.02%", "0.01%"],
+                        ["Level 1", "0.30%", "0.30%"],
+                        ["Level 2", "0.30%", "0.30%"],
+                        ["Level 3", "0.30%", "0.30%"],
+                        ["Level 4", "0.30%", "0.30%"],
+                        ["Level 5", "0.30%", "0.30%"],
+                        ["Level 6", "0.30%", "0.30%"],
                       ].map(([lvl, a, b], i) => (
                         <div key={lvl} className={`grid grid-cols-3 text-[11px] px-2 py-1.5 rounded-lg ${i % 2 === 0 ? "bg-[#282537]" : ""}`}>
                           <span className="text-[#E6EBF0] font-semibold">{lvl}</span>
@@ -4749,10 +4886,10 @@ export function WinzoApp() {
               </div>
               <div className="grid grid-cols-2 rounded-xl overflow-hidden border border-white/[0.06]">
                 {[
-                  { label: "This Week", value: "0", color: "#21D9CC" },
-                  { label: "Total commission", value: "0", color: "#FFB300" },
-                  { label: "Direct subordinate", value: "0", color: "#3FA9F5" },
-                  { label: "Total number of subordinates in the team", value: "0", color: "#BED921" },
+                  { label: "This Week", value: rs(ag?.week_commission ?? 0), color: "#21D9CC" },
+                  { label: "Total commission", value: rs(ag?.total_commission ?? 0), color: "#FFB300" },
+                  { label: "Direct subordinate", value: String(ys.direct.members), color: "#3FA9F5" },
+                  { label: "Total number of subordinates in the team", value: String(ys.team.members), color: "#BED921" },
                 ].map((d, i) => (
                   <div
                     key={d.label}
