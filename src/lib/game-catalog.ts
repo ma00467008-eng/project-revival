@@ -74,7 +74,7 @@ export const TOP_GAMES: GameItem[] = [
   },
   {
     id: "fortune-gems-2",
-    title: "Fortune Gems 2",
+    title: "Fortune Gems",
     provider: "JILI",
     rtp: "98.12%",
     hot: true,
@@ -361,7 +361,7 @@ export const GAME_SECTIONS: { id: string; label: string; img: string; games: Gam
 
 // Games whose real game code is finished. Until a game's id is added here,
 // tapping it does nothing (players who haven't recharged see a recharge message).
-export const BUILT_GAME_IDS = new Set<string>(["wingo-30s", "trx-wingo", "k3-lottery", "5d-lottery", "motorace", "chicken-road-inout", "chicken-road-tb", "aviator-spribe", "aviator-tb", "fortune-gems"]);
+export const BUILT_GAME_IDS = new Set<string>(["wingo-30s", "trx-wingo", "k3-lottery", "5d-lottery", "motorace", "chicken-road-inout", "chicken-road-tb", "aviator-spribe", "aviator-tb", "fortune-gems", "fortune-gems-2"];
 
 // ---------- admin overrides ----------
 export const GAMES_CONFIG_KEY = "winzo_admin_games_config";
