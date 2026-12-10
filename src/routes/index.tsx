@@ -11,7 +11,7 @@ import MotoRaceGame from "@/components/MotoRaceGame";
 import ChickenRoad2Game from "@/components/ChickenRoad2Game";
 import AviatorGame from "@/components/AviatorGame";
 import FortuneGemsGame from "@/components/FortuneGemsGame";
-import MoneyComingGame from "@/components/MoneyComingGame";
+import SuperAceGame from "@/components/SuperAceGame";
 import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
@@ -3735,8 +3735,8 @@ export function WinzoApp() {
     const g = confirmGame;
     if (!g) return;
     setConfirmGame(null);
-        // Fortune Gems has its own NG New Gaming loading screen, so skip the INOUT loader
-    if (g.id === "fortune-gems" || g.id === "fortune-gems-2" || g.id === "money-coming") { _setActiveGame(g); return; }
+    // Fortune Gems (NG loader) and Super Ace (JILI loader) have their own loading screens, so skip the INOUT loader
+    if (g.id === "fortune-gems" || g.id === "fortune-gems-2" || g.id === "super-ace") { _setActiveGame(g); return; }
     const ms = 4000 + Math.floor(Math.random() * 3001); // 4-7 seconds
     setEnteringGame({ game: g, ms });
     setTimeout(() => { _setActiveGame(g); setEnteringGame(null); }, ms);
@@ -5502,8 +5502,8 @@ export function WinzoApp() {
           onToast={triggerToast}
         />
       )}
-      {activeGame?.id === "money-coming" && user && (
-          <MoneyComingGame
+      {activeGame?.id === "super-ace" && user && (
+        <SuperAceGame
           phone={user.phone}
           balance={user.balance}
           onClose={() => setActiveGame(null)}
