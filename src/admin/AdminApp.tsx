@@ -128,6 +128,7 @@ const stripDemo = <T extends { id: string }>(list: T[]) => list.filter((x) => !D
 type AdminSection =
   | "Dashboard"
   | "Users"
+  | "Agents"
   | "Games"
   | "Deposits"
   | "Withdrawals"
@@ -290,6 +291,7 @@ const navigation: { label: string; items: NavItem[] }[] = [
     items: [
       { name: "Dashboard", icon: LayoutDashboard },
       { name: "Users", icon: Users },
+      { name: "Agents", icon: UserCheck },
       { name: "Games", icon: Gamepad2 },
     ],
   },
@@ -920,6 +922,8 @@ export default function AdminApp() {
             />
           )}
 
+          {activeSection === "Agents" && <AgentsView />}
+
           {activeSection === "Games" && (
             <GamesManager />
           )}
@@ -1192,6 +1196,305 @@ function DashboardView({
 // -------------------------------------------------------------
 // 2. USERS MANAGEMENT VIEW
 // -------------------------------------------------------------
+/* ===================================================================== */
+/* AGENTS: players inviting people with their link.                      */
+/* Stats close every night at 12 AM (Pakistan time); commission (0.30%   */
+/* of team bets) is added automatically, salary is added here by hand.   */
+/* ===================================================================== */
+const agentRs = (n: number) => `Rs ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+function AgentStatsGrid({ title, s }: { title: string; s: SW.AgentStats }) {
+  const rows: [string, (x: SW.AgentSide) => string][] = [
+    ["Registered", (x) => String(x.register)],
+    ["Depositors", (x) => String(x.depositors)],
+    ["Deposit amount", (x) => agentRs(x.deposit)],
+    ["First deposits", (x) => String(x.first)],
+    ["Members (all time)", (x) => String(x.members)],
+  ];
+  return (
+    <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+      <div className="text-xs font-bold text-white mb-2">{title}</div>
+      <div className="grid grid-cols-3 text-[11px] text-[#8290aa] font-semibold pb-1 border-b border-[#263047]">
+        <span></span><span className="text-center">Direct</span><span className="text-right">Team (all levels)</span>
+      </div>
+      {rows.map(([label, f]) => (
+        <div key={label} className="grid grid-cols-3 text-[12px] py-1 border-b border-[#263047]/50">
+          <span className="text-[#8290aa]">{label}</span>
+          <span className="text-center text-white">{f(s.direct)}</span>
+          <span className="text-right text-white">{f(s.team)}</span>
+        </div>
+      ))}
+      <div className="flex justify-between text-[12px] pt-2"><span className="text-[#8290aa]">Team bets</span><span className="text-white font-semibold">{agentRs(s.team_bet)}</span></div>
+      <div className="flex justify-between text-[12px]"><span className="text-[#8290aa]">Commission (0.30%)</span><span className="text-emerald-400 font-bold">{agentRs(s.commission)}</span></div>
+    </div>
+  );
+}
+
+function AgentsView() {
+  const [data, setData] = useState<{ day: string; items: SW.AdminAgent[] } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [manage, setManage] = useState<string | null>(null);
+  const load = () => SW.adminAgents().then((d) => { if (d) setData(d); setLoading(false); });
+  useEffect(() => SW.poll(load, 20000), []);
+
+  const items = (data?.items ?? []).filter((a) => a.phone.includes(search.trim()) || a.uid.includes(search.trim()));
+  const totals = (data?.items ?? []).reduce(
+    (t, a) => ({ agents: t.agents + 1, comm: t.comm + a.yesterday_commission, dep: t.dep + a.yesterday.team.deposit, sal: t.sal + a.salary_balance }),
+    { agents: 0, comm: 0, dep: 0, sal: 0 },
+  );
+  const current = data?.items.find((a) => a.phone === manage) || null;
+
+  return (
+    <div className="space-y-4">
+      <div className="admin-panel p-5 space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h3 className="text-base font-bold text-white">Agents</h3>
+            <p className="text-xs text-[#8290aa]">Players who invited people with their link. Showing yesterday's stats{data?.day ? ` (${data.day})` : ""}; they refresh every night at 12:00 AM.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#8290aa] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search phone or UID" className="pl-8 bg-[#17223b] border-[#263047] text-white h-9 w-52" />
+            </div>
+            <Button onClick={load} className="bg-[#17223b] hover:bg-[#1e2a44] text-white text-xs h-9"><RefreshCw className="w-3.5 h-3.5 mr-1" />Refresh</Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            ["Agents", String(totals.agents), "text-white"],
+            ["Yesterday's commission paid", agentRs(totals.comm), "text-emerald-400"],
+            ["Yesterday's team deposits", agentRs(totals.dep), "text-amber-400"],
+            ["Salary wallets (unpaid out)", agentRs(totals.sal), "text-sky-400"],
+          ].map(([l, v, c]) => (
+            <div key={l} className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+              <div className="text-[11px] text-[#8290aa]">{l}</div>
+              <div className={`text-lg font-bold ${c}`}>{v}</div>
+            </div>
+          ))}
+        </div>
+
+        {loading ? (
+          <div className="py-10 text-center text-sm text-[#8290aa]">Loading agents…</div>
+        ) : !data ? (
+          <div className="py-10 text-center text-sm text-red-400">Could not load agents. Make sure the agent SQL has been run in the database.</div>
+        ) : items.length === 0 ? (
+          <div className="py-10 text-center text-sm text-[#8290aa]">No agents yet. A player shows up here once someone registers with their invite link.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-[11px] text-[#8290aa] border-b border-[#263047]">
+                  <th className="py-2 pr-3">Agent</th>
+                  <th className="py-2 pr-3">Rank</th>
+                  <th className="py-2 pr-3">Direct / Team</th>
+                  <th className="py-2 pr-3">Yesterday team bets</th>
+                  <th className="py-2 pr-3">Yesterday commission</th>
+                  <th className="py-2 pr-3">Yesterday team deposits</th>
+                  <th className="py-2 pr-3">Salary wallet</th>
+                  <th className="py-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((a) => (
+                  <tr key={a.id} className="border-b border-[#263047]/60 text-white">
+                    <td className="py-2.5 pr-3">
+                      <div className="font-semibold">{a.phone}{a.is_admin && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Staff</span>}</div>
+                      <div className="text-[11px] text-[#8290aa]">UID {a.uid}</div>
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <span className={`text-[11px] px-2 py-0.5 rounded-full ${a.rank === "head" ? "bg-violet-500/20 text-violet-300" : "bg-sky-500/20 text-sky-300"}`}>{a.rank === "head" ? "Head agent · 12%" : "Agent · 7%"}</span>
+                    </td>
+                    <td className="py-2.5 pr-3">{a.direct_count} / {a.team_count}</td>
+                    <td className="py-2.5 pr-3">{agentRs(a.yesterday.team_bet)}</td>
+                    <td className="py-2.5 pr-3 text-emerald-400 font-semibold">{agentRs(a.yesterday_commission)}</td>
+                    <td className="py-2.5 pr-3 text-amber-300">{agentRs(a.yesterday.team.deposit)}</td>
+                    <td className="py-2.5 pr-3">
+                      {agentRs(a.salary_balance)}
+                      {a.salary_paid_yesterday && <div className="text-[10px] text-emerald-400">Salary paid for yesterday</div>}
+                    </td>
+                    <td className="py-2.5 text-right">
+                      <Button onClick={() => setManage(a.phone)} className="bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold text-xs h-8">Manage</Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {current && <AgentManageModal agent={current} day={data?.day || ""} onClose={() => setManage(null)} onChanged={load} />}
+    </div>
+  );
+}
+
+function AgentManageModal({ agent, day, onClose, onChanged }: { agent: SW.AdminAgent; day: string; onClose: () => void; onChanged: () => void }) {
+  const [detail, setDetail] = useState<SW.AdminAgentDetail | null>(null);
+  const [rate, setRate] = useState<7 | 12>(agent.rank === "head" ? 12 : 7);
+  const [payDay, setPayDay] = useState(day);
+  const [override, setOverride] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"stats" | "salary" | "team">("stats");
+  const loadDetail = () => SW.adminAgentDetail(agent.phone).then(setDetail);
+  useEffect(() => { loadDetail(); }, [agent.phone]);
+
+  const days = Array.from(new Set([day, ...(detail?.history.map((h) => h.day) ?? [])])).filter(Boolean);
+  const dayRow = detail?.history.find((h) => h.day === payDay);
+  const base = dayRow ? dayRow.team_deposit : payDay === day ? agent.yesterday.team.deposit : 0;
+  const calc = Math.round(base * rate) / 100;
+  const amount = Number(override) > 0 ? Number(override) : calc;
+  const paid = detail?.salaries.some((x) => x.day === payDay);
+
+  const setRank = async (rank: "agent" | "head") => {
+    const r = await SW.adminAgentSetRank(agent.phone, rank);
+    if (!r.ok) return setMsg(r.message || "Failed");
+    setRate(rank === "head" ? 12 : 7);
+    setMsg(rank === "head" ? "Marked as Head agent (12%)" : "Marked as Agent (7%)");
+    onChanged();
+  };
+  const pay = () =>
+    withPin(`Add ${agentRs(amount)} salary to ${agent.phone}`, async (pin) => {
+      setBusy(true);
+      const r = await SW.adminAgentPaySalary(pin, agent.phone, payDay, rate, Number(override) > 0 ? Number(override) : 0);
+      setBusy(false);
+      if (!r.ok) return setMsg(r.message || "Failed");
+      setMsg(`Salary of ${agentRs(Number(r.amount) || amount)} added to the salary wallet`);
+      setOverride("");
+      loadDetail();
+      onChanged();
+    });
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-3" onClick={onClose}>
+      <div className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[#0f1830] border border-[#263047] rounded-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-white">Manage agent {agent.phone}</h3>
+            <p className="text-xs text-[#8290aa]">UID {agent.uid} · {agent.direct_count} direct · {agent.team_count} in team · Game balance {agentRs(agent.balance)} · Salary wallet {agentRs(agent.salary_balance)} · Total commission {agentRs(agent.total_commission)}</p>
+          </div>
+          <Button onClick={onClose} className="bg-[#17223b] hover:bg-[#1e2a44] text-white text-xs h-8">Close</Button>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-xs text-[#8290aa]">Rank:</span>
+          <Button onClick={() => setRank("agent")} className={`text-xs h-8 ${agent.rank === "agent" ? "bg-sky-500 text-white" : "bg-[#17223b] text-white hover:bg-[#1e2a44]"}`}>Agent · 7%</Button>
+          <Button onClick={() => setRank("head")} className={`text-xs h-8 ${agent.rank === "head" ? "bg-violet-500 text-white" : "bg-[#17223b] text-white hover:bg-[#1e2a44]"}`}>Head agent · 12%</Button>
+          {msg && <span className="text-xs text-emerald-400 ml-2">{msg}</span>}
+        </div>
+
+        <div className="flex gap-1 border-b border-[#263047]">
+          {(["stats", "salary", "team"] as const).map((t) => (
+            <button key={t} onClick={() => setTab(t)} className={`px-3 py-2 text-xs font-semibold ${tab === t ? "text-[#21d9cc] border-b-2 border-[#21d9cc]" : "text-[#8290aa]"}`}>
+              {t === "stats" ? "Statistics" : t === "salary" ? "Salary" : `Team (${detail?.members.length ?? agent.team_count})`}
+            </button>
+          ))}
+        </div>
+
+        {tab === "stats" && (
+          <div className="space-y-3">
+            <div className="grid md:grid-cols-2 gap-3">
+              <AgentStatsGrid title={`Yesterday (${day})`} s={agent.yesterday} />
+              <AgentStatsGrid title="Today so far (live)" s={agent.today} />
+            </div>
+            <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+              <div className="text-xs font-bold text-white mb-2">Daily history</div>
+              {(detail?.history.length ?? 0) === 0 ? (
+                <div className="text-xs text-[#8290aa]">No closed days yet.</div>
+              ) : (
+                <table className="w-full text-[12px]">
+                  <thead><tr className="text-[#8290aa] text-left"><th className="py-1">Day</th><th>Team bets</th><th>Team deposits</th><th className="text-right">Commission</th></tr></thead>
+                  <tbody>
+                    {detail!.history.map((h) => (
+                      <tr key={h.day} className="border-t border-[#263047]/60 text-white">
+                        <td className="py-1">{h.day}</td><td>{agentRs(h.team_bet)}</td><td>{agentRs(h.team_deposit)}</td><td className="text-right text-emerald-400">{agentRs(h.commission)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "salary" && (
+          <div className="space-y-3">
+            <div className="p-4 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
+              <div className="text-sm font-bold text-white">Add salary</div>
+              <p className="text-[11px] text-[#8290aa]">Salary = 7% (agent) or 12% (head agent) of the day's total deposits by all direct and indirect members. It goes to the salary wallet: the agent can withdraw it but can't play games with it.</p>
+              <div className="grid md:grid-cols-3 gap-3">
+                <label className="block">
+                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Day</span>
+                  <select value={payDay} onChange={(e) => setPayDay(e.target.value)} className="w-full h-9 rounded-md bg-[#0f1830] border border-[#263047] text-white text-sm px-2">
+                    {days.map((d) => <option key={d} value={d}>{d}{d === day ? " (yesterday)" : ""}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Salary type</span>
+                  <div className="flex gap-2">
+                    {([7, 12] as const).map((r) => (
+                      <Button key={r} onClick={() => setRate(r)} className={`flex-1 text-xs h-9 ${rate === r ? "bg-[#21d9cc] text-[#0b1021] font-bold" : "bg-[#0f1830] text-white hover:bg-[#1e2a44]"}`}>{r === 12 ? "Head agent 12%" : "Agent 7%"}</Button>
+                    ))}
+                  </div>
+                </label>
+                <label className="block">
+                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Custom amount (optional)</span>
+                  <Input value={override} onChange={(e) => setOverride(e.target.value.replace(/[^\d.]/g, ""))} placeholder={String(calc)} inputMode="decimal" className="bg-[#0f1830] border-[#263047] text-white h-9" />
+                </label>
+              </div>
+              <div className="flex items-center justify-between flex-wrap gap-3 text-sm">
+                <div className="text-[#8290aa]">Team deposits on {payDay}: <b className="text-white">{agentRs(base)}</b> × {rate}% = <b className="text-emerald-400">{agentRs(calc)}</b></div>
+                <Button disabled={busy || paid || amount <= 0} onClick={pay} className="bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold text-xs h-9 disabled:opacity-50">
+                  {paid ? "Already paid for this day" : busy ? "Adding…" : `Add ${agentRs(amount)} salary`}
+                </Button>
+              </div>
+            </div>
+            <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+              <div className="text-xs font-bold text-white mb-2">Salary history</div>
+              {(detail?.salaries.length ?? 0) === 0 ? (
+                <div className="text-xs text-[#8290aa]">No salary added yet.</div>
+              ) : (
+                <table className="w-full text-[12px]">
+                  <thead><tr className="text-[#8290aa] text-left"><th className="py-1">For day</th><th>Type</th><th>Team deposits</th><th className="text-right">Salary</th></tr></thead>
+                  <tbody>
+                    {detail!.salaries.map((x, i) => (
+                      <tr key={i} className="border-t border-[#263047]/60 text-white">
+                        <td className="py-1">{x.day}</td><td>{x.rate === 12 ? "Head agent 12%" : "Agent 7%"}</td><td>{agentRs(x.base)}</td><td className="text-right text-emerald-400">{agentRs(x.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "team" && (
+          <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+            {(detail?.members.length ?? 0) === 0 ? (
+              <div className="text-xs text-[#8290aa]">No team members.</div>
+            ) : (
+              <table className="w-full text-[12px]">
+                <thead><tr className="text-[#8290aa] text-left"><th className="py-1">Phone</th><th>UID</th><th>Level</th><th>Total deposit</th><th className="text-right">Joined</th></tr></thead>
+                <tbody>
+                  {detail!.members.map((m) => (
+                    <tr key={m.phone} className="border-t border-[#263047]/60 text-white">
+                      <td className="py-1">{m.phone}</td><td>{m.uid}</td><td>{m.level === 1 ? "Direct" : `Level ${m.level}`}</td><td>{agentRs(m.deposit)}</td><td className="text-right text-[#8290aa]">{new Date(m.joined).toLocaleDateString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function UsersView({
   users,
   onSelectUser,
