@@ -3734,6 +3734,8 @@ export function WinzoApp() {
     const g = confirmGame;
     if (!g) return;
     setConfirmGame(null);
+        // Fortune Gems has its own NG New Gaming loading screen, so skip the INOUT loader
+    if (g.id === "fortune-gems" || g.id === "fortune-gems-2") { _setActiveGame(g); return; }
     const ms = 4000 + Math.floor(Math.random() * 3001); // 4-7 seconds
     setEnteringGame({ game: g, ms });
     setTimeout(() => { _setActiveGame(g); setEnteringGame(null); }, ms);
