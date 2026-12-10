@@ -361,7 +361,7 @@ export const GAME_SECTIONS: { id: string; label: string; img: string; games: Gam
 
 // Games whose real game code is finished. Until a game's id is added here,
 // tapping it does nothing (players who haven't recharged see a recharge message).
-export const BUILT_GAME_IDS = new Set<string>(["wingo-30s", "trx-wingo", "k3-lottery", "5d-lottery", "motorace", "chicken-road-inout", "chicken-road-tb", "aviator-spribe", "aviator-tb"]);
+export const BUILT_GAME_IDS = new Set<string>(["wingo-30s", "trx-wingo", "k3-lottery", "5d-lottery", "motorace", "chicken-road-inout", "chicken-road-tb", "aviator-spribe", "aviator-tb", "fortune-gems"]);
 
 // ---------- admin overrides ----------
 export const GAMES_CONFIG_KEY = "winzo_admin_games_config";
