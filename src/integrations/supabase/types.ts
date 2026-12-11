@@ -14,6 +14,134 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_daily: {
+        Row: {
+          commission: number
+          created_at: string
+          day: string
+          player_id: string
+          stats: NonNullable<Json>
+          team_bet: number
+          team_deposit: number
+        }
+        ComputedFields: never
+        Insert: {
+          commission?: number
+          created_at?: string
+          day: string
+          player_id: string
+          stats?: NonNullable<Json>
+          team_bet?: number
+          team_deposit?: number
+        }
+        Update: {
+          commission?: number
+          created_at?: string
+          day?: string
+          player_id?: string
+          stats?: NonNullable<Json>
+          team_bet?: number
+          team_deposit?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_daily_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_days_closed: {
+        Row: {
+          closed_at: string
+          day: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string
+          day: string
+        }
+        Update: {
+          closed_at?: string
+          day?: string
+        }
+        Relationships: []
+      }
+      agent_live_payouts: {
+        Row: {
+          agent_id: string
+          amount: number
+          created_at: string
+          day: string
+          id: number
+          rate: number
+          team_bet: number
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id: string
+          amount: number
+          created_at?: string
+          day: string
+          id?: number
+          rate: number
+          team_bet?: number
+        }
+        Update: {
+          agent_id?: string
+          amount?: number
+          created_at?: string
+          day?: string
+          id?: number
+          rate?: number
+          team_bet?: number
+        }
+        Relationships: []
+      }
+      agent_salaries: {
+        Row: {
+          amount: number
+          base: number
+          created_at: string
+          day: string
+          id: number
+          player_id: string
+          rank: string
+          rate: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          base: number
+          created_at?: string
+          day: string
+          id?: number
+          player_id: string
+          rank: string
+          rate: number
+        }
+        Update: {
+          amount?: number
+          base?: number
+          created_at?: string
+          day?: string
+          id?: number
+          player_id?: string
+          rank?: string
+          rate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_salaries_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_secrets: {
         Row: {
           key: string
@@ -270,6 +398,37 @@ export type Database = {
           },
         ]
       }
+      partner_rewards: {
+        Row: {
+          amount: number
+          created_at: string
+          deposit_amount: number
+          deposit_no: number
+          id: number
+          invitee_id: string
+          inviter_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          deposit_amount?: number
+          deposit_no: number
+          id?: number
+          invitee_id: string
+          inviter_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          deposit_amount?: number
+          deposit_no?: number
+          id?: number
+          invitee_id?: string
+          inviter_id?: string
+        }
+        Relationships: []
+      }
       pin_failures: {
         Row: {
           created_at: string
@@ -321,6 +480,7 @@ export type Database = {
       }
       players: {
         Row: {
+          agent_rank: string
           balance: number
           created_at: string
           deposit_count: number
@@ -332,6 +492,7 @@ export type Database = {
           notes: string
           pass_hash: string
           phone: string
+          salary_balance: number
           suspended: boolean
           total_deposit: number
           total_withdraw: number
@@ -344,6 +505,7 @@ export type Database = {
         }
         ComputedFields: "_player_json"
         Insert: {
+          agent_rank?: string
           balance?: number
           created_at?: string
           deposit_count?: number
@@ -355,6 +517,7 @@ export type Database = {
           notes?: string
           pass_hash: string
           phone: string
+          salary_balance?: number
           suspended?: boolean
           total_deposit?: number
           total_withdraw?: number
@@ -365,6 +528,7 @@ export type Database = {
           withdraw_restricted?: boolean
         }
         Update: {
+          agent_rank?: string
           balance?: number
           created_at?: string
           deposit_count?: number
@@ -376,6 +540,7 @@ export type Database = {
           notes?: string
           pass_hash?: string
           phone?: string
+          salary_balance?: number
           suspended?: boolean
           total_deposit?: number
           total_withdraw?: number
@@ -493,6 +658,8 @@ export type Database = {
           player_id: string
           reason: string
           risk_flag: boolean
+          salary_part: number
+          salary_refunded: boolean
           status: string
           wager_added: number
         }
@@ -508,6 +675,8 @@ export type Database = {
           player_id: string
           reason?: string
           risk_flag?: boolean
+          salary_part?: number
+          salary_refunded?: boolean
           status?: string
           wager_added?: number
         }
@@ -522,6 +691,8 @@ export type Database = {
           player_id?: string
           reason?: string
           risk_flag?: boolean
+          salary_part?: number
+          salary_refunded?: boolean
           status?: string
           wager_added?: number
         }
@@ -552,6 +723,7 @@ export type Database = {
       _admin: {
         Args: { p_token: string }
         Returns: {
+          agent_rank: string
           balance: number
           created_at: string
           deposit_count: number
@@ -563,6 +735,7 @@ export type Database = {
           notes: string
           pass_hash: string
           phone: string
+          salary_balance: number
           suspended: boolean
           total_deposit: number
           total_withdraw: number
@@ -579,6 +752,31 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      _agent_catch_up: { Args: Record<PropertyKey, never>; Returns: undefined }
+      _agent_rate: { Args: Record<PropertyKey, never>; Returns: number }
+      _agent_stats: {
+        Args: { p_from: string; p_root: string; p_to: string }
+        Returns: Json
+      }
+      _agent_team: {
+        Args: { p_root: string }
+        Returns: {
+          lvl: number
+          player_id: string
+        }[]
+      }
+      _alv_comm_cfg: { Args: Record<PropertyKey, never>; Returns: Json }
+      _alv_pay_due: { Args: { p_agent: string }; Returns: number }
+      _alv_team: {
+        Args: { p_root: string }
+        Returns: {
+          created_at: string
+          id: string
+          level: number
+          phone: string
+          uid: string
+        }[]
+      }
       _bonus_cfg: { Args: Record<PropertyKey, never>; Returns: Json }
       _credit: {
         Args: {
@@ -590,7 +788,9 @@ export type Database = {
         Returns: number
       }
       _new_session: { Args: { p_player: string }; Returns: string }
+      _partner_cfg: { Args: Record<PropertyKey, never>; Returns: Json }
       _pin_error: { Args: { p_admin: string; p_pin: string }; Returns: string }
+      _pk_day: { Args: Record<PropertyKey, never>; Returns: string }
       _pk_today: { Args: Record<PropertyKey, never>; Returns: string }
       _player_json: {
         Args: {
@@ -604,6 +804,7 @@ export type Database = {
       _session: {
         Args: { p_token: string }
         Returns: {
+          agent_rank: string
           balance: number
           created_at: string
           deposit_count: number
@@ -615,6 +816,7 @@ export type Database = {
           notes: string
           pass_hash: string
           phone: string
+          salary_balance: number
           suspended: boolean
           total_deposit: number
           total_withdraw: number
@@ -650,6 +852,26 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_agent_detail: {
+        Args: { p_phone: string; p_token: string }
+        Returns: Json
+      }
+      admin_agent_pay_salary: {
+        Args: {
+          p_amount?: number
+          p_day: string
+          p_phone: string
+          p_pin: string
+          p_rate: number
+          p_token: string
+        }
+        Returns: Json
+      }
+      admin_agent_set_rank: {
+        Args: { p_phone: string; p_rank: string; p_token: string }
+        Returns: Json
+      }
+      admin_agents: { Args: { p_token: string }; Returns: Json }
       admin_check_pin: {
         Args: { p_pin: string; p_token: string }
         Returns: Json
@@ -720,6 +942,28 @@ export type Database = {
         Returns: Json
       }
       admin_withdrawals: { Args: { p_token: string }; Returns: Json }
+      agent_close_day: { Args: { p_day: string }; Returns: number }
+      agent_live: { Args: { p_token: string }; Returns: Json }
+      agent_me: { Args: { p_token: string }; Returns: Json }
+      agent_partner: { Args: { p_token: string }; Returns: Json }
+      agent_subordinates: {
+        Args: {
+          p_day?: string
+          p_level?: number
+          p_token: string
+          p_uid?: string
+        }
+        Returns: Json
+      }
+      agent_withdraw_salary: {
+        Args: {
+          p_amount: number
+          p_id: string
+          p_method: string
+          p_token: string
+        }
+        Returns: Json
+      }
       player_accounts: { Args: { p_token: string }; Returns: Json }
       player_bet: {
         Args: {
