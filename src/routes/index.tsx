@@ -16,6 +16,7 @@ import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
+import AccountMain from "@/components/AccountMain";
 import type { ServerPlayer } from "@/lib/server-wallet";
 import {
   Volume2,
@@ -5114,209 +5115,46 @@ export function WinzoApp() {
         {/* TAB 5: ACCOUNT SECTION (pakvip21.com/#/main)                   */}
         {/* ============================================================== */}
         {activeTab === "account" && (
-          <div className="pb-4 animate-in fade-in duration-200">
-            {/* Admin panel shortcut: only shown on the admin account 03457795157 */}
-            {!!user?.phone && srvMe?.is_admin && (
-              <div className="mb-4 mx-1 p-3.5 rounded-2xl bg-gradient-to-r from-[#FFDE30]/25 via-[#21D9CC]/20 to-[#1BB8AD]/20 border border-[#FFDE30]/60 flex items-center justify-between shadow-lg">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#FFDE30] text-[#15131E] flex items-center justify-center font-black shadow">
-                    🛡️
-                  </div>
-                  <div>
-                    <div className="text-[13px] font-bold text-white flex items-center gap-1.5">
-                      <span>Operator Console</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#FFDE30] text-black font-black">ADMIN</span>
-                    </div>
-                    <div className="text-[11px] text-[#9EA2A8]">Full site control enabled</div>
-                  </div>
-                </div>
-                <a
-                  href="/admin"
-                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[#21D9CC] to-[#BED921] text-[#15131E] font-black text-[12px] shadow hover:brightness-110 active:scale-95 transition"
-                >
-                  Open →
+          <div className="animate-in fade-in duration-200">
+            <AccountMain
+              nickname={profile.nickname}
+              uid={profile.uid}
+              vip={user?.vip || 0}
+              lastLogin={profile.lastLogin}
+              balance={user?.balance ?? 0}
+              avatar={AVATARS[profile.avatar]?.emoji}
+              avatarBg={AVATARS[profile.avatar]?.bg}
+              language={language}
+              onAvatar={() => setShowAvatarPicker(true)}
+              onCopyUid={() => { navigator.clipboard.writeText(profile.uid); triggerToast("UID copied!"); }}
+              onRefresh={async () => { if (SW.getToken()) await SW.refreshMe(); triggerToast("Balance refreshed"); }}
+              onWallet={() => setActiveTab("wallet")}
+              onDeposit={() => setShowDepositModal(true)}
+              onWithdraw={() => setShowWithdrawModal(true)}
+              onVip={() => triggerToast(`You are VIP ${user?.vip || 0}`)}
+              onGameHistory={() => setAccountPage("bets")}
+              onTransactions={() => setAccountPage("tx")}
+              onDepositHistory={() => setHistoryView("deposit")}
+              onWithdrawHistory={() => setHistoryView("withdraw")}
+              onNotifications={() => setAccountPage("notify")}
+              onGifts={() => setAccountPage("gift")}
+              onCoupons={() => setAccountPage("coupons")}
+              onGameStats={() => setAccountPage("stats")}
+              onLanguage={() => setShowLanguagePicker(true)}
+              onSettings={() => setAccountPage("settings")}
+              onFeedback={() => openAfterLoading(() => _setAccountPage("support"))}
+              onAnnouncement={() => setAccountPage("notify")}
+              onCustomerService={() => openAfterLoading(() => _setAccountPage("support"))}
+              onGuide={() => setAccountPage("guide")}
+              onAbout={() => setAccountPage("about")}
+              extraTop={!!user?.phone && srvMe?.is_admin ? (
+                <a href="/admin" className="flex items-center justify-between px-3.5 py-3 rounded-[10px] bg-[#201D2B] border border-[#DD9138]/50">
+                  <span className="text-[13px] font-bold text-white">Operator Console <span className="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-[#DD9138] text-white font-black">ADMIN</span></span>
+                  <span className="text-[12px] font-bold text-[#07DDD1]">Open →</span>
                 </a>
-              </div>
-            )}
-            {/* 1. Profile header */}
-            <div className="relative overflow-hidden rounded-3xl px-4 pt-5 pb-16 bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)]">
-              <div className="pointer-events-none absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10" />
-              <div className="pointer-events-none absolute top-12 -right-4 w-24 h-24 rounded-full bg-white/5" />
-              <div className="pointer-events-none absolute -bottom-12 -left-8 w-36 h-36 rounded-full bg-[#BED921]/15" />
-              <div className="relative flex items-center gap-3.5">
-                <button onClick={() => setShowAvatarPicker(true)} className="relative flex-shrink-0 active:scale-95 transition" aria-label="Change avatar">
-                  <div
-                    className="w-[68px] h-[68px] rounded-full flex items-center justify-center text-[34px] ring-[3px] ring-white/90 shadow-lg"
-                    style={{ background: AVATARS[profile.avatar]?.bg }}
-                  >
-                    {AVATARS[profile.avatar]?.emoji}
-                  </div>
-                  <span className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-white flex items-center justify-center shadow">
-                    <Pencil className="w-2.5 h-2.5 text-[#169C93]" />
-                  </span>
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-black text-[17px] tracking-wider text-white truncate drop-shadow-sm">{profile.nickname}</span>
-                    <span className="flex items-center gap-0.5 text-[10px] font-black px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFE57F] to-[#FFB300] text-[#5A3A00] flex-shrink-0 shadow-sm">
-                      <Crown className="w-3 h-3" />
-                      VIP{user?.vip || 0}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(profile.uid);
-                      triggerToast("UID copied!");
-                    }}
-                    className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-white px-2.5 py-1 rounded-full bg-black/20 active:scale-95 transition"
-                  >
-                    <span className="opacity-80">UID</span>
-                    <span className="w-px h-3 bg-white/40" />
-                    <span className="font-mono tracking-wider">{profile.uid}</span>
-                    <Copy className="w-3 h-3 opacity-80" />
-                  </button>
-                  <div className="mt-1.5 text-[10.5px] text-white/75">Last login: {profile.lastLogin}</div>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Balance card (overlaps header) */}
-            <div
-              className="relative -mt-11 mx-2 p-4 rounded-2xl border shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
-              style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] font-medium text-[#9EA2A8]">Total balance</span>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[26px] leading-none font-black text-white">
-                      <span className="text-base mr-1 text-[#21D9CC]">Rs</span>
-                      {(user?.balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </span>
-                    <button
-                      onClick={() => triggerToast("Balance refreshed")}
-                      aria-label="Refresh balance"
-                      className="w-7 h-7 rounded-full flex items-center justify-center bg-[#21D9CC]/10 active:rotate-180 transition-transform duration-500"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5 text-[#21D9CC]" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div className="grid grid-cols-4 gap-1 mt-4 pt-3.5 border-t border-white/[0.06]">
-                {[
-                  { label: "Wallet", icon: Wallet, from: "#21D9CC", to: "#0E9E94", action: () => setActiveTab("wallet") },
-                  { label: "Deposit", icon: ArrowDownCircle, from: "#FFC94A", to: "#F08C00", action: () => setShowDepositModal(true) },
-                  {
-                    label: "Withdraw",
-                    icon: ArrowUpCircle,
-                    from: "#5BB8FF",
-                    to: "#2771E0",
-                    action: () => setShowWithdrawModal(true),
-                  },
-                  { label: "VIP", icon: Crown, from: "#D4EC4A", to: "#8DAA0F", action: () => triggerToast(`You are VIP ${user?.vip || 0}`) },
-                ].map((item) => (
-                  <button key={item.label} onClick={item.action} className="flex flex-col items-center gap-1.5 active:scale-95 transition">
-                    <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-md"
-                      style={{ background: `linear-gradient(135deg, ${item.from}, ${item.to})` }}
-                    >
-                      <item.icon className="w-5 h-5 text-white" strokeWidth={2.4} />
-                    </div>
-                    <span className="text-[11px] font-semibold text-[#E6EBF0]">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 3. Records 2x2 */}
-            <div className="grid grid-cols-2 gap-2.5 mt-3.5">
-              {[
-                { label: "Game History", sub: "My game history", icon: Gamepad2, color: "#3FA9F5" },
-                { label: "Transactions", sub: "My transactions", icon: Receipt, color: "#17B15E" },
-                { label: "Deposit", sub: "My deposit history", icon: History, color: "#F2554F" },
-                { label: "Withdraw", sub: "My withdraw history", icon: Clock, color: "#FFB300" },
-              ].map((item) => (
-                <button
-                  key={item.label}
-                  onClick={() => {
-                    if (item.label === "Deposit") return setHistoryView("deposit");
-                    if (item.label === "Withdraw") return setHistoryView("withdraw");
-                    if (item.label === "Game History") return setAccountPage("bets");
-                    setAccountPage("tx");
-                  }}
-                  className="p-3 rounded-2xl border flex items-center gap-2.5 text-left hover:bg-[#282537] active:scale-[0.98] transition"
-                  style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
-                >
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${item.color}1F` }}>
-                    <item.icon className="w-5 h-5" style={{ color: item.color }} strokeWidth={2.2} />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="block text-[13px] font-bold text-[#E6EBF0] truncate">{item.label}</span>
-                    <span className="block text-[10px] text-[#9EA2A8] truncate mt-0.5">{item.sub}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {/* 4. Vertical list */}
-            <div className="mt-3.5 rounded-2xl border overflow-hidden" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              {[
-                { label: "Notification", icon: Bell, color: "#21D9CC", action: () => setAccountPage("notify") },
-                { label: "Gifts", icon: Gift, color: "#F2554F", action: () => setAccountPage("gift") },
-                { label: "My Top-up Coupons", icon: Ticket, color: "#FFB300", action: () => setAccountPage("coupons") },
-                { label: "Game Statistics", icon: BarChart3, color: "#3FA9F5", action: () => setAccountPage("stats") },
-                { label: "Language", icon: Globe, color: "#BED921", value: language, action: () => setShowLanguagePicker(true) },
-              ].map((item, i) => (
-                <button
-                  key={item.label}
-                  onClick={item.action}
-                  className={`w-full px-3.5 py-3 flex items-center justify-between hover:bg-[#282537] active:bg-[#282537] transition ${i > 0 ? "border-t border-white/[0.05]" : ""}`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${item.color}1F` }}>
-                      <item.icon className="w-4 h-4" style={{ color: item.color }} strokeWidth={2.2} />
-                    </div>
-                    <span className="text-[13px] font-semibold text-[#E6EBF0]">{item.label}</span>
-                  </div>
-                  <div className="flex items-center gap-1 text-[#6F7380]">
-                    {"value" in item && item.value && <span className="text-[11px] text-[#9EA2A8]">{item.value}</span>}
-                    <ChevronRight className="w-4 h-4" />
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {/* 5. Service center 3x2 */}
-            <div className="mt-3.5 p-3.5 rounded-2xl border" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <div className="flex items-center gap-2 mb-3.5">
-                <span className="w-1 h-4 rounded-full" style={{ background: THEME.gradient }} />
-                <h3 className="text-[13px] font-black text-[#E6EBF0]">Service center</h3>
-              </div>
-              <div className="grid grid-cols-3 gap-y-4">
-                {[
-                  { label: "Settings", icon: Settings, action: () => setAccountPage("settings") },
-                  { label: "Feedback", icon: MessageSquare, action: () => {} },
-                  { label: "Announcement", icon: Megaphone, action: () => setAccountPage("notify") },
-                  { label: "Customer Service", icon: Headphones, action: () => openAfterLoading(() => _setAccountPage("support")) },
-                  { label: "Beginner's Guide", icon: BookOpen, action: () => setAccountPage("guide") },
-                  { label: "About Us", icon: Info, action: () => setAccountPage("about") },
-                ].map((item) => (
-                  <button key={item.label} onClick={item.action} className="flex flex-col items-center gap-1.5 active:scale-95 transition">
-                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center bg-gradient-to-br from-[#21D9CC]/20 to-[#BED921]/10 border border-[#21D9CC]/15">
-                      <item.icon className="w-5 h-5 text-[#21D9CC]" strokeWidth={2.2} />
-                    </div>
-                    <span className="text-[10.5px] font-semibold text-[#C9CED6] text-center leading-tight px-1">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Log Out */}
-            <button
-              onClick={() => {
-                if (confirm("Are you sure you want to log out?")) {
-                  setPageLoading(true);
+              ) : null}
+              onLogout={() => {
+                setPageLoading(true);
                   setTimeout(() => {
                     SW.logout();
                     localStorage.removeItem("winzo_user"); localStorage.removeItem("pakvip_user");
@@ -5324,13 +5162,8 @@ export function WinzoApp() {
                     setPageLoading(false);
                     setUser(null);
                   }, randomLoadMs());
-                }
               }}
-              className="mt-4 w-full py-3 rounded-full border flex items-center justify-center gap-2 text-[13px] font-bold text-[#F2554F] border-[#F2554F]/40 bg-[#F2554F]/5 hover:bg-[#F2554F]/10 active:scale-[0.98] transition"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Log out</span>
-            </button>
+            />
           </div>
         )}
       </main>
