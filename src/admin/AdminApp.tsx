@@ -67,7 +67,7 @@ import { Switch } from "@/components/ui/switch";
 import "./admin.css";
 import LiveSupportView, { useLiveSupportBadge } from "./LiveSupportView";
 import GamesManager from "./GamesManager";
-import AgencySettings, { AGENCY_KEYS } from "./AgencySettings";
+import AgencySettings, { AGENCY_KEYS } from "@/components/AgencySettings";
 import {
   type BonusConfig,
   getBonusConfig,
