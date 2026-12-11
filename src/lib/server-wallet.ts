@@ -389,3 +389,41 @@ export const adminAgentSetRank = (phone: string, rank: "agent" | "head") =>
   rpc("admin_agent_set_rank", { p_token: getAdminToken(), p_phone: phone, p_rank: rank });
 export const adminAgentPaySalary = (pin: string, phone: string, day: string, rate: 7 | 12, amount = 0) =>
   rpc("admin_agent_pay_salary", { p_token: getAdminToken(), p_pin: pin, p_phone: phone, p_day: day, p_rate: rate, p_amount: amount });
+
+// ---------------------------------------------------------------- //
+// partner rewards (Earn > Partner rewards)                          //
+// ---------------------------------------------------------------- //
+export type PartnerItem = { type: number; rechargeAmount: number; betAmount: number; rewardAmount: number };
+export type PartnerRecord = {
+  nickName: string; userId: string; registerTime: string;
+  firstAmount: number; secondAmount: number; thirdAmount: number;
+  turnover: number; status: number; // 1 waiting, 2 bonus received, 3 expired
+};
+export type PartnerInfo = {
+  configAmount: number; numberOfInvitations: number; effectiveQuantity: number; totalAmount: number;
+  days: number; invitationCode: string; items: PartnerItem[]; records: PartnerRecord[];
+};
+// returns the page data, or an error code string
+export async function agentPartner(): Promise<PartnerInfo | string> {
+  if (!getToken()) return "SESSION_EXPIRED";
+  const r: any = await rpc("agent_partner", { p_token: getToken() }, true);
+  if (!r.ok) return String(r.error || "NETWORK");
+  const c = r.config || {};
+  return {
+    configAmount: Number(c.configAmount) || 0,
+    numberOfInvitations: Number(c.numberOfInvitations) || 0,
+    effectiveQuantity: Number(c.effectiveQuantity) || 0,
+    totalAmount: Number(c.totalAmount) || 0,
+    days: Number(c.days) || 0,
+    invitationCode: String(c.invitationCode || ""),
+    items: ((c.items as any[]) || []).map((i) => ({
+      type: Number(i.type) || 1, rechargeAmount: Number(i.rechargeAmount) || 0,
+      betAmount: i.betAmount == null ? -1 : Number(i.betAmount), rewardAmount: Number(i.rewardAmount) || 0,
+    })),
+    records: ((r.records as any[]) || []).map((x) => ({
+      nickName: String(x.nickName || ""), userId: String(x.userId || ""), registerTime: String(x.registerTime || ""),
+      firstAmount: Number(x.firstAmount ?? -1), secondAmount: Number(x.secondAmount ?? -1), thirdAmount: Number(x.thirdAmount ?? -1),
+      turnover: Number(x.turnover) || 0, status: Number(x.status) || 1,
+    })),
+  };
+}
