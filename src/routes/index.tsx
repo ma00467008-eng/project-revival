@@ -1232,6 +1232,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
   const [method, setMethod] = useState<WithdrawMethodId>("easypaisa");
   const [accounts, setAccounts] = useState<BoundAccount[]>([]);
   const [lockedName, setLockedName] = useState("");
+  const [showBoundName, setShowBoundName] = useState(false);
   const [orders, setOrders] = useState<WithdrawOrder[]>([]);
   const [amountStr, setAmountStr] = useState("");
   const [bindName, setBindName] = useState("");
@@ -1425,9 +1426,9 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 
               {/* Bound account */}
               {bound ? (
-                <button className="acc" onClick={() => toast(`${bound.bank} account is bound. Contact customer service to change it.`)}>
+                <button className="acc" onClick={() => setShowBoundName((v) => !v)}>
                   <div className="t" style={{ backgroundImage: `url(${PV_IMG.card})` }}>{bound.bank}</div>
-                  <div className="n">{mask(bound.account)} · {bound.name}</div>
+                  <div className="n">{showBoundName ? bound.name : mask(bound.account)}</div>
                   <PvArrow className="ra" />
                 </button>
               ) : (
@@ -1492,7 +1493,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
                           <div className="wh-ib">
                             <div><span>Balance</span><span>Rs{money(o.amount)}</span></div>
                             <div><span>Type</span><span>{ow?.label ?? o.method}</span></div>
-                            <div><span>Account</span><span>{mask(o.account)}</span></div>
+                            <div><span>Account</span><AccountReveal account={o.account} name={accounts.find((a) => a.account === o.account)?.name || lockedName} /></div>
                             <div><span>Time</span><span>{o.time}</span></div>
                             <div>
                               <span>Order number</span>
@@ -1673,6 +1674,23 @@ function PageLoader() {
   );
 }
 
+// Withdrawal account: shows the hidden number; tap to show the holder name instead (tap again to go back)
+function AccountReveal({ account, name, className, style }: { account: string; name?: string; className?: string; style?: React.CSSProperties }) {
+  const [showName, setShowName] = useState(false);
+  const hidden = account.length > 7 ? `${account.slice(0, 4)}****${account.slice(-3)}` : account;
+  return (
+    <span
+      role="button"
+      className={className}
+      style={{ cursor: "pointer", ...style }}
+      onClick={(e) => { e.stopPropagation(); setShowName((v) => !v); }}
+      title={showName ? "Tap to show account number" : "Tap to show name"}
+    >
+      {showName ? (name || "Name not available") : hidden}
+    </span>
+  );
+}
+
 // ============================================================== //
 // HISTORY PAGE (PakVIP style: method tabs + status + date filter) //
 // ============================================================== //
@@ -1692,6 +1710,7 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
 
   const [deposits, setDeposits] = useState<DepositOrder[]>([]);
   const [withdraws, setWithdraws] = useState<WithdrawOrder[]>([]);
+  const [accNames, setAccNames] = useState<{ account: string; name: string }[]>([]);
   const [tab, setTab] = useState<Tab>("easypaisa");
   const [status, setStatus] = useState<StatusFilter>("All");
   const [date, setDate] = useState<string | null>(null); // "YYYY-MM-DD"
@@ -1709,6 +1728,8 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
     loadMyDeposits().then(setDeposits);
     loadMyWithdrawals().then(setWithdraws);
   }, 6000), [uid, type]);
+  useEffect(() => { if (!isDeposit) SW.myAccounts().then((l) => setAccNames(l.map((a) => ({ account: a.account, name: a.name })))); }, [uid, type]);
+  const nameFor = (acc: string) => accNames.find((a) => a.account === acc)?.name || accNames[0]?.name || "";
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -1746,20 +1767,6 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
     setViewMonth({ y: base.getFullYear(), m: base.getMonth() });
     setSheet("date");
   };
-
-  const CardShell = ({ grad, label, s, children }: { grad: string; label: string; s: string; children: React.ReactNode }) => (
-    <div className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-      <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: grad }} />
-      <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
-        <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: grad }}>{label}</span>
-        <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(s), background: `${statusColor(s)}1F` }}>
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(s), animation: s === "Processing" ? "dpPulse 1s infinite" : undefined }} />
-          {s}
-        </span>
-      </div>
-      <div className="pt-2.5 space-y-2 text-[12px]">{children}</div>
-    </div>
-  );
 
   return (
     <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
@@ -1808,47 +1815,59 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
           </button>
         </div>
 
-        {/* List */}
-        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+        {/* List: same cards and colours as the history on the Deposit and Withdraw pages */}
+        <PvPage className="flex-1 overflow-y-auto px-3 py-3">
           {count === 0 ? (
-            <div className="py-14 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
-              <Receipt className="w-10 h-10 mx-auto text-[#A06BFF]/50" />
-              <div className="mt-2 text-[12px] text-[#6F7380]">No data</div>
-            </div>
+            <PvEmpty />
           ) : isDeposit ? (
-            depList.map((o) => {
-              const ob = BRAND[o.method];
-              return (
-                <CardShell key={o.orderNo} grad={ob.grad} label="Deposit" s={o.status}>
-                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Order amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={o.method} size={18} />{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span></div>
-                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-[#9EA2A8]">Order number</span>
-                    <button onClick={() => copy(o.orderNo)} className="flex items-center gap-1 text-white font-mono text-[11px]">{o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" /></button>
+            <div className="rec" style={{ margin: 0 }}>
+              {depList.map((o) => (
+                <div className="rec-i" key={o.orderNo}>
+                  <div className="rec-h">
+                    <span className="tg">Deposit</span>
+                    <span className={o.status === "Completed" ? "ok" : o.status === "Rejected" ? "no" : "pd"}>{o.status === "Processing" ? "To Be Paid" : o.status}</span>
                   </div>
-                </CardShell>
-              );
-            })
+                  <div className="rec-r money"><span>Balance</span><span>Rs{money(o.amount)}</span></div>
+                  <div className="rec-r"><span>Type</span><span>{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span></div>
+                  <div className="rec-r"><span>Time</span><span>{o.time}</span></div>
+                  <div className="rec-r">
+                    <span>Order number</span>
+                    <button onClick={() => copy(o.orderNo)}>{o.orderNo}<PvIcon name="copy" /></button>
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
-            wdList.map((o) => {
-              const ow = WITHDRAW_METHODS.find((x) => x.id === o.method)!;
-              const ob = BRAND[ow.logo];
-              return (
-                <CardShell key={o.orderNo} grad={ob.grad} label="Withdraw" s={o.status}>
-                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
-                  <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={ow.logo} size={18} />{ow.label}</span></div>
-                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Account</span><span className="text-white font-mono">{mask(o.account)}</span></div>
-                  <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-[#9EA2A8]">Order number</span>
-                    <button onClick={() => copy(o.orderNo)} className="flex items-center gap-1 text-white font-mono text-[11px]">{o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" /></button>
-                  </div>
-                </CardShell>
-              );
-            })
+            <div className="wh" style={{ marginTop: 0 }}>
+              <div className="wh-c" style={{ marginTop: 0 }}>
+                {wdList.map((o) => {
+                  const ow = WITHDRAW_METHODS.find((x) => x.id === o.method);
+                  return (
+                    <div className="wh-i" key={o.orderNo}>
+                      <div className="wh-ih">
+                        <span>Withdraw</span>
+                        <span className={o.status === "Completed" ? "g" : o.status === "Processing" ? "r" : ""}>{o.status}</span>
+                      </div>
+                      <div className="wh-ib">
+                        <div><span>Balance</span><span>Rs{money(o.amount)}</span></div>
+                        <div><span>Type</span><span>{ow?.label ?? o.method}</span></div>
+                        <div><span>Account</span><AccountReveal account={o.account} name={nameFor(o.account)} /></div>
+                        <div><span>Time</span><span>{o.time}</span></div>
+                        <div>
+                          <span>Order number</span>
+                          <span>{o.orderNo}</span>
+                          <span onClick={() => copy(o.orderNo)} style={{ padding: 0, margin: 0 }}>
+                            <PvIcon name="copy" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           )}
-        </div>
+        </PvPage>
 
         {busy && <PageLoader />}
 
