@@ -11,6 +11,7 @@ import MotoRaceGame from "@/components/MotoRaceGame";
 import ChickenRoad2Game from "@/components/ChickenRoad2Game";
 import AviatorGame from "@/components/AviatorGame";
 import PartnerRewards from "@/components/PartnerRewards";
+import SubordinateData from "@/components/SubordinateData";
 import FortuneGemsGame from "@/components/FortuneGemsGame";
 import SuperAceGame from "@/components/SuperAceGame";
 import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
@@ -3650,6 +3651,19 @@ export function WinzoApp() {
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [earnOpen, setEarnOpen] = useState<string | null>(null);
   const [partnerOpen, setPartnerOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
+  // live numbers for today (registrations, deposits, team bets, commission so far)
+  const [agentLive, setAgentLive] = useState<SW.AgentLive | null>(null);
+  useEffect(() => {
+    if (activeTab !== "earn" || !user) return;
+    return SW.poll(() => {
+      SW.agentLive().then((a) => {
+        if (!a) return;
+        setAgentLive(a);
+        if (a.paidNow > 0) { triggerToast(`Team commission Rs ${a.paidNow.toFixed(2)} added to your wallet`); SW.refreshMe(); SW.agentMe().then((m) => { if (m) setAgent(m); }); }
+      });
+    }, 10000);
+  }, [activeTab, user?.phone]);
   // Agent stats for the Earn section: yesterday's numbers (closed every night at 12 AM),
   // commission totals and the salary wallet
   const [agent, setAgent] = useState<SW.AgentMe | null>(null);
@@ -4493,7 +4507,10 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {activeTab === "earn" && (() => {
           const inviteCode = `${profile.uid}${(profile.nickname.toUpperCase().replace(/[^A-Z]/g, "") || "AGNT").slice(0, 4)}`;
-          const inviteLink = `${typeof window !== "undefined" ? window.location.origin : ""}/?invitationCode=${inviteCode}`;
+          // the real site address set in admin (Bonuses & Wager → Invitation link), so
+          // links copied from the Lovable preview still point at the live site
+          const siteBase = ((readAdmin<string>("winzo_admin_site_url") || "").trim().replace(/\/+$/, "")) || (typeof window !== "undefined" ? window.location.origin : "");
+          const inviteLink = `${siteBase}/?invitationCode=${inviteCode}`;
           const copy = (text: string, msg: string) => {
             navigator.clipboard.writeText(text);
             triggerToast(msg);
@@ -4535,7 +4552,8 @@ export function WinzoApp() {
               onInviteLink={() => copy(inviteLink, "Invitation link copied!")}
               onCopyCode={() => copy(inviteCode, "Invitation code copied!")}
               onPartner={() => setPartnerOpen(true)}
-              onSubordinate={() => triggerToast("No subordinate data yet")}
+              onSubordinate={() => setSubOpen(true)}
+              live={agentLive}
               onAgentService={() => setShowSupportModal(true)}
               open={earnOpen}
               setOpen={setEarnOpen}
@@ -4544,6 +4562,7 @@ export function WinzoApp() {
               headAgent={ag?.rank === "head"}
               onSalaryWithdraw={openSalaryWithdraw}
             />
+            {subOpen && <SubordinateData onClose={() => setSubOpen(false)} onToast={triggerToast} />}
             {partnerOpen && (
               <PartnerRewards
                 inviteLink={inviteLink}
