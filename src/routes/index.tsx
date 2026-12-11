@@ -491,31 +491,16 @@ function BrandBanner({ id, title, sub, withdraw }: { id: DepositMethodId; title:
   );
 }
 
-// Simple deposit loader: dark site background, payment logo inside a spinning gradient ring
-function BlackSpinner({ id, text = "Loading" }: { id: DepositMethodId; text?: string }) {
+// Simple deposit loader: dark site background with one spinning circle
+function BlackSpinner(_p: { id?: DepositMethodId; text?: string }) {
   return (
-    <div className="fixed inset-0 z-[80] flex flex-col items-center justify-center" style={{ background: "radial-gradient(circle at 50% 42%, #2A2640 0%, #15131E 65%)" }}>
-      <style>{"@keyframes bkSpin{to{transform:rotate(360deg)}}@keyframes bkDot{0%,80%,100%{opacity:.25}40%{opacity:1}}"}</style>
-      <div className="relative w-24 h-24 flex items-center justify-center">
-        <span
-          className="absolute inset-0 rounded-full"
-          style={{
-            background: "conic-gradient(from 0deg, transparent 0deg, #21D9CC 140deg, #BED921 260deg, transparent 300deg)",
-            WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px))",
-            mask: "radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px))",
-            animation: "bkSpin 1s linear infinite",
-          }}
-        />
-        <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center shadow-lg">
-          <MethodLogo id={id} size={44} />
-        </div>
-      </div>
-      <p className="mt-5 text-[14px] font-bold text-white/90 flex items-center">
-        {text}
-        {[0, 1, 2].map((i) => (
-          <span key={i} style={{ animation: `bkDot 1.2s ${i * 0.2}s infinite` }}>.</span>
-        ))}
-      </p>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center" style={{ background: "#15131E" }}>
+      <style>{"@keyframes bkSpin{to{transform:rotate(360deg)}}"}</style>
+      <span
+        className="w-11 h-11 rounded-full"
+        style={{ border: "4px solid rgba(255,255,255,0.12)", borderTopColor: "#21D9CC", animation: "bkSpin .8s linear infinite" }}
+        aria-label="Loading"
+      />
     </div>
   );
 }
@@ -1006,7 +991,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
           </PvPage>
         )}
 
-        {step === "loading" && <BlackSpinner id={method} text={`Connecting to ${b.name}`} />}
+        {step === "loading" && <BlackSpinner />}
 
         {step === "account" && (
           <>
@@ -1175,7 +1160,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
           </>
         )}
 
-        {step === "submitting" && <BlackSpinner id={method} text="Submitting payment" />}
+        {step === "submitting" && <BlackSpinner />}
 
         {step === "done" && (
           <>
