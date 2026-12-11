@@ -3767,11 +3767,12 @@ export function WinzoApp() {
     (async () => {
       const r = SW.getToken() ? await SW.refreshMe() : { ok: false };
       if (!alive) return;
-      if (r.ok && r.player) {
+            if (r.ok && r.player) {
         const pl = r.player as ServerPlayer;
         const u = { phone: pl.phone, balance: Number(pl.balance) || 0, vip: Number(pl.vip) || 0 };
         setUser(u);
         localStorage.setItem("winzo_user", JSON.stringify(u));
+        if (pl.uid) updateProfile({ uid: pl.uid }) 
       } else {
         SW.setToken("");
         localStorage.removeItem("winzo_user");
@@ -4014,10 +4015,11 @@ export function WinzoApp() {
         onAuth={(u) => {
           saveUser({ phone: u.phone, balance: u.balance, vip: u.vip });
           ensureSeeded();
-          if (u.isNew) {
+                    if (u.isNew) {
             const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
             const r = (n: number, set: string) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
-           updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(Math.floor(10000000000 + Math.random() * 90000000000)) });
+            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(Math.floor(10000000000 + Math.random() * 90000000000)) });
+          } else if (u.uid) {
             updateProfile({ uid: u.uid });
           }
           _setActiveTab("home");
@@ -4508,11 +4510,10 @@ export function WinzoApp() {
         {/* TAB: EARN SECTION (agency / invite & earn)                    */}
         {/* ============================================================== */}
         {activeTab === "earn" && (() => {
-          // invitation code is numbers only: the player's UID
-          const inviteCode = String(profile.uid).replace(/\D/g, "");
-          // the real site address set in admin (Bonuses & Wager → Invitation link), so
-          // links copied from the Lovable preview still point at the live site
-          const siteBase = ((readAdmin<string>("winzo_admin_site_url") || "").trim().replace(/\/+$/, "")) || (typeof window !== "undefined" ? window.location.origin : "");
+                   // invitation code is numbers only: the player's UID
+          const inviteCode = String(SW.getMe()?.uid || profile.uid || "").replace(/\D/g, "");
+          // default directly to the requested domain
+          const siteBase = ((readAdmin<string>("winzo_admin_site_url") || "").trim().replace(/\/+$/, "")) || "https://www.winzovip11.lovable.app";
           const inviteLink = `${siteBase}/#/register?invitationCode=${inviteCode}`;
           const copy = (text: string, msg: string) => {
             navigator.clipboard.writeText(text);
