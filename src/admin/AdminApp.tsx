@@ -67,6 +67,7 @@ import { Switch } from "@/components/ui/switch";
 import "./admin.css";
 import LiveSupportView, { useLiveSupportBadge } from "./LiveSupportView";
 import GamesManager from "./GamesManager";
+import AgencySettings, { AGENCY_KEYS } from "./AgencySettings";
 import {
   type BonusConfig,
   getBonusConfig,
@@ -479,6 +480,7 @@ export default function AdminApp() {
         GIFT_CODES_KEY,
         "winzo_admin_bonus_config",
         GAMES_CONFIG_KEY,
+        ...AGENCY_KEYS,
       ]);
       if (failed.length) {
         setPublishState("error");
@@ -602,6 +604,9 @@ export default function AdminApp() {
         .then(({ data }: any) => {
           if (data && Array.isArray(data)) {
             data.forEach((row: any) => {
+              if (AGENCY_KEYS.includes(row.key) && !localStorage.getItem("winzo_admin_unpublished")) {
+                try { localStorage.setItem(row.key, JSON.stringify(row.value)); } catch {}
+              }
               if (row.key === "winzo_admin_bonus_config" || row.key === GAMES_CONFIG_KEY) {
                 try { localStorage.setItem(row.key, JSON.stringify(row.value)); } catch {}
                 window.dispatchEvent(new Event("winzo-games-config"));
@@ -973,7 +978,12 @@ export default function AdminApp() {
             />
           )}
 
-          {activeSection === "Bonuses & Wager" && <BonusWagerView users={users} />}
+          {activeSection === "Bonuses & Wager" && (
+            <div className="space-y-4">
+              <BonusWagerView users={users} />
+              <AgencySettings onSaved={syncToCloud} />
+            </div>
+          )}
 
           {activeSection === "Live Support" && <LiveSupportView />}
           {activeSection === "Settings" && <SettingsView />}
