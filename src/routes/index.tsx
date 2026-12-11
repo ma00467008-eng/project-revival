@@ -491,6 +491,20 @@ function BrandBanner({ id, title, sub, withdraw }: { id: DepositMethodId; title:
   );
 }
 
+// Simple deposit loader: plain black screen with one spinning circle
+function BlackSpinner() {
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black">
+      <style>{"@keyframes bkSpin{to{transform:rotate(360deg)}}"}</style>
+      <span
+        className="w-12 h-12 rounded-full"
+        style={{ border: "4px solid rgba(255,255,255,0.15)", borderTopColor: "#21D9CC", animation: "bkSpin .8s linear infinite" }}
+        aria-label="Loading"
+      />
+    </div>
+  );
+}
+
 // Animated loader: brand logo, spinning rings, ripple, stage text and striped progress bar
 function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; title: string; stages: string[]; duration: number }) {
   const b = BRAND[id];
@@ -977,17 +991,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
           </PvPage>
         )}
 
-        {step === "loading" && (
-          <>
-            <TopBar title={b.name} onBack={() => setStep("form")} brand />
-            <DepositLoader
-              id={method}
-              duration={loadMs}
-              title={`Connecting to ${b.name}`}
-              stages={["Creating secure session", `Finding a ${b.name} channel`, "Assigning receiving account", "Preparing your order"]}
-            />
-          </>
-        )}
+        {step === "loading" && <BlackSpinner />}
 
         {step === "account" && (
           <>
@@ -1156,17 +1160,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
           </>
         )}
 
-        {step === "submitting" && (
-          <>
-            <TopBar title={b.name} onBack={() => {}} brand />
-            <DepositLoader
-              id={method}
-              duration={10000}
-              title="Submitting your payment"
-              stages={["Uploading screenshot", "Verifying transaction ID", "Matching your order", "Sending for confirmation"]}
-            />
-          </>
-        )}
+        {step === "submitting" && <BlackSpinner />}
 
         {step === "done" && (
           <>
