@@ -17,6 +17,8 @@ import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GA
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
 import AccountMain from "@/components/AccountMain";
+import { PvPage, PvNav, PvBalance, PvIcon, PvEmpty, PvSmartPick, WalletMain, EarnMain, Arrow as PvArrow } from "@/components/PakvipWallet";
+import { PV_IMG } from "@/components/pakvip-assets";
 import type { ServerPlayer } from "@/lib/server-wallet";
 import {
   Volume2,
@@ -788,279 +790,190 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
         style={{ background: "radial-gradient(120% 50% at 50% 0%, #1F2B3D 0%, #15131E 55%)" }}
       >
         {step === "form" && (
-          <>
-            <TopBar title="Deposit" onBack={onClose} />
-            <div className="p-3 space-y-3.5 pb-10 dp-fade">
-              {/* Balance */}
-              <div className="relative overflow-hidden rounded-2xl p-4 shadow-[0_10px_30px_rgba(33,217,204,0.25)]" style={{ background: "linear-gradient(135deg, #21D9CC 0%, #1A9FD6 50%, #6B4DFF 100%)" }}>
-                <div className="pointer-events-none absolute -top-10 -right-8 w-36 h-36 rounded-full bg-white/15" />
-                <div className="pointer-events-none absolute -bottom-12 left-10 w-32 h-32 rounded-full bg-[#FFD54A]/20" />
-                <div className="relative flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-white/90 text-[12px] font-semibold">
-                    <Wallet className="w-4 h-4" /> Total balance
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold text-white">PKR</span>
-                </div>
-                <div className="relative mt-1.5 flex items-center gap-2">
-                  <span className="text-[28px] font-black text-white drop-shadow"><span className="text-base mr-1">Rs</span>{money(balance)}</span>
-                  <button onClick={() => toast("Balance refreshed")} className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center" aria-label="Refresh">
-                    <RefreshCw className="w-3.5 h-3.5 text-white" />
+          <PvPage style={{ minHeight: "100%" }}>
+            <PvNav
+              title="Deposit"
+              onBack={onClose}
+              right="Deposit history"
+              onRight={() => document.getElementById("pv-dep-history")?.scrollIntoView({ behavior: "smooth" })}
+            />
+            <div className="rc">
+              <PvBalance label="Balance" amount={`Rs${money(balance)}`} onRefresh={() => toast("Balance refreshed")} />
+
+              {/* Payment methods (4 columns) */}
+              <div className="tab">
+                {DEPOSIT_METHODS.map((pm) => (
+                  <button key={pm.id} className={pm.id === method ? "on" : ""} onClick={() => setMethod(pm.id)}>
+                    {bonusPct > 0 && (
+                      <div className="gift" style={{ backgroundImage: `url(${PV_IMG.gift})` }}>
+                        <span>+{bonusPct}%</span>
+                      </div>
+                    )}
+                    <div className="top"><MethodLogo id={pm.id} size={34} /></div>
+                    <div className="bot">{pm.label}</div>
                   </button>
-                </div>
-                <div className="relative mt-3 flex gap-2">
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Gift className="w-3 h-3 text-[#FFD54A]" /> {bonusPct}% bonus on every deposit</span>
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Zap className="w-3 h-3 text-[#FFD54A]" /> Fast</span>
-                </div>
+                ))}
               </div>
 
-              {/* Payment methods */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <SectionTitle icon={CreditCard} title="Payment method" color="#3FA2FF" />
-                <div className="grid grid-cols-4 gap-2">
-                  {DEPOSIT_METHODS.map((pm) => {
-                    const active = pm.id === method;
-                    const pb = BRAND[pm.id];
-                    return (
-                      <button
-                        key={pm.id}
-                        onClick={() => setMethod(pm.id)}
-                        className="relative pt-3 pb-2 rounded-xl border flex flex-col items-center gap-1.5 transition active:scale-95"
-                        style={active ? { background: pb.soft, borderColor: pb.main, boxShadow: `0 0 14px ${pb.soft}` } : { backgroundColor: C.card2, borderColor: C.border }}
-                      >
-                        <MethodLogo id={pm.id} size={38} />
-                        <span className={`text-[10px] font-bold leading-tight ${active ? "text-white" : "text-[#9EA2A8]"}`}>{pm.label}</span>
-                        <span className="absolute -top-1.5 -right-1 text-[8px] font-black px-1 rounded bg-gradient-to-r from-[#FF5C5C] to-[#FF9A3C] text-white">+3%</span>
-                        {active && <CheckCircle2 className="absolute top-1 left-1 w-3.5 h-3.5" style={{ color: pb.main }} />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {/* Channel (auto-assigned) */}
+              <PvSmartPick icon={<MethodLogo id={method} size={30} />} channel={`${b.name} · ${isUsdt ? `${USDT_MIN} - ${USDT_MAX.toLocaleString()} USDT` : `${DEPOSIT_MIN} - ${DEPOSIT_MAX / 1000}K`}`} />
 
-              {/* Selected method + smart pick */}
-              <div className="relative overflow-hidden rounded-2xl p-3.5 text-white" style={{ background: b.grad }}>
-                <div className="pointer-events-none absolute -top-10 -right-6 w-28 h-28 rounded-full bg-white/15" />
-                <div className="relative flex items-center gap-3">
-                  <div className="h-12 px-2.5 rounded-xl bg-white flex items-center justify-center shadow" style={{ minWidth: 48 }}>
-                    {b.wide ? <img src={b.wide} alt={b.name} className="h-8 max-w-[96px] object-contain" draggable={false} /> : <MethodLogo id={method} size={34} />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[14px] font-black flex items-center gap-1.5">Smart pick <Sparkles className="w-3.5 h-3.5 text-[#FFE680]" /></div>
-                    <div className="text-[11px] text-white/85">{b.name} channel auto assigned · {isUsdt ? `${USDT_MIN} - ${USDT_MAX.toLocaleString()} USDT` : `Rs ${DEPOSIT_MIN} - ${DEPOSIT_MAX.toLocaleString()}`}</div>
-                  </div>
-                  <CheckCircle2 className="w-6 h-6 text-white" />
+              {/* Deposit amount */}
+              <div className="box">
+                <div className="pm-t">
+                  <PvIcon name="saveWallet" />
+                  {isUsdt ? "Deposit amount (USDT)" : "Deposit amount"}
                 </div>
-              </div>
-
-              {isUsdt ? (
-                <>
-              {/* USDT amount */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <SectionTitle icon={DollarSign} title="Deposit amount (USDT)" color="#26A17B" />
-                <div className="grid grid-cols-3 gap-2">
-                  {USDT_AMOUNTS.map((a) => {
-                    const active = a === usdtAmount;
-                    return (
-                      <button
-                        key={a}
-                        onClick={() => { setUsdtAmount(a); setUsdtCustom(String(a)); }}
-                        className="py-2.5 rounded-xl border flex items-center justify-center gap-1.5 transition active:scale-95"
-                        style={active ? { background: b.grad, borderColor: b.main, boxShadow: `0 4px 14px ${b.main}55` } : { backgroundColor: C.card2, borderColor: `${b.main}40` }}
-                      >
-                        <MethodLogo id={method} size={20} />
-                        <span className="text-[15px] font-black text-white">{a >= 1000 ? `${a / 1000}K` : a}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-3 flex items-center gap-2 px-3 h-12 rounded-xl border-2 transition" style={{ backgroundColor: C.card2, borderColor: usdtValid || !usdtCustom ? `${b.main}66` : "#F2554F" }}>
-                  <MethodLogo id={method} size={24} />
-                  <input
-                    inputMode="decimal"
-                    value={usdtCustom}
-                    onChange={(e) => {
-                      let v = e.target.value.replace(/[^\d.]/g, "");
-                      const parts = v.split(".");
-                      if (parts.length > 2) v = parts[0] + "." + parts.slice(1).join("");
-                      const [i = "", d] = v.split(".");
-                      v = d !== undefined ? `${i.slice(0, 5)}.${d.slice(0, 2)}` : i.slice(0, 5);
-                      setUsdtCustom(v);
-                      setUsdtAmount(Number(v) || 0);
-                    }}
-                    placeholder={`${USDT_MIN} - ${USDT_MAX.toLocaleString()}`}
-                    className="dp-input flex-1 min-w-0 bg-transparent outline-none font-bold text-white placeholder:text-[#6F7380] placeholder:font-normal"
-                  />
-                  <span className="text-[12px] font-black" style={{ color: b.main }}>USDT</span>
-                  {usdtCustom && (
-                    <button onClick={() => { setUsdtCustom(""); setUsdtAmount(0); }} aria-label="Clear">
-                      <X className="w-4 h-4 text-[#6F7380]" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Live conversion */}
-                <div className="mt-3 p-3 rounded-xl border" style={{ background: b.soft, borderColor: `${b.main}40` }}>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-[10.5px] text-[#9EA2A8]">You pay</div>
-                      <div className="flex items-center gap-1.5 text-[16px] font-black text-white"><MethodLogo id={method} size={18} />{usdtValid ? usdtAmount.toLocaleString(undefined, { maximumFractionDigits: 2 }) : 0} USDT</div>
+                {isUsdt ? (
+                  <>
+                    <div className="pm-l">
+                      {USDT_AMOUNTS.map((a) => (
+                        <button key={a} className={a === usdtAmount ? "on" : ""} onClick={() => { setUsdtAmount(a); setUsdtCustom(String(a)); }}>
+                          <div className="amount"><MethodLogo id={method} size={18} />{a >= 1000 ? `${a / 1000}K` : a}</div>
+                        </button>
+                      ))}
                     </div>
-                    <ChevronRight className="w-5 h-5 text-[#9EA2A8]" />
-                    <div className="text-right">
-                      <div className="text-[10.5px] text-[#9EA2A8]">You receive</div>
-                      <div className="text-[16px] font-black text-[#2BD06D]">≈ Rs {usdtValid ? money(usdtPkr) : "0.00"}</div>
+                    <div className="pm-in">
+                      <div className="pl"><MethodLogo id={method} size={22} /></div>
+                      <input
+                        inputMode="decimal"
+                        value={usdtCustom}
+                        onChange={(e) => {
+                          let v = e.target.value.replace(/[^\d.]/g, "");
+                          const parts = v.split(".");
+                          if (parts.length > 2) v = parts[0] + "." + parts.slice(1).join("");
+                          const [i = "", d] = v.split(".");
+                          v = d !== undefined ? `${i.slice(0, 5)}.${d.slice(0, 2)}` : i.slice(0, 5);
+                          setUsdtCustom(v);
+                          setUsdtAmount(Number(v) || 0);
+                        }}
+                        placeholder={`${USDT_MIN} - ${USDT_MAX.toLocaleString()}`}
+                      />
+                      <span className="u">USDT</span>
+                      {usdtCustom && <button className="x" onClick={() => { setUsdtCustom(""); setUsdtAmount(0); }} aria-label="Clear">✕</button>}
                     </div>
-                  </div>
-                  <div className="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[11px]">
-                    <span className="flex items-center gap-1.5 text-[#C9CDD3]">
-                      <span className="w-1.5 h-1.5 rounded-full" style={{ background: rate ? "#2BD06D" : "#FFB300", animation: "dpPulse 1.2s infinite" }} />
-                      1 USDT ≈ Rs {liveRate.toFixed(2)}
-                    </span>
-                    <button onClick={loadRate} className="flex items-center gap-1 text-[#9EA2A8]">
-                      {rate ? `Live · ${rateAt}` : "Estimated rate"} <RefreshCw className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-                {!usdtValid && usdtCustom && <p className="mt-2 text-[11px] text-[#F2554F]">Enter an amount between {USDT_MIN} and {USDT_MAX.toLocaleString()} USDT</p>}
-                <button
-                  onClick={startDeposit}
-                  disabled={!usdtValid}
-                  className="relative overflow-hidden mt-3.5 w-full py-3.5 rounded-full text-[15px] font-black text-white shadow-lg active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none"
-                  style={{ background: b.grad }}
-                >
-                  <span className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-white/50 to-transparent" style={{ animation: "dpShimmer 2.2s ease-in-out infinite" }} />
-                  <span className="relative">Deposit {usdtValid ? `${usdtAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT` : ""}</span>
-                </button>
-              </div>
-
-                </>
-              ) : (
-                <>
-              {/* Amount */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <SectionTitle icon={DollarSign} title="Deposit amount" color="#FFB300" />
-                <div className="grid grid-cols-3 gap-2">
-                  {DEPOSIT_AMOUNTS.map((a) => {
-                    const active = a === amount;
-                    const bonus = Math.round(a * DEPOSIT_BONUS) + firstBonus(a);
-                    return (
-                      <button
-                        key={a}
-                        onClick={() => { setAmount(a); setCustom(String(a)); }}
-                        className="relative pt-1.5 pb-2 rounded-xl border transition active:scale-95"
-                        style={active ? { backgroundColor: "rgba(33,217,204,0.12)", borderColor: "#21D9CC" } : { backgroundColor: C.card2, borderColor: C.border }}
-                      >
-                        {bonus > 0 && (
-                          <div className="flex items-center justify-center gap-0.5 text-[10px] font-bold text-[#FFB300]">
-                            <Gift className="w-3 h-3" /> +{bonus}
-                          </div>
-                        )}
-                        <div className={`text-[15px] font-black ${active ? "text-[#21D9CC]" : "text-white"}`}>
-                          <span className="text-[10px] mr-0.5">Rs</span>{a >= 1000 ? `${a / 1000}K` : a}
+                    {!usdtValid && usdtCustom && <p className="pm-err">Enter an amount between {USDT_MIN} and {USDT_MAX.toLocaleString()} USDT</p>}
+                    <div className="rd">
+                      <div className="rd-h">
+                        <span className="tg">Actual credit</span>
+                        <span className="v">≈ Rs{usdtValid ? money(usdtPkr) : "0.00"}</span>
+                      </div>
+                      <div className="rd-b">
+                        <div className="rd-r"><span className="lb">You pay</span><span className="tk" /><span className="v">{usdtValid ? usdtAmount.toLocaleString(undefined, { maximumFractionDigits: 2 }) : 0} USDT</span></div>
+                        <div className="rd-r">
+                          <span className="lb rw">Rate {rate ? `· Live ${rateAt}` : "· Estimated"}</span><span className="tk" />
+                          <button className="v rw" style={{ background: "none", border: "none", padding: 0 }} onClick={loadRate}>1 USDT ≈ Rs{liveRate.toFixed(2)}</button>
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-3 flex items-center gap-2 px-3 h-12 rounded-xl border-2 transition" style={{ backgroundColor: C.card2, borderColor: valid || !custom ? "rgba(33,217,204,0.35)" : "#F2554F" }}>
-                  <span className="text-[15px] font-black text-[#21D9CC]">Rs</span>
-                  <input
-                    inputMode="numeric"
-                    value={custom}
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/\D/g, "").slice(0, 6);
-                      setCustom(v);
-                      setAmount(Number(v) || 0);
-                    }}
-                    placeholder={`${DEPOSIT_MIN} - ${DEPOSIT_MAX.toLocaleString()}`}
-                    className="dp-input flex-1 min-w-0 bg-transparent outline-none font-bold text-white placeholder:text-[#6F7380] placeholder:font-normal"
-                  />
-                  {custom && (
-                    <button onClick={() => { setCustom(""); setAmount(0); }} aria-label="Clear">
-                      <X className="w-4 h-4 text-[#6F7380]" />
-                    </button>
-                  )}
-                </div>
-                <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                  <div className="py-2 rounded-lg bg-[#3FA2FF]/10"><div className="text-[10px] text-[#9EA2A8]">Amount</div><div className="text-[12px] font-black text-[#3FA2FF]">Rs {valid ? amount.toLocaleString() : 0}</div></div>
-                  <div className="py-2 rounded-lg bg-[#FF5C5C]/10"><div className="text-[10px] text-[#9EA2A8]">Bonus {bonusPct}%{isFirstDeposit ? " + 1st" : ""}</div><div className="text-[12px] font-black text-[#FF6B6B]">+Rs {valid ? money(amount * DEPOSIT_BONUS + firstBonus(amount)) : "0.00"}</div></div>
-                  <div className="py-2 rounded-lg bg-[#2BD06D]/10"><div className="text-[10px] text-[#9EA2A8]">You get</div><div className="text-[12px] font-black text-[#2BD06D]">Rs {valid ? money(amount * (1 + DEPOSIT_BONUS) + firstBonus(amount)) : "0.00"}</div></div>
-                </div>
-                {!valid && custom && <p className="mt-2 text-[11px] text-[#F2554F]">Enter an amount between Rs {DEPOSIT_MIN} and Rs {DEPOSIT_MAX.toLocaleString()}</p>}
-                <button
-                  onClick={startDeposit}
-                  disabled={!valid}
-                  className="relative overflow-hidden mt-3.5 w-full py-3.5 rounded-full text-[15px] font-black text-[#15131E] shadow-[0_8px_22px_rgba(33,217,204,0.35)] active:scale-[0.98] transition disabled:opacity-40 disabled:shadow-none"
-                  style={{ background: C.grad }}
-                >
-                  <span className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-white/50 to-transparent" style={{ animation: "dpShimmer 2.2s ease-in-out infinite" }} />
-                  <span className="relative">Deposit {valid ? `Rs ${amount.toLocaleString()}` : ""}</span>
-                </button>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="pm-l">
+                      {DEPOSIT_AMOUNTS.map((a) => {
+                        const bonus = Math.round(a * DEPOSIT_BONUS) + firstBonus(a);
+                        return (
+                          <button key={a} className={a === amount ? "on" : ""} onClick={() => { setAmount(a); setCustom(String(a)); }}>
+                            <div className="amount"><span>Rs</span>{a >= 1000 ? `${a / 1000}K` : a}</div>
+                            {bonus > 0 && <div className="gift">Bonus <b>+ Rs{bonus}</b></div>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="pm-in">
+                      <div className="pl">Rs</div>
+                      <input
+                        inputMode="numeric"
+                        value={custom}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+                          setCustom(v);
+                          setAmount(Number(v) || 0);
+                        }}
+                        placeholder={`${DEPOSIT_MIN} - ${DEPOSIT_MAX.toLocaleString()}`}
+                      />
+                      {custom && <button className="x" onClick={() => { setCustom(""); setAmount(0); }} aria-label="Clear">✕</button>}
+                    </div>
+                    {!valid && custom && <p className="pm-err">Enter an amount between Rs{DEPOSIT_MIN} and Rs{DEPOSIT_MAX.toLocaleString()}</p>}
+                    {valid && (
+                      <div className="rd">
+                        <div className="rd-h">
+                          <span className="tg">Actual credit</span>
+                          <span className="v">Rs{money(amount * (1 + DEPOSIT_BONUS) + firstBonus(amount))}</span>
+                        </div>
+                        <div className="rd-b">
+                          <div className="rd-r"><span className="lb">You pay</span><span className="tk" /><span className="v">Rs{money(amount)}</span></div>
+                          <div className="rd-r"><span className="lb rw">Bonus {bonusPct}%{isFirstDeposit ? " + 1st deposit" : ""}</span><span className="tk" /><span className="v rw">+Rs{money(amount * DEPOSIT_BONUS + firstBonus(amount))}</span></div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
-                </>
-              )}
-
-              {/* How to pay */}
-              <StepsCard />
-
-              {/* Instructions */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <SectionTitle icon={Info} title="Recharge instructions" color="#FF6B6B" />
-                <div className="grid grid-cols-2 gap-2">
+              {/* Recharge instructions */}
+              <div className="intro">
+                <div className="intro-t">
+                  <PvIcon name="shuoming" />
+                  Recharge instructions
+                </div>
+                <div className="intro-l">
                   {(isUsdt ? USDT_RULES : DEPOSIT_RULES).map((r) => (
-                    <div key={r.title} className="p-2.5 rounded-xl border-l-[3px]" style={{ background: `${r.color}12`, borderColor: r.color }}>
-                      <div className="text-[11.5px] font-black" style={{ color: r.color }}>{r.title}</div>
-                      <div className="mt-1 text-[10.5px] leading-snug text-[#B4B8BF]">{r.text}</div>
-                    </div>
+                    <p key={r.title}><span>{r.title}:</span> {r.text}</p>
+                  ))}
+                  {PAY_STEPS[method].map((t, i) => (
+                    <p key={t}>Step {i + 1}: {t}</p>
                   ))}
                 </div>
               </div>
 
-              {/* History */}
-              <div>
-                <div className="px-0.5"><SectionTitle icon={History} title="Deposit history" color="#A06BFF" /></div>
+              {/* Deposit history */}
+              <div className="rec" id="pv-dep-history">
+                <div className="rec-t">
+                  <PvIcon name="historyHead" />
+                  <span>Deposit history</span>
+                </div>
                 {orders.length === 0 ? (
-                  <div className="py-10 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                    <Receipt className="w-9 h-9 mx-auto text-[#A06BFF]/50" />
-                    <div className="mt-2 text-[12px] text-[#6F7380]">No deposit records yet</div>
-                  </div>
+                  <PvEmpty />
                 ) : (
-                  <div className="space-y-2.5">
-                    {orders.map((o) => {
-                      const ob = BRAND[o.method];
-                      return (
-                        <div key={o.orderNo} className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                          <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: ob.grad }} />
-                          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
-                            <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: ob.grad }}>Deposit</span>
-                            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(o.status), background: `${statusColor(o.status)}1F` }}>
-                              <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(o.status), animation: o.status === "Processing" ? "dpPulse 1s infinite" : undefined }} />
-                              {o.status}
-                            </span>
-                          </div>
-                          <div className="pt-2.5 space-y-2 text-[12px]">
-                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Order amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
-                            <div className="flex justify-between items-center">
-                              <span className="text-[#9EA2A8]">Type</span>
-                              <span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={o.method} size={18} />{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span>
-                            </div>
-                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
-                            <div className="flex justify-between items-center">
-                              <span className="text-[#9EA2A8]">Order number</span>
-                              <button onClick={() => copy(o.orderNo, "Order number copied")} className="flex items-center gap-1 text-white font-mono text-[11px]">
-                                {o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  orders.map((o) => (
+                    <div className="rec-i" key={o.orderNo}>
+                      <div className="rec-h">
+                        <span className="tg">Deposit</span>
+                        <span className={o.status === "Completed" ? "ok" : o.status === "Rejected" ? "no" : "pd"}>{o.status === "Processing" ? "To Be Paid" : o.status}</span>
+                      </div>
+                      <div className="rec-r money"><span>Balance</span><span>Rs{money(o.amount)}</span></div>
+                      <div className="rec-r"><span>Type</span><span>{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span></div>
+                      <div className="rec-r"><span>Time</span><span>{o.time}</span></div>
+                      <div className="rec-r">
+                        <span>Order number</span>
+                        <button onClick={() => copy(o.orderNo, "Order number copied")}>{o.orderNo}<PvIcon name="copy" /></button>
+                      </div>
+                    </div>
+                  ))
                 )}
               </div>
             </div>
-          </>
+
+            {/* Fixed bottom bar */}
+            <div className="fx">
+              <div className="fx-b">
+                <div className="fx-i">
+                  <p>Recharge method: {b.name}</p>
+                  <h2>Channel: Smart pick</h2>
+                </div>
+                {isUsdt ? (
+                  <button className={`fx-btn ${usdtValid ? "on" : ""}`} onClick={startDeposit}>
+                    Deposit {usdtValid ? `${usdtAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT` : ""}
+                  </button>
+                ) : (
+                  <button className={`fx-btn ${valid ? "on" : ""}`} onClick={startDeposit}>
+                    Deposit {valid ? `Rs${money(amount)}` : ""}
+                  </button>
+                )}
+              </div>
+            </div>
+          </PvPage>
         )}
 
         {step === "loading" && (
@@ -1482,189 +1395,122 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
         className="relative w-full max-w-md h-full overflow-y-auto overflow-x-hidden flex flex-col md:border-x md:border-white/10"
         style={{ background: "radial-gradient(120% 50% at 50% 0%, #1F2B3D 0%, #15131E 55%)" }}
       >
-        {screen === "main" && (
-          <>
-            <TopBar title="Withdraw" onBack={onClose} />
-            <div className="p-3 space-y-3.5 pb-10 dp-fade">
-              {/* Balance */}
-              <div className="relative overflow-hidden rounded-2xl p-4 shadow-[0_10px_30px_rgba(91,120,255,0.25)]" style={{ background: "linear-gradient(135deg, #5BB8FF 0%, #2771E0 50%, #6B4DFF 100%)" }}>
-                <div className="pointer-events-none absolute -top-10 -right-8 w-36 h-36 rounded-full bg-white/15" />
-                <div className="pointer-events-none absolute -bottom-12 left-10 w-32 h-32 rounded-full bg-[#21D9CC]/20" />
-                <div className="relative flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-white/90 text-[12px] font-semibold"><Wallet className="w-4 h-4" /> Available balance</div>
-                  <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold text-white">PKR</span>
-                </div>
-                <div className="relative mt-1.5 flex items-center gap-2">
-                  <span className="text-[28px] font-black text-white drop-shadow"><span className="text-base mr-1">Rs</span>{money(balance)}</span>
-                  <button onClick={() => toast("Balance refreshed")} className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center" aria-label="Refresh">
-                    <RefreshCw className="w-3.5 h-3.5 text-white" />
-                  </button>
-                </div>
-                <div className="relative mt-3 flex gap-2">
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><ShieldCheck className="w-3 h-3 text-[#7CFFB2]" /> Secure payout</span>
-                  <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/20 text-[10.5px] font-bold text-white"><Clock className="w-3 h-3 text-[#FFD54A]" /> 24/7</span>
-                </div>
-              </div>
+        {screen === "main" && (() => {
+          const amtOk = amount >= WITHDRAW_MIN && amount <= WITHDRAW_MAX && amount <= balance;
+          const canSubmit = !!bound && amtOk && wagerLeft <= 0 && remainingToday > 0;
+          return (
+          <PvPage style={{ minHeight: "100%" }}>
+            <PvNav
+              title="Withdraw"
+              onBack={onClose}
+              right="Withdrawal history"
+              onRight={() => document.getElementById("pv-wd-history")?.scrollIntoView({ behavior: "smooth" })}
+            />
+            <div className="wd">
+              <PvBalance label="Available balance" amount={`Rs${money(balance)}`} onRefresh={() => toast("Balance refreshed")} />
 
-              {/* Betting requirement (wager) */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: wagerLeft > 0 ? "rgba(255,179,0,0.45)" : "rgba(23,177,94,0.4)" }}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-[13px] font-black text-white"><Zap className="w-4 h-4" style={{ color: wagerLeft > 0 ? "#FFB300" : "#17B15E" }} /> Betting requirement</div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: wagerLeft > 0 ? "rgba(255,179,0,0.15)" : "rgba(23,177,94,0.15)", color: wagerLeft > 0 ? "#FFB300" : "#17B15E" }}>{wagerLeft > 0 ? "In progress" : "Completed"}</span>
-                </div>
-                <div className="mt-2.5 h-2 rounded-full bg-black/30 overflow-hidden">
-                  <div className="h-full rounded-full transition-all" style={{ width: `${wagerPct}%`, background: wagerLeft > 0 ? "linear-gradient(90deg,#FFB300,#FF6B6B)" : "linear-gradient(90deg,#17B15E,#21D9CC)" }} />
-                </div>
-                <div className="mt-2 grid grid-cols-3 gap-2 text-center text-[11px]">
-                  <div><div className="text-[#9EA2A8]">Required</div><div className="font-black text-white">Rs {money(wagerInfo.required)}</div></div>
-                  <div><div className="text-[#9EA2A8]">Bet so far</div><div className="font-black text-[#3FA2FF]">Rs {money(wagerInfo.done)}</div></div>
-                  <div><div className="text-[#9EA2A8]">Remaining</div><div className="font-black" style={{ color: wagerLeft > 0 ? "#FFB300" : "#17B15E" }}>Rs {money(wagerLeft)}</div></div>
-                </div>
-                {wagerLeft > 0 && <p className="mt-2 text-[10.5px] text-[#9EA2A8]">Bet Rs {money(wagerLeft)} more to unlock withdrawals.</p>}
-                {wagerLeft > 0 && wagerInfo.log[0]?.reason && <p className="mt-1 text-[10.5px] text-[#FFB300]">Latest: {wagerInfo.log[0].source} · {wagerInfo.log[0].reason}</p>}
-              </div>
-
-              {/* Methods */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <SectionTitle icon={CreditCard} title="Withdrawal method" color="#3FA2FF" />
-                <div className="grid grid-cols-3 gap-2">
-                  {WITHDRAW_METHODS.map((w) => {
-                    const active = w.id === method;
-                    const wb = BRAND[w.logo];
-                    return (
-                      <button
-                        key={w.id}
-                        onClick={() => pickMethod(w.id)}
-                        className="relative pt-3 pb-2 rounded-xl border flex flex-col items-center gap-1.5 transition"
-                        style={active ? { background: wb.soft, borderColor: wb.main, boxShadow: `0 0 14px ${wb.soft}` } : { backgroundColor: C.card2, borderColor: C.border }}
-                      >
-                        <MethodLogo id={w.logo} size={40} />
-                        <span className={`text-[11px] font-bold ${active ? "text-white" : "text-[#9EA2A8]"}`}>{w.label}</span>
-                        {active && <CheckCircle2 className="absolute top-1 left-1 w-3.5 h-3.5" style={{ color: wb.main }} />}
-                      </button>
-                    );
-                  })}
-                </div>
+              {/* Withdrawal types */}
+              <div className="way">
+                {WITHDRAW_METHODS.map((w) => {
+                  const locked = w.id === "usdt" && !USDT_WITHDRAW_ENABLED;
+                  return (
+                    <button key={w.id} className={`${w.id === method ? "on" : ""} ${locked ? "lock" : ""}`} onClick={() => (locked ? toast("USDT withdrawals are coming soon") : pickMethod(w.id))}>
+                      <div><MethodLogo id={w.logo} size={36} /></div>
+                      <span>{w.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Bound account */}
               {bound ? (
-                <div className="relative overflow-hidden rounded-2xl p-4 text-white" style={{ background: b.grad }}>
-                  <div className="pointer-events-none absolute -top-10 -right-6 w-32 h-32 rounded-full bg-white/15" />
-                  <div className="relative flex items-center gap-3">
-                    <div className="h-12 px-2.5 rounded-xl bg-white flex items-center justify-center shadow" style={{ minWidth: 48 }}>
-                      {b.wide ? <img src={b.wide} alt={b.name} className="h-8 max-w-[96px] object-contain" draggable={false} /> : <MethodLogo id={pm.logo} size={34} />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[11px] text-white/85">{bound.bank}</div>
-                      <div className="text-[17px] font-black tracking-wider">{mask(bound.account)}</div>
-                      <div className="text-[11.5px] text-white/90 truncate">{bound.name}</div>
-                    </div>
-                    <span className="px-2 py-1 rounded-full bg-black/20 text-[10px] font-bold flex items-center gap-1"><Lock className="w-3 h-3" /> Bound</span>
-                  </div>
-                </div>
+                <button className="acc" onClick={() => toast(`${bound.bank} account is bound. Contact customer service to change it.`)}>
+                  <div className="t" style={{ backgroundImage: `url(${PV_IMG.card})` }}>{bound.bank}</div>
+                  <div className="n">{mask(bound.account)} · {bound.name}</div>
+                  <PvArrow className="ra" />
+                </button>
               ) : (
-                <button onClick={openBind} className="w-full p-5 rounded-2xl border-2 border-dashed flex flex-col items-center gap-2 active:scale-[0.99] transition" style={{ borderColor: `${b.main}88`, background: b.soft }}>
-                  <span className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg" style={{ background: b.grad, animation: "dpPulse 1.8s ease-in-out infinite" }}>
-                    <span className="text-white text-[28px] font-black leading-none">+</span>
-                  </span>
-                  <span className="text-[13px] font-black text-white">Add a {pm.label} account</span>
-                  <span className="text-[11px] text-[#9EA2A8]">Bind your account to start withdrawing</span>
+                <button className="acc add" style={{ backgroundImage: `url(${PV_IMG.add})` }} onClick={openBind}>
+                  Add {pm.label}
                 </button>
               )}
 
               {/* Amount */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <SectionTitle icon={DollarSign} title="Withdrawal amount" color="#FFB300" />
-                <div className="flex items-center gap-2 px-3 h-12 rounded-xl border-2 transition" style={{ backgroundColor: C.card2, borderColor: !amountStr || (amount >= WITHDRAW_MIN && amount <= WITHDRAW_MAX && amount <= balance) ? `${b.main}66` : "#F2554F" }}>
-                  <span className="text-[15px] font-black" style={{ color: accentText }}>Rs</span>
+              <div className="wc">
+                <div className="wc-in">
+                  <span className="pl">Rs</span>
                   <input
                     inputMode="numeric"
                     value={amountStr}
                     onChange={(e) => setAmountStr(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="Please enter the amount"
-                    className="dp-input flex-1 min-w-0 bg-transparent outline-none font-bold text-white placeholder:text-[#6F7380] placeholder:font-normal"
                   />
-                  {amountStr && (
-                    <button onClick={() => setAmountStr("")} aria-label="Clear"><X className="w-4 h-4 text-[#6F7380]" /></button>
-                  )}
                 </div>
-                <div className="mt-3 space-y-2 text-[12px]">
-                  <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#3FA2FF]/10">
-                    <span className="text-[#9EA2A8]">Withdrawable balance <b className="text-[#3FA2FF]">Rs {money(balance)}</b></span>
-                    <button onClick={() => setAmountStr(String(Math.min(WITHDRAW_MAX, Math.floor(balance))))} className="px-3 py-1 rounded-full text-[11px] font-black text-white" style={{ background: b.grad }}>All</button>
-                  </div>
-                  <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#2BD06D]/10">
-                    <span className="text-[#9EA2A8]">Withdrawal amount received</span>
-                    <b className="text-[#2BD06D]">Rs {money(amount >= WITHDRAW_MIN && amount <= WITHDRAW_MAX ? amount : 0)}</b>
+                <div className="wc-cw">
+                  <div>Withdrawable balance <span>Rs{money(balance)}</span></div>
+                  <button onClick={() => setAmountStr(String(Math.min(WITHDRAW_MAX, Math.floor(balance))))}>All</button>
+                </div>
+                <div className="wc-am">
+                  <span>Withdrawal amount received</span>
+                  <span className="num">Rs{money(amount >= WITHDRAW_MIN && amount <= WITHDRAW_MAX ? amount : 0)}</span>
+                </div>
+                <div className="wc-btn">
+                  <button className={canSubmit ? "on" : ""} onClick={submitWithdraw}>Withdraw</button>
+                </div>
+                <div className="intro">
+                  <div className="intro-l">
+                    <p>Need to bet <span>Rs{money(wagerLeft)}</span> to be able to withdraw</p>
+                    <p>Withdraw time <span>00:00-23:59</span></p>
+                    <p>Inday Remaining Withdrawal Times <span>{remainingToday}</span></p>
+                    <p>Withdrawal amount range <span>Rs{money(WITHDRAW_MIN)}-Rs{money(WITHDRAW_MAX)}</span></p>
+                    <p>After a successful request, funds usually arrive within <span>5 minutes to 2 hours</span></p>
+                    <p>Please confirm your beneficiary account details before withdrawing. If the details are wrong, the company is not responsible for the loss</p>
+                    <p>If your beneficiary details are wrong, please contact customer service to change them</p>
                   </div>
                 </div>
-                <button
-                  onClick={submitWithdraw}
-                  className="relative overflow-hidden mt-3.5 w-full py-3.5 rounded-full text-[15px] font-black text-white shadow-lg active:scale-[0.98] transition"
-                  style={{ background: b.grad }}
-                >
-                  <span className="absolute inset-y-0 w-1/4 bg-gradient-to-r from-transparent via-white/50 to-transparent" style={{ animation: "dpShimmer 2.2s ease-in-out infinite" }} />
-                  <span className="relative">Withdraw</span>
-                </button>
               </div>
 
-              {/* Instructions */}
-              <div className="p-3.5 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <SectionTitle icon={Info} title="Withdrawal instructions" color="#FF6B6B" />
-                <ul className="space-y-2">
-                  {rules.map((r, i) => (
-                    <li key={i} className="flex gap-2.5 p-2.5 rounded-xl border-l-[3px] text-[11.5px] leading-relaxed text-[#C9CDD3]" style={{ background: `${r.color}10`, borderColor: r.color }}>
-                      <span>{r.text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* History */}
-              <div>
-                <div className="px-0.5"><SectionTitle icon={History} title="Withdrawal history" color="#A06BFF" /></div>
-                {orders.length === 0 ? (
-                  <div className="py-10 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                    <Receipt className="w-9 h-9 mx-auto text-[#A06BFF]/50" />
-                    <div className="mt-2 text-[12px] text-[#6F7380]">No withdrawal records yet</div>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {orders.map((o) => {
-                      const ow = WITHDRAW_METHODS.find((x) => x.id === o.method)!;
-                      const ob = BRAND[ow.logo];
+              {/* Withdrawal history */}
+              <div className="wh" id="pv-wd-history">
+                <div className="wh-h">
+                  <PvIcon name="historyHead" />
+                  <h1>Withdrawal history</h1>
+                </div>
+                <div className="wh-c">
+                  {orders.length === 0 ? (
+                    <PvEmpty />
+                  ) : (
+                    orders.map((o) => {
+                      const ow = WITHDRAW_METHODS.find((x) => x.id === o.method);
                       return (
-                        <div key={o.orderNo} className="relative overflow-hidden p-3.5 pl-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                          <span className="absolute left-0 top-0 bottom-0 w-1" style={{ background: ob.grad }} />
-                          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
-                            <span className="px-3 py-1 rounded-lg text-[12px] font-bold text-white" style={{ background: ob.grad }}>Withdraw</span>
-                            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold" style={{ color: statusColor(o.status), background: `${statusColor(o.status)}1F` }}>
-                              <span className="w-1.5 h-1.5 rounded-full" style={{ background: statusColor(o.status), animation: o.status === "Processing" ? "dpPulse 1s infinite" : undefined }} />
-                              {o.status}
-                            </span>
+                        <div className="wh-i" key={o.orderNo}>
+                          <div className="wh-ih">
+                            <span>Withdraw</span>
+                            <span className={o.status === "Completed" ? "g" : o.status === "Processing" ? "r" : ""}>{o.status}</span>
                           </div>
-                          <div className="pt-2.5 space-y-2 text-[12px]">
-                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(o.amount)}</span></div>
-                            <div className="flex justify-between items-center"><span className="text-[#9EA2A8]">Type</span><span className="flex items-center gap-1.5 text-white font-semibold"><MethodLogo id={ow.logo} size={18} />{ow.label}</span></div>
-                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Account</span><span className="text-white font-mono">{mask(o.account)}</span></div>
-                            <div className="flex justify-between"><span className="text-[#9EA2A8]">Time</span><span className="text-white">{o.time}</span></div>
-                            <div className="flex justify-between items-center">
-                              <span className="text-[#9EA2A8]">Order number</span>
-                              <button onClick={() => { navigator.clipboard.writeText(o.orderNo); toast("Order number copied"); }} className="flex items-center gap-1 text-white font-mono text-[11px]">
-                                {o.orderNo}<Copy className="w-3 h-3 text-[#9EA2A8]" />
-                              </button>
+                          <div className="wh-ib">
+                            <div><span>Balance</span><span>Rs{money(o.amount)}</span></div>
+                            <div><span>Type</span><span>{ow?.label ?? o.method}</span></div>
+                            <div><span>Account</span><span>{mask(o.account)}</span></div>
+                            <div><span>Time</span><span>{o.time}</span></div>
+                            <div>
+                              <span>Order number</span>
+                              <span>{o.orderNo}</span>
+                              <span onClick={() => { navigator.clipboard.writeText(o.orderNo); toast("Order number copied"); }} style={{ padding: 0, margin: 0 }}>
+                                <PvIcon name="copy" />
+                              </span>
                             </div>
                           </div>
                         </div>
                       );
-                    })}
-                  </div>
-                )}
+                    })
+                  )}
+                </div>
               </div>
             </div>
-          </>
-        )}
+          </PvPage>
+          );
+        })()}
 
         {screen === "bind" && (
           <>
@@ -4676,90 +4522,33 @@ export function WinzoApp() {
             { key: "rebate", label: "Rebate ratio", icon: Percent, color: "#B17CFF", action: () => setEarnOpen(earnOpen === "rebate" ? null : "rebate"), expandable: true },
           ];
           return (
-          <div className="pb-4 animate-in fade-in duration-200">
-            {/* 1. Commission header: slide 1 = yesterday's commission, slide 2 = total + this week (swipe left/right) */}
-            <div
-              className="relative overflow-hidden rounded-3xl pb-16 bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)] select-none"
-              onTouchStart={(e) => { earnTouchX.current = e.touches[0]?.clientX ?? null; }}
-              onTouchEnd={(e) => {
-                const x0 = earnTouchX.current; earnTouchX.current = null;
-                const x1 = e.changedTouches[0]?.clientX;
-                if (x0 == null || x1 == null || Math.abs(x1 - x0) < 30) return;
-                setEarnSlide(x1 < x0 ? 1 : 0);
-              }}
-            >
-              <div className="pointer-events-none absolute -top-12 -left-10 w-40 h-40 rounded-full bg-white/10" />
-              <div className="pointer-events-none absolute -bottom-14 -right-10 w-44 h-44 rounded-full bg-[#BED921]/15" />
-              <div className="relative flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${earnSlide * 100}%)` }}>
-                <div className="w-full shrink-0 px-4 pt-5 text-center">
-                  <div className="text-[34px] leading-none font-black text-white drop-shadow-sm">
-                    <span className="text-lg mr-1 opacity-90">Rs</span>{rs(ag?.yesterday_commission ?? 0)}
-                  </div>
-                  <div className="mt-2 inline-block px-4 py-1 rounded-full bg-black/20 text-[12px] font-semibold text-white">
-                    Yesterday's total commission
-                  </div>
-                  <p className="mt-2 text-[11px] text-white/80">0.30% of your team's total bets · added at 12:00 AM</p>
-                </div>
-                <div className="w-full shrink-0 px-4 pt-5">
-                  <div className="grid grid-cols-2 items-center">
-                    <div className="text-center border-r border-white/20">
-                      <div className="text-[24px] leading-none font-black text-white drop-shadow-sm"><span className="text-sm mr-0.5 opacity-90">Rs</span>{rs(ag?.total_commission ?? 0)}</div>
-                      <div className="mt-2 inline-block px-3 py-0.5 rounded-full bg-black/20 text-[11px] font-semibold text-white">Total commission</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-[24px] leading-none font-black text-white drop-shadow-sm"><span className="text-sm mr-0.5 opacity-90">Rs</span>{rs(ag?.week_commission ?? 0)}</div>
-                      <div className="mt-2 inline-block px-3 py-0.5 rounded-full bg-black/20 text-[11px] font-semibold text-white">This week</div>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-center text-[11px] text-white/80">Yesterday your team bet Rs {rs(ys.team_bet)}</p>
-                </div>
-              </div>
-              <div className="absolute bottom-[52px] inset-x-0 flex justify-center gap-1.5">
-                {[0, 1].map((k) => (
-                  <button key={k} onClick={() => setEarnSlide(k)} className={`h-1.5 rounded-full transition-all ${earnSlide === k ? "w-4 bg-white" : "w-1.5 bg-white/50"}`} />
-                ))}
-              </div>
-            </div>
-
-            {/* 2. Direct vs Team subordinates */}
-            <div
-              className="relative -mt-11 mx-2 rounded-2xl border overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
-              style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
-            >
-              <div className="grid grid-cols-2">
-                {[
-                  { title: "Direct subordinates", icon: UserPlus, grad: "from-[#21D9CC] to-[#0E9E94]" },
-                  { title: "Team subordinates", icon: Users, grad: "from-[#FFC94A] to-[#F08C00]" },
-                ].map((col, ci) => (
-                  <div key={col.title} className={ci === 0 ? "border-r border-white/[0.06]" : ""}>
-                    <div className={`flex items-center justify-center gap-1.5 py-2.5 bg-gradient-to-r ${col.grad}`}>
-                      <col.icon className="w-4 h-4 text-white" strokeWidth={2.4} />
-                      <span className="text-[12px] font-bold text-white">{col.title}</span>
-                    </div>
-                    <div className="px-2 py-1">
-                      {subStatsFor(ci === 0 ? ys.direct : ys.team).map((s, i) => (
-                        <div key={s.label} className={`py-2 text-center ${i > 0 ? "border-t border-white/[0.05]" : ""}`}>
-                          <div className="text-[16px] font-black" style={{ color: s.color }}>{s.value}</div>
-                          <div className="text-[10px] text-[#9EA2A8] leading-tight mt-0.5 px-1">{s.label}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-1.5 px-2 text-[10.5px] text-center text-[#6F7380]">Yesterday's data{ag?.day ? ` (${ag.day})` : ""} · updates every night at 12:00 AM</div>
-
-            {/* Salary wallet: can be withdrawn, can't be used in games */}
-            <div className="mt-3 p-3.5 rounded-2xl border flex items-center justify-between gap-3" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <div>
-                <div className="text-[11px] text-[#9EA2A8]">Salary wallet {ag?.rank === "head" ? "· Head agent" : ""}</div>
-                <div className="text-[20px] font-black text-[#FFB300]"><span className="text-xs mr-0.5">Rs</span>{rs(ag?.salary_balance ?? 0)}</div>
-                <div className="text-[10px] text-[#6F7380]">Withdraw only · can't be used in games</div>
-              </div>
-              <button onClick={openSalaryWithdraw} className="px-4 py-2 rounded-full text-[12px] font-black text-[#15131E] active:scale-95 transition" style={{ background: THEME.gradient }}>Withdraw</button>
-            </div>
+          <div className="animate-in fade-in duration-200">
+            <EarnMain
+              money={(n) => `Rs${rs(n)}`}
+              yesterdayCommission={ag?.yesterday_commission ?? 0}
+              totalCommission={ag?.total_commission ?? 0}
+              weekCommission={ag?.week_commission ?? 0}
+              teamBetYesterday={ys.team_bet}
+              direct={ys.direct}
+              team={ys.team}
+              directMembers={ys.direct.members}
+              teamMembers={ys.team.members}
+              day={ag?.day}
+              slide={earnSlide}
+              setSlide={setEarnSlide}
+              inviteCode={inviteCode}
+              onInviteLink={() => copy(inviteLink, "Invitation link copied!")}
+              onCopyCode={() => copy(inviteCode, "Invitation code copied!")}
+              onPartner={() => triggerToast("Partner rewards coming soon")}
+              onSubordinate={() => triggerToast("No subordinate data yet")}
+              onAgentService={() => setShowSupportModal(true)}
+              open={earnOpen}
+              setOpen={setEarnOpen}
+              history={ag?.history ?? []}
+              salaryBalance={ag?.salary_balance ?? 0}
+              headAgent={ag?.rank === "head"}
+              onSalaryWithdraw={openSalaryWithdraw}
+            />
             {salaryOpen && (
               <div className="fixed inset-0 z-[80] bg-black/70 flex items-end justify-center" onClick={() => setSalaryOpen(false)}>
                 <div className="w-full max-w-md rounded-t-3xl p-5 space-y-3" style={{ backgroundColor: THEME.bgL2 }} onClick={(e) => e.stopPropagation()}>
@@ -4798,110 +4587,6 @@ export function WinzoApp() {
                 </div>
               </div>
             )}
-
-            {/* 3. Invitation link button */}
-            <button
-              onClick={() => copy(inviteLink, "Invitation link copied!")}
-              className="mt-4 w-full py-3.5 rounded-full flex items-center justify-center gap-2 text-[14px] font-black tracking-wider text-[#15131E] shadow-[0_6px_20px_rgba(33,217,204,0.35)] active:scale-[0.98] transition"
-              style={{ background: THEME.gradient }}
-            >
-              <Share2 className="w-4 h-4" strokeWidth={2.6} />
-              INVITATION LINK
-            </button>
-
-            {/* 4. Menu list */}
-            <div className="mt-4 space-y-2">
-              {menu.map((item) => (
-                <div key={item.key} className="rounded-2xl border overflow-hidden" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-                  <button onClick={item.action} className="w-full px-3.5 py-3 flex items-center justify-between hover:bg-[#282537] active:bg-[#282537] transition">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${item.color}1F` }}>
-                        <item.icon className="w-4 h-4" style={{ color: item.color }} strokeWidth={2.2} />
-                      </div>
-                      <span className="text-[13px] font-semibold text-[#E6EBF0]">{item.label}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-[#6F7380]">
-                      {item.key === "code" && <span className="text-[11px] font-mono text-[#9EA2A8]">{inviteCode}</span>}
-                      {item.expandable ? (
-                        <ChevronDown className={`w-4 h-4 transition-transform ${earnOpen === item.key ? "rotate-180" : ""}`} />
-                      ) : (
-                        <ChevronRight className="w-4 h-4" />
-                      )}
-                    </div>
-                  </button>
-
-                  {item.key === "rules" && earnOpen === "rules" && (
-                    <div className="px-4 pb-3.5 pt-1 space-y-2 text-[11px] leading-relaxed text-[#9EA2A8] border-t border-white/[0.05]">
-                      <p><span className="font-bold text-[#21D9CC]">01.</span> There are 6 subordinate levels. If A invites B, B is level 1 of A. If B invites C, C is level 2 of A, and so on.</p>
-                      <p><span className="font-bold text-[#21D9CC]">02.</span> Friends must register with your invitation link or enter your invitation code.</p>
-                      <p><span className="font-bold text-[#21D9CC]">03.</span> Commission is calculated every night at 00:00 and credited to your wallet.</p>
-                    </div>
-                  )}
-
-                  {item.key === "commission" && earnOpen === "commission" && (
-                    <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.05]">
-                      <div className="grid grid-cols-3 text-[10px] font-bold text-[#9EA2A8] px-2 py-1.5">
-                        <span>Date</span><span className="text-center">Team bets</span><span className="text-right">Commission</span>
-                      </div>
-                      {(ag?.history.length ?? 0) === 0 && <div className="py-3 text-center text-[11px] text-[#6F7380]">No commission records yet</div>}
-                      {ag?.history.map((h, i) => (
-                        <div key={h.day} className={`grid grid-cols-3 text-[11px] px-2 py-1.5 rounded-lg ${i % 2 === 0 ? "bg-[#282537]" : ""}`}>
-                          <span className="text-[#E6EBF0] font-semibold">{h.day}</span>
-                          <span className="text-center font-mono text-[#9EA2A8]">{rs(h.team_bet)}</span>
-                          <span className="text-right font-mono text-[#17B15E]">+{rs(h.commission)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {item.key === "rebate" && earnOpen === "rebate" && (
-                    <div className="px-3.5 pb-3.5 pt-1 border-t border-white/[0.05]">
-                      <div className="grid grid-cols-3 text-[10px] font-bold text-[#9EA2A8] px-2 py-1.5">
-                        <span>Level</span><span className="text-center">Lottery</span><span className="text-right">Casino</span>
-                      </div>
-                      {[
-                        ["Level 1", "0.30%", "0.30%"],
-                        ["Level 2", "0.30%", "0.30%"],
-                        ["Level 3", "0.30%", "0.30%"],
-                        ["Level 4", "0.30%", "0.30%"],
-                        ["Level 5", "0.30%", "0.30%"],
-                        ["Level 6", "0.30%", "0.30%"],
-                      ].map(([lvl, a, b], i) => (
-                        <div key={lvl} className={`grid grid-cols-3 text-[11px] px-2 py-1.5 rounded-lg ${i % 2 === 0 ? "bg-[#282537]" : ""}`}>
-                          <span className="text-[#E6EBF0] font-semibold">{lvl}</span>
-                          <span className="text-center font-mono text-[#BED921]">{a}</span>
-                          <span className="text-right font-mono text-[#21D9CC]">{b}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* 5. Promotion data 2x2 */}
-            <div className="mt-4 p-3.5 rounded-2xl border" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="w-1 h-4 rounded-full" style={{ background: THEME.gradient }} />
-                <h3 className="text-[13px] font-black text-[#E6EBF0]">Promotion data</h3>
-              </div>
-              <div className="grid grid-cols-2 rounded-xl overflow-hidden border border-white/[0.06]">
-                {[
-                  { label: "This Week", value: rs(ag?.week_commission ?? 0), color: "#21D9CC" },
-                  { label: "Total commission", value: rs(ag?.total_commission ?? 0), color: "#FFB300" },
-                  { label: "Direct subordinate", value: String(ys.direct.members), color: "#3FA9F5" },
-                  { label: "Total number of subordinates in the team", value: String(ys.team.members), color: "#BED921" },
-                ].map((d, i) => (
-                  <div
-                    key={d.label}
-                    className={`py-3.5 px-2 text-center ${i % 2 === 0 ? "border-r border-white/[0.06]" : ""} ${i < 2 ? "border-b border-white/[0.06]" : ""}`}
-                  >
-                    <div className="text-[20px] font-black" style={{ color: d.color }}>{d.value}</div>
-                    <div className="text-[10.5px] text-[#9EA2A8] leading-tight mt-1">{d.label}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
           );
         })()}
@@ -4962,152 +4647,19 @@ export function WinzoApp() {
         {/* TAB 4: WALLET SECTION (pakvip21.com/#/wallet)                  */}
         {/* ============================================================== */}
         {activeTab === "wallet" && (
-          <div className="space-y-3.5 pb-2 animate-in fade-in duration-200">
-            {(() => {
-              const bal = user?.balance ?? 0;
-              const thirdParty = 0;
-              const total = bal + thirdParty;
-              const mainPct = total > 0 ? Math.round((bal / total) * 100) : 0;
-              const thirdPct = total > 0 ? 100 - mainPct : 0;
-              const totalDeposit = transactions.filter((t) => t.type === "Deposit").reduce((a, t) => a + t.amount, 0);
-              const totalWithdraw = transactions.filter((t) => t.type === "Withdraw").reduce((a, t) => a + t.amount, 0);
-              const money = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-              const goRecords = () => {
-                setWalletSubTab("records");
-                setTimeout(() => document.getElementById("wallet-records")?.scrollIntoView({ behavior: "smooth" }), 50);
-              };
-              const Ring = ({ pct, color, amount, label }: { pct: number; color: string; amount: number; label: string }) => {
-                const r = 38;
-                const c = 2 * Math.PI * r;
-                return (
-                  <div className="flex flex-col items-center">
-                    <div className="relative w-[96px] h-[96px]">
-                      <svg viewBox="0 0 96 96" className="w-full h-full -rotate-90">
-                        <circle cx="48" cy="48" r={r} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="8" />
-                        <circle
-                          cx="48" cy="48" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round"
-                          strokeDasharray={c} strokeDashoffset={c - (c * pct) / 100}
-                          style={{ transition: "stroke-dashoffset 0.8s ease", filter: `drop-shadow(0 0 6px ${color}88)` }}
-                        />
-                      </svg>
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="text-[18px] font-black text-white">{pct}%</span>
-                      </div>
-                    </div>
-                    <span className="mt-2 text-[13px] font-black text-white">Rs {money(amount)}</span>
-                    <span className="text-[11px] text-[#9EA2A8]">{label}</span>
-                  </div>
-                );
-              };
-              return (
-                <>
-                  {/* 1. Header: title, logo, available balance, totals */}
-                  <div className="relative overflow-hidden rounded-3xl px-4 pt-4 pb-5 text-center bg-gradient-to-br from-[#1BB8AD] via-[#169C93] to-[#0E6E68] shadow-[0_8px_24px_rgba(33,217,204,0.25)]">
-                    <div className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-white/10" />
-                    <div className="pointer-events-none absolute -bottom-14 -left-10 w-44 h-44 rounded-full bg-[#BED921]/15" />
-                    <div className="relative">
-                      <h2 className="text-[17px] font-black text-white tracking-wide">Wallet</h2>
-                      <div className="mx-auto mt-3 w-14 h-14 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shadow-inner">
-                        <Wallet className="w-7 h-7 text-white" strokeWidth={2.2} />
-                      </div>
-                      <div className="mt-3 text-[30px] leading-none font-black text-white drop-shadow-sm">
-                        <span className="text-base mr-1 opacity-90">Rs</span>{money(total)}
-                      </div>
-                      <div className="mt-1.5 text-[12px] text-white/80">Available balance</div>
-                      <div className="mt-4 grid grid-cols-2 rounded-2xl bg-black/20 py-2.5">
-                        <div className="border-r border-white/15">
-                          <div className="text-[15px] font-black text-white">{money(totalDeposit)}</div>
-                          <div className="text-[10.5px] text-white/75 mt-0.5">Total deposit amount</div>
-                        </div>
-                        <div>
-                          <div className="text-[15px] font-black text-white">{money(totalWithdraw)}</div>
-                          <div className="text-[10.5px] text-white/75 mt-0.5">Total withdrawal amount</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 2. Wallet split circles + transfer */}
-                  <div className="p-4 rounded-2xl border" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-                    <div className="grid grid-cols-2">
-                      <Ring pct={mainPct} color="#21D9CC" amount={bal} label="Main wallet" />
-                      <Ring pct={thirdPct} color="#FFB300" amount={thirdParty} label="3rd party wallet" />
-                    </div>
-                    <button
-                      onClick={() => triggerToast("All 3rd party balances moved to your Main wallet")}
-                      className="mt-4 w-full py-3 rounded-full flex items-center justify-center gap-2 text-[14px] font-black text-[#15131E] shadow-[0_6px_20px_rgba(33,217,204,0.3)] active:scale-[0.98] transition"
-                      style={{ background: THEME.gradient }}
-                    >
-                      <RefreshCw className="w-4 h-4" strokeWidth={2.6} />
-                      Main wallet transfer
-                    </button>
-
-                    {/* 3. Quick actions */}
-                    <div className="mt-4 pt-4 grid grid-cols-4 gap-1 border-t border-white/[0.06]">
-                      {[
-                        { label: "Deposit", icon: ArrowDownCircle, from: "#FFC94A", to: "#F08C00", action: () => { setWalletSubTab("deposit"); setShowDepositModal(true); } },
-                        { label: "Withdraw", icon: ArrowUpCircle, from: "#5BB8FF", to: "#2771E0", action: () => setShowWithdrawModal(true) },
-                        { label: "Deposit history", icon: History, from: "#FF7A7A", to: "#D93636", action: () => setHistoryView("deposit") },
-                        { label: "Withdrawal history", icon: Clock, from: "#21D9CC", to: "#0E9E94", action: () => setHistoryView("withdraw") },
-                      ].map((item) => (
-                        <button key={item.label} onClick={item.action} className="flex flex-col items-center gap-1.5 active:scale-95 transition">
-                          <div className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-md" style={{ background: `linear-gradient(135deg, ${item.from}, ${item.to})` }}>
-                            <item.icon className="w-5 h-5 text-white" strokeWidth={2.4} />
-                          </div>
-                          <span className="text-[10.5px] font-semibold text-[#E6EBF0] text-center leading-tight">{item.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* 4. Game wallets */}
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { label: "Lottery", amount: bal, active: true },
-                      { label: "Casino", amount: 0 },
-                      { label: "Slots", amount: 0 },
-                      { label: "Arcade", amount: 0 },
-                      { label: "Fishing", amount: 0 },
-                      { label: "Sports", amount: 0 },
-                    ].map((g) => (
-                      <div
-                        key={g.label}
-                        className={`py-3 rounded-xl text-center border ${g.active ? "bg-gradient-to-br from-[#21D9CC]/25 to-[#BED921]/10 border-[#21D9CC]/40" : ""}`}
-                        style={g.active ? undefined : { backgroundColor: THEME.bgL2, borderColor: THEME.border }}
-                      >
-                        <div className={`text-[14px] font-black ${g.active ? "text-white" : "text-[#C9CED6]"}`}>{money(g.amount)}</div>
-                        <div className={`text-[11px] mt-0.5 ${g.active ? "text-[#21D9CC] font-semibold" : "text-[#9EA2A8]"}`}>{g.label}</div>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              );
-            })()}
-
-            {/* Transaction Records List */}
-            <div id="wallet-records" className="p-3.5 rounded-2xl border space-y-2.5" style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}>
-              <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: THEME.border }}>
-                <h3 className="text-xs font-black uppercase text-[#E6EBF0]">Transaction History</h3>
-                <span className="text-[10px] text-[#9EA2A8]">Recent entries</span>
-              </div>
-
-              <div className="space-y-1.5">
-                {transactions.map((tx) => (
-                  <div key={tx.id} className="p-2.5 rounded-xl bg-[#282537] flex items-center justify-between text-xs border border-white/5">
-                    <div>
-                      <div className="font-bold text-[#E6EBF0]">{tx.type} ({tx.id})</div>
-                      <div className="text-[10px] text-[#9EA2A8]">{tx.time}</div>
-                    </div>
-                    <div className="text-right">
-                      <div className={`font-mono font-bold ${tx.type === "Withdraw" ? "text-[#D23838]" : "text-[#17B15E]"}`}>
-                        {tx.type === "Withdraw" ? `-${tx.amount}` : `+${tx.amount}`} Rs
-                      </div>
-                      <span className="text-[9px] text-[#21D9CC]">{tx.status}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="animate-in fade-in duration-200">
+            <WalletMain
+              mainBalance={user?.balance ?? 0}
+              thirdParty={0}
+              totalDeposit={transactions.filter((t) => t.type === "Deposit").reduce((a, t) => a + t.amount, 0)}
+              totalWithdraw={transactions.filter((t) => t.type === "Withdraw").reduce((a, t) => a + t.amount, 0)}
+              money={(n) => `Rs${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              onTransfer={async () => { if (SW.getToken()) await SW.refreshMe(); triggerToast("All 3rd party balances moved to your Main wallet"); }}
+              onDeposit={() => { setWalletSubTab("deposit"); setShowDepositModal(true); }}
+              onWithdraw={() => setShowWithdrawModal(true)}
+              onDepositHistory={() => setHistoryView("deposit")}
+              onWithdrawHistory={() => setHistoryView("withdraw")}
+            />
           </div>
         )}
 
