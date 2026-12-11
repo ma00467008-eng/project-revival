@@ -10,6 +10,7 @@ import FiveDGame from "@/components/FiveDGame";
 import MotoRaceGame from "@/components/MotoRaceGame";
 import ChickenRoad2Game from "@/components/ChickenRoad2Game";
 import AviatorGame from "@/components/AviatorGame";
+import PartnerRewards from "@/components/PartnerRewards";
 import FortuneGemsGame from "@/components/FortuneGemsGame";
 import SuperAceGame from "@/components/SuperAceGame";
 import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
@@ -3648,6 +3649,7 @@ export function WinzoApp() {
   });
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [earnOpen, setEarnOpen] = useState<string | null>(null);
+  const [partnerOpen, setPartnerOpen] = useState(false);
   // Agent stats for the Earn section: yesterday's numbers (closed every night at 12 AM),
   // commission totals and the salary wallet
   const [agent, setAgent] = useState<SW.AgentMe | null>(null);
@@ -4506,7 +4508,7 @@ export function WinzoApp() {
             { label: "Number of people making first deposit", value: String(x.first), color: "#E6EBF0" },
           ];
           const menu: { key: string; label: string; icon: typeof Gift; color: string; action: () => void; expandable?: boolean }[] = [
-            { key: "partner", label: "Partner rewards", icon: Gift, color: "#F2554F", action: () => triggerToast("Partner rewards coming soon") },
+            { key: "partner", label: "Partner rewards", icon: Gift, color: "#F2554F", action: () => setPartnerOpen(true) },
             { key: "code", label: "Copy invitation code", icon: Copy, color: "#21D9CC", action: () => copy(inviteCode, "Invitation code copied!") },
             { key: "subdata", label: "Subordinate data", icon: Users, color: "#3FA9F5", action: () => triggerToast("No subordinate data yet") },
             { key: "commission", label: "Commission detail", icon: Receipt, color: "#FFB300", action: () => setEarnOpen(earnOpen === "commission" ? null : "commission"), expandable: true },
@@ -4532,7 +4534,7 @@ export function WinzoApp() {
               inviteCode={inviteCode}
               onInviteLink={() => copy(inviteLink, "Invitation link copied!")}
               onCopyCode={() => copy(inviteCode, "Invitation code copied!")}
-              onPartner={() => triggerToast("Partner rewards coming soon")}
+              onPartner={() => setPartnerOpen(true)}
               onSubordinate={() => triggerToast("No subordinate data yet")}
               onAgentService={() => setShowSupportModal(true)}
               open={earnOpen}
@@ -4542,6 +4544,14 @@ export function WinzoApp() {
               headAgent={ag?.rank === "head"}
               onSalaryWithdraw={openSalaryWithdraw}
             />
+            {partnerOpen && (
+              <PartnerRewards
+                inviteLink={inviteLink}
+                onClose={() => setPartnerOpen(false)}
+                onToast={triggerToast}
+                onRewarded={() => { if (SW.getToken()) SW.refreshMe(); }}
+              />
+            )}
             {salaryOpen && (
               <div className="fixed inset-0 z-[80] bg-black/70 flex items-end justify-center" onClick={() => setSalaryOpen(false)}>
                 <div className="w-full max-w-md rounded-t-3xl p-5 space-y-3" style={{ backgroundColor: THEME.bgL2 }} onClick={(e) => e.stopPropagation()}>
