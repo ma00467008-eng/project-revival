@@ -427,3 +427,47 @@ export async function agentPartner(): Promise<PartnerInfo | string> {
     })),
   };
 }
+
+// ---------------------------------------------------------------- //
+// agency live data (today) and Subordinate data                     //
+// ---------------------------------------------------------------- //
+export type AgentLive = {
+  day: string; rate: number; autoPay: boolean; paidNow: number; paidTotal: number;
+  direct: AgentSide; team: AgentSide; team_bet: number; commission: number;
+  payouts: { day: string; team_bet: number; amount: number }[];
+};
+export async function agentLive(): Promise<AgentLive | null> {
+  if (!getToken()) return null;
+  const r: any = await rpc("agent_live", { p_token: getToken() }, true);
+  if (!r.ok) return null;
+  return {
+    day: String(r.day || ""), rate: Number(r.rate) || 0, autoPay: !!r.auto_pay,
+    paidNow: Number(r.paid_now) || 0, paidTotal: Number(r.paid_total) || 0,
+    direct: side(r.direct), team: side(r.team), team_bet: Number(r.team_bet) || 0, commission: Number(r.commission) || 0,
+    payouts: ((r.payouts as any[]) || []).map((p) => ({ day: String(p.day), team_bet: Number(p.team_bet) || 0, amount: Number(p.amount) || 0 })),
+  };
+}
+export type SubordinateItem = { uid: string; level: number; joined: string; deposit: number; bet: number; deposit_total: number; commission: number };
+export type SubordinateData = {
+  day: string; rate: number;
+  summary: { depositors: number; deposit: number; bettors: number; bet: number; first_count: number; first_amount: number; members: number };
+  items: SubordinateItem[];
+};
+// day = "YYYY-MM-DD" (Pakistan time), level 0 = all
+export async function agentSubordinates(day: string, level: number, uid: string): Promise<SubordinateData | string> {
+  if (!getToken()) return "SESSION_EXPIRED";
+  const r: any = await rpc("agent_subordinates", { p_token: getToken(), p_day: day || null, p_level: level, p_uid: uid.trim() }, true);
+  if (!r.ok) return String(r.error || "NETWORK");
+  const s = r.summary || {};
+  return {
+    day: String(r.day || ""), rate: Number(r.rate) || 0,
+    summary: {
+      depositors: Number(s.depositors) || 0, deposit: Number(s.deposit) || 0, bettors: Number(s.bettors) || 0, bet: Number(s.bet) || 0,
+      first_count: Number(s.first_count) || 0, first_amount: Number(s.first_amount) || 0, members: Number(s.members) || 0,
+    },
+    items: ((r.items as any[]) || []).map((i) => ({
+      uid: String(i.uid || ""), level: Number(i.level) || 0, joined: String(i.joined || ""),
+      deposit: Number(i.deposit) || 0, bet: Number(i.bet) || 0, deposit_total: Number(i.deposit_total) || 0, commission: Number(i.commission) || 0,
+    })),
+  };
+}
