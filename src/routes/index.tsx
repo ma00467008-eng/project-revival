@@ -19,6 +19,7 @@ import * as SW from "@/lib/server-wallet";
 import AccountMain from "@/components/AccountMain";
 import { PvPage, PvNav, PvBalance, PvIcon, PvEmpty, PvSmartPick, WalletMain, EarnMain, Arrow as PvArrow } from "@/components/PakvipWallet";
 import { PV_IMG } from "@/components/pakvip-assets";
+import { PV_AVATARS, CAPTCHA_SCENES } from "@/components/siteImages";
 import type { ServerPlayer } from "@/lib/server-wallet";
 import {
   Volume2,
@@ -805,7 +806,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                 {DEPOSIT_METHODS.map((pm) => (
                   <button key={pm.id} className={pm.id === method ? "on" : ""} onClick={() => setMethod(pm.id)}>
                     {bonusPct > 0 && (
-                      <div className="gift">
+                      <div className="gift" style={{ backgroundImage: `url(${PV_IMG.gift})` }}>
                         <span>+{bonusPct}%</span>
                       </div>
                     )}
@@ -960,7 +961,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
               <div className="fx-b">
                 <div className="fx-i">
                   <p>Recharge method: {b.name}</p>
-                  <h2>Channel: Auto-assigned</h2>
+                  <h2>Channel: Smart pick</h2>
                 </div>
                 {isUsdt ? (
                   <button className={`fx-btn ${usdtValid ? "on" : ""}`} onClick={startDeposit}>
@@ -1966,25 +1967,10 @@ const PUZZLE_H = 160;
 const PIECE = 44;
 const PIECE_PATH = "path('M0 8 H12 A6 6 0 0 1 24 8 H36 V20 A6 6 0 0 1 36 32 V44 H0 Z')";
 
+// Real nature photos for the slide puzzle background (see src/components/siteImages.ts)
 function makePuzzleScene(seed: number) {
-  const hue = Math.floor(seed * 360);
-  const h2 = (hue + 40) % 360;
-  const h3 = (hue + 200) % 360;
-  const stars = Array.from({ length: 18 }, (_, i) => {
-    const x = (Math.sin(seed * 99 + i * 12.9) * 0.5 + 0.5) * PUZZLE_W;
-    const y = (Math.cos(seed * 77 + i * 7.3) * 0.5 + 0.5) * 70;
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1 + (i % 3) * 0.6).toFixed(1)}" fill="white" opacity="0.8"/>`;
-  }).join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PUZZLE_W}" height="${PUZZLE_H}" viewBox="0 0 ${PUZZLE_W} ${PUZZLE_H}">
-<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue},70%,35%)"/><stop offset="1" stop-color="hsl(${h2},80%,60%)"/></linearGradient>
-<radialGradient id="g" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFDE30"/><stop offset="1" stop-color="#FFA500" stop-opacity="0"/></radialGradient></defs>
-<rect width="100%" height="100%" fill="url(#s)"/>${stars}
-<circle cx="${(60 + seed * 160).toFixed(0)}" cy="48" r="34" fill="url(#g)"/><circle cx="${(60 + seed * 160).toFixed(0)}" cy="48" r="16" fill="#FFE680"/>
-<path d="M0 120 L50 70 L95 110 L150 55 L210 115 L250 80 L280 100 L280 160 L0 160 Z" fill="hsl(${h3},45%,28%)"/>
-<path d="M0 140 L40 105 L90 135 L140 95 L200 140 L240 110 L280 130 L280 160 L0 160 Z" fill="hsl(${h3},50%,18%)"/>
-<rect x="0" y="148" width="280" height="12" fill="#21D9CC" opacity="0.35"/>
-</svg>`;
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+  const src = CAPTCHA_SCENES[Math.floor(seed * CAPTCHA_SCENES.length) % CAPTCHA_SCENES.length];
+  return `url("${src}")`;
 }
 
 function SlideCaptcha({ onSuccess, onClose }: { onSuccess: () => void; onClose: () => void }) {
@@ -3640,13 +3626,7 @@ export function WinzoApp() {
 
   // Toast / Copy notification
   // Account profile (random nickname, UID, avatar, last login)
-  const AVATARS = [
-    { bg: "linear-gradient(135deg,#21D9CC,#1565C0)", emoji: "🦁" },
-    { bg: "linear-gradient(135deg,#BED921,#2E7D32)", emoji: "🐯" },
-    { bg: "linear-gradient(135deg,#FFDE30,#E65100)", emoji: "🦅" },
-    { bg: "linear-gradient(135deg,#E53935,#6A1B9A)", emoji: "🐺" },
-    { bg: "linear-gradient(135deg,#AB47BC,#283593)", emoji: "🐉" },
-  ];
+  const AVATARS = PV_AVATARS.map((img) => ({ bg: "#2A2838", emoji: "", img }));
   const [profile, setProfile] = useState<{ nickname: string; uid: string; avatar: number; lastLogin: string }>({
     nickname: "",
     uid: "",
@@ -3717,7 +3697,7 @@ export function WinzoApp() {
     const next = {
       nickname: saved?.nickname || `MEMBER${rnd(chars, 3)}${rnd(digits, 2)}${rnd(chars, 2)}`,
       uid: saved?.uid || String(Math.floor(100000 + Math.random() * 900000)),
-      avatar: saved?.avatar ?? Math.floor(Math.random() * 5),
+      avatar: saved?.avatar ?? Math.floor(Math.random() * AVATARS.length),
       lastLogin: fmt(now),
     };
     setProfile(next);
@@ -4674,8 +4654,8 @@ export function WinzoApp() {
               vip={user?.vip || 0}
               lastLogin={profile.lastLogin}
               balance={user?.balance ?? 0}
-              avatar={AVATARS[profile.avatar]?.emoji}
-              avatarBg={AVATARS[profile.avatar]?.bg}
+              avatar={<img src={(AVATARS[profile.avatar] ?? AVATARS[0])?.img} alt="Avatar" className="w-full h-full object-cover" draggable={false} />}
+              avatarBg={(AVATARS[profile.avatar] ?? AVATARS[0])?.bg}
               language={language}
               onAvatar={() => setShowAvatarPicker(true)}
               onCopyUid={() => { navigator.clipboard.writeText(profile.uid); triggerToast("UID copied!"); }}
@@ -4796,7 +4776,7 @@ export function WinzoApp() {
               <h3 className="text-sm font-black text-[#E6EBF0]">Choose avatar</h3>
               <button onClick={() => setShowAvatarPicker(false)} aria-label="Close"><X className="w-5 h-5 text-[#9EA2A8]" /></button>
             </div>
-            <div className="grid grid-cols-5 gap-3">
+            <div className="grid grid-cols-4 gap-3 max-h-[60vh] overflow-y-auto pr-1">
               {AVATARS.map((av, i) => (
                 <button
                   key={i}
@@ -4805,10 +4785,13 @@ export function WinzoApp() {
                     setShowAvatarPicker(false);
                     triggerToast("Avatar updated");
                   }}
-                  className={`aspect-square rounded-full flex items-center justify-center text-2xl border-2 ${profile.avatar === i ? "border-[#21D9CC]" : "border-transparent"}`}
+                  className={`relative aspect-square rounded-full overflow-hidden border-[3px] ${profile.avatar === i ? "border-[#21D9CC]" : "border-transparent"}`}
                   style={{ background: av.bg }}
                 >
-                  {av.emoji}
+                  <img src={av.img} alt={`Avatar ${i + 1}`} className="w-full h-full object-cover" loading="lazy" draggable={false} />
+                  {profile.avatar === i && (
+                    <span className="absolute bottom-0.5 right-0.5 w-5 h-5 rounded-full bg-[#21D9CC] flex items-center justify-center"><Check className="w-3 h-3 text-[#15131E]" strokeWidth={3} /></span>
+                  )}
                 </button>
               ))}
             </div>
