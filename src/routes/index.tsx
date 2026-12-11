@@ -2259,7 +2259,7 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
               <AuthField icon={<Gift className="w-4 h-4" />} label="Invite code">
                 <input
                   value={invite}
-                  onChange={(e) => setInvite(e.target.value.replace(/\D/g, "").slice(0, 20))}
+                  onChange={(e) => setInvite(e.target.value.replace(/\D/g, "").slice(0, 11))}
                   placeholder="Please enter the invitation code"
                   className="w-full h-12 px-3 rounded-xl bg-[#282537] border border-white/5 focus:border-[#21D9CC]/60 outline-none text-[14px] text-white placeholder:text-[#6F7381]"
                 />
@@ -3728,7 +3728,7 @@ export function WinzoApp() {
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
     const next = {
       nickname: saved?.nickname || `MEMBER${rnd(chars, 3)}${rnd(digits, 2)}${rnd(chars, 2)}`,
-      uid: saved?.uid || String(Math.floor(100000 + Math.random() * 900000)),
+      uid: saved?.uid || String(Math.floor(10000000000 + Math.random() * 90000000000)),
       avatar: saved?.avatar ?? Math.floor(Math.random() * AVATARS.length),
       lastLogin: fmt(now),
     };
@@ -4017,8 +4017,7 @@ export function WinzoApp() {
           if (u.isNew) {
             const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
             const r = (n: number, set: string) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
-            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(Math.floor(100000 + Math.random() * 900000)) });
-          } else if (u.uid) {
+           updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(Math.floor(10000000000 + Math.random() * 90000000000)) });
             updateProfile({ uid: u.uid });
           }
           _setActiveTab("home");
