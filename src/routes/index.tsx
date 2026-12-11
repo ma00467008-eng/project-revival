@@ -2146,9 +2146,12 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
       const r = JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null");
       if (r?.phone) { setPhone(String(r.phone).replace(/^0/, "")); setPassword(r.password || ""); setRemember(true); }
     } catch {}
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("invitationCode") || params.get("invite") || params.get("code");
-    if (code) { setInvite(code); setMode("register"); }
+    // invite links look like site.com/#/register?invitationCode=123456 (old ?invitationCode= links still work)
+    const hashQuery = window.location.hash.includes("?") ? window.location.hash.slice(window.location.hash.indexOf("?") + 1) : "";
+    const pick = (q: string) => { const u = new URLSearchParams(q); return u.get("invitationCode") || u.get("invite") || u.get("code"); };
+    const code = pick(hashQuery) || pick(window.location.search);
+    const digits = (code || "").replace(/\D/g, "");
+    if (digits || window.location.hash.startsWith("#/register")) { if (digits) setInvite(digits); setMode("register"); }
   }, []);
 
   const switchMode = (m: "login" | "register") => {
@@ -2256,7 +2259,7 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
               <AuthField icon={<Gift className="w-4 h-4" />} label="Invite code">
                 <input
                   value={invite}
-                  onChange={(e) => setInvite(e.target.value.slice(0, 20))}
+                  onChange={(e) => setInvite(e.target.value.replace(/\D/g, "").slice(0, 20))}
                   placeholder="Please enter the invitation code"
                   className="w-full h-12 px-3 rounded-xl bg-[#282537] border border-white/5 focus:border-[#21D9CC]/60 outline-none text-[14px] text-white placeholder:text-[#6F7381]"
                 />
@@ -4506,11 +4509,12 @@ export function WinzoApp() {
         {/* TAB: EARN SECTION (agency / invite & earn)                    */}
         {/* ============================================================== */}
         {activeTab === "earn" && (() => {
-          const inviteCode = `${profile.uid}${(profile.nickname.toUpperCase().replace(/[^A-Z]/g, "") || "AGNT").slice(0, 4)}`;
+          // invitation code is numbers only: the player's UID
+          const inviteCode = String(profile.uid).replace(/\D/g, "");
           // the real site address set in admin (Bonuses & Wager → Invitation link), so
           // links copied from the Lovable preview still point at the live site
           const siteBase = ((readAdmin<string>("winzo_admin_site_url") || "").trim().replace(/\/+$/, "")) || (typeof window !== "undefined" ? window.location.origin : "");
-          const inviteLink = `${siteBase}/?invitationCode=${inviteCode}`;
+          const inviteLink = `${siteBase}/#/register?invitationCode=${inviteCode}`;
           const copy = (text: string, msg: string) => {
             navigator.clipboard.writeText(text);
             triggerToast(msg);
