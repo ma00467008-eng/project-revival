@@ -10,7 +10,7 @@ import { ChevronRight, Copy, Pencil, Lock, Mail, KeyRound, X, Headphones, Eye, E
 // the codes must be generated and emailed by a server.
 
 type Profile = { nickname: string; uid: string; avatar: number; lastLogin: string };
-type Avatar = { bg: string; emoji: string };
+type Avatar = { bg: string; emoji: string; img?: string };
 
 const EMAIL_BIND_KEY = "winzo_email_bindings"; // { "03001234567": "me@mail.com" }
 const CODE_SECONDS = 60;
@@ -245,7 +245,7 @@ export function SettingsPage({
             <button onClick={() => setSheet("avatar")} className="w-full flex items-center justify-between py-2">
               <span className="text-[14px] font-bold">Avatar</span>
               <span className="flex items-center gap-2">
-                <span className="w-11 h-11 rounded-full flex items-center justify-center text-xl" style={{ background: av?.bg }}>{av?.emoji}</span>
+                <span className="w-11 h-11 rounded-full overflow-hidden flex items-center justify-center text-xl" style={{ background: av?.bg }}>{av?.img ? <img src={av.img} alt="Avatar" className="w-full h-full object-cover" draggable={false} /> : av?.emoji}</span>
                 <ChevronRight className="w-4 h-4 text-[#9EA2A8]" />
               </span>
             </button>
@@ -297,11 +297,11 @@ export function SettingsPage({
         {/* Avatar picker */}
         {sheet === "avatar" && (
           <Sheet title="Choose avatar" onClose={() => setSheet(null)}>
-            <div className="grid grid-cols-5 gap-3">
+            <div className="grid grid-cols-4 gap-3 max-h-[60vh] overflow-y-auto pr-1">
               {avatars.map((a, i) => (
                 <button key={i} onClick={() => { onUpdateProfile({ avatar: i }); setSheet(null); toast("Avatar updated"); }}
-                  className={`aspect-square rounded-full flex items-center justify-center text-2xl border-2 ${profile.avatar === i ? "border-[#21D9CC]" : "border-transparent"}`}
-                  style={{ background: a.bg }}>{a.emoji}</button>
+                  className={`aspect-square rounded-full overflow-hidden flex items-center justify-center text-2xl border-[3px] ${profile.avatar === i ? "border-[#21D9CC]" : "border-transparent"}`}
+                  style={{ background: a.bg }}>{a.img ? <img src={a.img} alt={`Avatar ${i + 1}`} className="w-full h-full object-cover" loading="lazy" draggable={false} /> : a.emoji}</button>
               ))}
             </div>
           </Sheet>
