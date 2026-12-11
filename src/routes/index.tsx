@@ -473,10 +473,10 @@ function BrandBanner({ id, title, sub, withdraw }: { id: DepositMethodId; title:
       <div className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-white/15" />
       <div className="pointer-events-none absolute -bottom-14 -left-8 w-36 h-36 rounded-full bg-black/10" />
       <div className="relative flex items-center gap-3">
-        <div className="h-14 px-3 rounded-xl bg-white flex items-center justify-center shadow-md" style={{ minWidth: 56 }}>
-          {b.wide ? <img src={b.wide} alt={b.name} className="h-10 max-w-[120px] object-contain" draggable={false} /> : <MethodLogo id={id} size={40} />}
+        <div className="h-14 px-2.5 rounded-xl bg-white flex items-center justify-center shadow-md flex-shrink-0" style={{ minWidth: 56 }}>
+          {b.wide ? <img src={b.wide} alt={b.name} className="h-9 w-[96px] object-contain" draggable={false} /> : <MethodLogo id={id} size={40} />}
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="text-[17px] font-black leading-tight drop-shadow">{title}</div>
           <div className="text-[11.5px] text-white/85 mt-0.5">{sub ?? `Pay securely with ${b.name}`}</div>
         </div>
@@ -805,7 +805,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                 {DEPOSIT_METHODS.map((pm) => (
                   <button key={pm.id} className={pm.id === method ? "on" : ""} onClick={() => setMethod(pm.id)}>
                     {bonusPct > 0 && (
-                      <div className="gift" style={{ backgroundImage: `url(${PV_IMG.gift})` }}>
+                      <div className="gift">
                         <span>+{bonusPct}%</span>
                       </div>
                     )}
@@ -816,7 +816,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
               </div>
 
               {/* Channel (auto-assigned) */}
-              <PvSmartPick icon={<MethodLogo id={method} size={30} />} channel={`${b.name} · ${isUsdt ? `${USDT_MIN} - ${USDT_MAX.toLocaleString()} USDT` : `${DEPOSIT_MIN} - ${DEPOSIT_MAX / 1000}K`}`} />
+              <PvSmartPick />
 
               {/* Deposit amount */}
               <div className="box">
@@ -960,7 +960,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
               <div className="fx-b">
                 <div className="fx-i">
                   <p>Recharge method: {b.name}</p>
-                  <h2>Channel: Smart pick</h2>
+                  <h2>Channel: Auto-assigned</h2>
                 </div>
                 {isUsdt ? (
                   <button className={`fx-btn ${usdtValid ? "on" : ""}`} onClick={startDeposit}>
@@ -1077,8 +1077,8 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                     ["Order number", orderNo],
                     ["Your account", fromAccount],
                   ] as [string, string][]).map(([k, v]) => (
-                    <div key={k} className="flex justify-between items-center px-3 py-2.5 rounded-xl bg-[#282537] border-l-[3px]" style={{ borderColor: b.main }}>
-                      <span className="text-[#9EA2A8]">{k}</span>
+                    <div key={k} className="flex justify-between items-center gap-3 px-3 py-2.5 rounded-xl bg-[#282537] border-l-[3px]" style={{ borderColor: b.main }}>
+                      <span className="text-[#9EA2A8] flex-shrink-0">{k}</span>
                       <button onClick={() => copy(v, `${k} copied`)} className="flex items-center gap-1 text-white font-semibold max-w-[60%] truncate">
                         <span className="truncate">{v}</span><Copy className="w-3 h-3 text-[#9EA2A8] flex-shrink-0" />
                       </button>
