@@ -87,6 +87,9 @@ const MESSAGES: Record<string, string> = {
   NOTHING_TO_PAY: "Team deposits for this day are 0, nothing to pay",
   BAD_RATE: "Salary rate must be 7% or 12%",
   BAD_RANK: "Invalid agent rank",
+  VIP_NOT_REACHED: "You have not reached this VIP level yet",
+  VIP_CLAIMED: "You have already received this reward",
+  VIP_NOTHING: "Nothing to receive yet. Keep playing to earn more.",
   NETWORK: "Network error. Please check your connection and try again.",
   SERVER_NOT_READY: "Server is not set up yet. Run the wallet SQL in Supabase.",
 };
@@ -471,3 +474,45 @@ export async function agentSubordinates(day: string, level: number, uid: string)
     })),
   };
 }
+
+// ---------------------------------------------------------------- //
+// VIP (Account > VIP)                                               //
+// ---------------------------------------------------------------- //
+export type VipLevel = { level: number; exp: number; levelUp: number; monthly: number; rebate: number };
+export type VipHistory = { type: "exp" | "levelup" | "monthly" | "rebate"; title: string; amount: number; time: string };
+export type VipInfo = {
+  exp: number; level: number; levels: VipLevel[]; payoutDays: number;
+  claimedLevelUp: number[]; claimedMonthly: boolean;
+  rebateRate: number; rebateBase: number; rebateAmount: number; history: VipHistory[];
+};
+export const VIP_CONFIG_KEY = "winzo_admin_vip_config";
+export const DEFAULT_VIP_LEVELS: VipLevel[] = [
+  { level: 1, exp: 3000, levelUp: 60, monthly: 30, rebate: 0.05 },
+  { level: 2, exp: 30000, levelUp: 180, monthly: 90, rebate: 0.1 },
+  { level: 3, exp: 400000, levelUp: 690, monthly: 290, rebate: 0.15 },
+  { level: 4, exp: 4000000, levelUp: 1890, monthly: 690, rebate: 0.2 },
+  { level: 5, exp: 20000000, levelUp: 6900, monthly: 1690, rebate: 0.25 },
+  { level: 6, exp: 80000000, levelUp: 16900, monthly: 6900, rebate: 0.3 },
+  { level: 7, exp: 300000000, levelUp: 69000, monthly: 16900, rebate: 0.35 },
+  { level: 8, exp: 1000000000, levelUp: 169000, monthly: 69000, rebate: 0.4 },
+  { level: 9, exp: 5000000000, levelUp: 690000, monthly: 169000, rebate: 0.45 },
+  { level: 10, exp: 9999999999, levelUp: 1690000, monthly: 690000, rebate: 0.5 },
+];
+// returns the VIP page data, or an error code string
+export async function myVip(): Promise<VipInfo | string> {
+  if (!getToken()) return "SESSION_EXPIRED";
+  const r: any = await rpc("player_vip", { p_token: getToken() });
+  if (!r.ok) return String(r.error || "NETWORK");
+  const levels: VipLevel[] = ((r.levels as any[]) || []).map((l) => ({
+    level: Number(l.level) || 0, exp: Number(l.exp) || 0, levelUp: Number(l.levelUp) || 0, monthly: Number(l.monthly) || 0, rebate: Number(l.rebate) || 0,
+  })).filter((l) => l.level > 0).sort((a, b) => a.level - b.level);
+  return {
+    exp: Number(r.exp) || 0, level: Number(r.level) || 0, levels: levels.length ? levels : DEFAULT_VIP_LEVELS,
+    payoutDays: Number(r.payout_days) || 0,
+    claimedLevelUp: ((r.claimed_levelup as any[]) || []).map(Number), claimedMonthly: !!r.claimed_monthly,
+    rebateRate: Number(r.rebate_rate) || 0, rebateBase: Number(r.rebate_base) || 0, rebateAmount: Number(r.rebate_amount) || 0,
+    history: ((r.history as any[]) || []).map((h) => ({ type: h.type, title: String(h.title || ""), amount: Number(h.amount) || 0, time: String(h.time || "") })),
+  };
+}
+export const vipClaim = (kind: "levelup" | "monthly" | "rebate", level = 0) =>
+  rpc("player_vip_claim", { p_token: getToken(), p_kind: kind, p_level: level });
