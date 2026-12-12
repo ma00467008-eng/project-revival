@@ -1631,6 +1631,54 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
 // ============================================================== //
 const randomLoadMs = () => 3000 + Math.floor(Math.random() * 2001); // 3-5s (login / logout / register)
 
+// Bottom bar icons drawn to match the PakVIP tab bar (filled grey, teal→lime when active)
+function NavIcon({ kind, active }: { kind: "earn" | "promo" | "wallet" | "account"; active: boolean }) {
+  const gid = `navg-${kind}`, mid = `navm-${kind}`;
+  const fill = active ? `url(#${gid})` : "currentColor";
+  return (
+    <svg viewBox="0 0 24 24" className="w-6 h-6" aria-hidden="true">
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2ED6CF" /><stop offset="1" stopColor="#B4E03A" />
+        </linearGradient>
+        <mask id={mid} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff" />
+          {kind === "earn" && <path d="M13.4 7.4c-3 1.1-4.6 3.6-3.4 5.4 1.1 1.6 3.4 1.3 4.9-.2l2.3 2.6" fill="none" stroke="#000" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
+          {kind === "promo" && <><rect x="11.2" y="6" width="1.6" height="15" fill="#000" /><rect x="2" y="10.9" width="20" height="1.1" fill="#000" /></>}
+          {kind === "wallet" && <><rect x="14.2" y="11.1" width="6.5" height="4" rx="2" fill="#000" /><circle cx="16.4" cy="13.1" r="0.9" fill="#fff" /></>}
+          {kind === "account" && <path d="M9.9 10.4h4.2a2.1 2.1 0 01-4.2 0z" fill="#000" />}
+        </mask>
+      </defs>
+      <g mask={`url(#${mid})`} fill={fill}>
+        {kind === "earn" && <path d="M12 20.8s-8.6-5.2-8.6-11.1c0-3.2 2.3-5.4 5-5.4 1.6 0 2.9.8 3.6 2 .7-1.2 2-2 3.6-2 2.7 0 5 2.2 5 5.4 0 5.9-8.6 11.1-8.6 11.1z" />}
+        {kind === "promo" && <>
+          <path d="M11.6 7.4C10.4 5 8.2 3.6 6.9 4.5c-1.2.8-.6 2.7 1.5 3.4z" /><path d="M12.4 7.4c1.2-2.4 3.4-3.8 4.7-2.9 1.2.8.6 2.7-1.5 3.4z" />
+          <rect x="3" y="7.4" width="18" height="4" rx="1" /><rect x="4.2" y="11.6" width="15.6" height="8.9" rx="1.2" />
+        </>}
+        {kind === "wallet" && <>
+          <path d="M7 6.9l8.6-2.8c.8-.3 1.6.3 1.6 1.1v1.7z" />
+          <rect x="3.3" y="7.4" width="16.4" height="12.4" rx="2.2" />
+        </>}
+        {kind === "account" && <>
+          <path d="M12 3.6c1.4 0 2.6.5 3.5 1.3.9-.9 2.2-1.4 3.4-1.4-.6.7-1 1.6-1.1 2.6.5.8.8 1.8.8 2.9a6.6 6.6 0 01-6.6 5.5A5.5 5.5 0 016.5 9c0-3 2.5-5.4 5.5-5.4z" />
+          <path d="M5.2 20.6c.4-2.7 3.2-4.3 6.8-4.3s6.4 1.6 6.8 4.3c.1.5-.3.9-.8.9H6c-.5 0-.9-.4-.8-.9z" />
+        </>}
+      </g>
+    </svg>
+  );
+}
+
+function NavHomeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-7 h-7" aria-hidden="true">
+      <path d="M5.8 5.5h3.4l1 1.1h3.6l1-1.1h3.4a2 2 0 012 2v10.6a2 2 0 01-2 2H5.8a2 2 0 01-2-2V7.5a2 2 0 012-2z" fill="#2A2238" />
+      <circle cx="8.7" cy="11.2" r="1.9" fill="none" stroke="#A6E37B" strokeWidth="1.5" />
+      <path d="M15.2 9v4.4M13 11.2h4.4" stroke="#A6E37B" strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="10.3" y="15.6" width="3.4" height="1.9" rx="0.5" fill="#A6E37B" />
+    </svg>
+  );
+}
+
 function PageLoader() {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#15131E]/90 backdrop-blur-sm">
@@ -4754,62 +4802,56 @@ export function WinzoApp() {
         className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 border-t backdrop-blur-lg"
         style={{ backgroundColor: `${THEME.bgL2}F8`, borderColor: THEME.border }}
       >
-        <div className="max-w-md mx-auto px-3 py-1.5 flex items-end justify-between relative">
+        <div className="max-w-md mx-auto px-2 pt-2 pb-1.5 flex items-center justify-between relative">
           <button
             onClick={() => setActiveTab("earn")}
-            className={`flex flex-col items-center gap-0.5 transition w-14 ${
-              activeTab === "earn" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
+            className={`flex flex-col items-center gap-0.5 transition w-16 ${
+              activeTab === "earn" ? "text-white" : "text-[#6C6F76]"
             }`}
           >
-            <DollarSign className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Earn</span>
-            {activeTab === "earn" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
+            <NavIcon kind="earn" active={activeTab === "earn"} />
+            <span className="text-[11px] font-medium">Earn</span>
           </button>
           <button
             onClick={() => setActiveTab("promo")}
-            className={`flex flex-col items-center gap-0.5 transition w-14 ${
-              activeTab === "promo" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
+            className={`flex flex-col items-center gap-0.5 transition w-16 ${
+              activeTab === "promo" ? "text-white" : "text-[#6C6F76]"
             }`}
           >
-            <Gift className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Promotion</span>
-            {activeTab === "promo" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
+            <NavIcon kind="promo" active={activeTab === "promo"} />
+            <span className="text-[11px] font-medium">Promotion</span>
           </button>
-          {/* Center Elevated Home (console controller) */}
-          <div className="relative -top-4 w-14 flex justify-center">
-            <button
-              onClick={() => {
-                setActiveTab("home");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              aria-label="Home"
-              className={`w-14 h-14 rounded-full flex items-center justify-center text-[#15131E] border-4 border-[#15131E] active:scale-95 transition-transform ${
-                activeTab === "home" ? "shadow-[0_0_24px_rgba(33,217,204,0.8)]" : "shadow-[0_0_12px_rgba(33,217,204,0.4)]"
-              }`}
-              style={{ background: THEME.gradient }}
-            >
-              <Gamepad2 className="w-7 h-7" />
-            </button>
-          </div>
+          {/* Center Home: rounded pill with game controller, like PakVIP */}
+          <button
+            onClick={() => {
+              setActiveTab("home");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            aria-label="Home"
+            className={`w-[76px] h-12 rounded-full flex items-center justify-center active:scale-95 transition-transform ${
+              activeTab === "home" ? "shadow-[0_0_18px_rgba(46,214,207,0.55)]" : ""
+            }`}
+            style={{ background: "linear-gradient(180deg,#2ED6CF 0%,#9BDD4A 100%)" }}
+          >
+            <NavHomeIcon />
+          </button>
           <button
             onClick={() => setActiveTab("wallet")}
-            className={`flex flex-col items-center gap-0.5 transition w-14 ${
-              activeTab === "wallet" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
+            className={`flex flex-col items-center gap-0.5 transition w-16 ${
+              activeTab === "wallet" ? "text-white" : "text-[#6C6F76]"
             }`}
           >
-            <Wallet className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Wallet</span>
-            {activeTab === "wallet" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
+            <NavIcon kind="wallet" active={activeTab === "wallet"} />
+            <span className="text-[11px] font-medium">Wallet</span>
           </button>
           <button
             onClick={() => setActiveTab("account")}
-            className={`flex flex-col items-center gap-0.5 transition w-14 ${
-              activeTab === "account" ? "text-[#21D9CC]" : "text-[#9EA2A8]"
+            className={`flex flex-col items-center gap-0.5 transition w-16 ${
+              activeTab === "account" ? "text-white" : "text-[#6C6F76]"
             }`}
           >
-            <User className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Account</span>
-            {activeTab === "account" && <div className="w-1 h-1 rounded-full bg-[#21D9CC]" />}
+            <NavIcon kind="account" active={activeTab === "account"} />
+            <span className="text-[11px] font-medium">Account</span>
           </button>
         </div>
       </nav>
