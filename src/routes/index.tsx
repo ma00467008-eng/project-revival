@@ -2449,16 +2449,10 @@ function ensureSeeded() {
   if (readList<UserMsg>("winzo_msgs").length === 0) {
     writeList<UserMsg>("winzo_msgs", [{ id: genId("M"), title: "Welcome to WinZO", content: "Your account is ready. Make your first deposit to get an exclusive first recharge bonus, and check My Top-up Coupons for extra rewards.", time: nowStamp(), read: false }]);
   }
-  // top-up coupons in PakVIP format (gift %, limit, code); older fixed-amount coupons are replaced once
-  const savedCoupons = readList<Coupon>("winzo_coupons");
-  if (!localStorage.getItem(`winzo_coupons_${curPhone()}`) || savedCoupons.some((c) => typeof c.rate !== "number")) {
-    const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-    const code = () => String(Math.floor(10000000 + Math.random() * 90000000));
-    writeList<Coupon>("winzo_coupons", [
-      { id: genId("C"), rate: 0.03, limit: 300, code: code(), firstOnly: true, expires: day(7) },
-      { id: genId("C"), rate: 0.05, limit: 1000, code: code(), expires: day(15) },
-      { id: genId("C"), rate: 0.02, limit: 200, code: code(), expires: day(-1) },
-    ]);
+  // no top-up coupons for now: start every account empty and clear any old demo coupons once
+  if (!localStorage.getItem(`winzo_coupons_cleared_${curPhone()}`)) {
+    writeList<Coupon>("winzo_coupons", []);
+    localStorage.setItem(`winzo_coupons_cleared_${curPhone()}`, "1");
   }
 }
 
