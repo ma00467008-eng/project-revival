@@ -478,40 +478,51 @@ export async function agentSubordinates(day: string, level: number, uid: string)
 // ---------------------------------------------------------------- //
 // VIP (Account > VIP)                                               //
 // ---------------------------------------------------------------- //
-export type VipLevel = { level: number; exp: number; levelUp: number; monthly: number; rebate: number };
-export type VipHistory = { type: "exp" | "levelup" | "monthly" | "rebate"; title: string; amount: number; time: string };
+export type VipLevel = {
+  level: number; exp: number; levelUp: number; levelUpExp: number; monthly: number; monthlyExp: number;
+  safe: number; rebate: number; maintain: number; deduct: number;
+};
+export type VipHistory = { type: "exp" | "levelup" | "monthly" | "rebate" | "maint" | "upgrade" | "downgrade"; title: string; amount: number; exp: number; time: string };
 export type VipInfo = {
-  exp: number; level: number; levels: VipLevel[]; payoutDays: number;
-  claimedLevelUp: number[]; claimedMonthly: boolean;
+  exp: number; level: number; levels: VipLevel[]; betPerExp: number; payoutDays: number;
+  maintNeed: number; maintDone: number; maintDeduct: number;
+  claimedLevelUp: number[]; monthlyReceived: number; monthlyAvailable: number;
   rebateRate: number; rebateBase: number; rebateAmount: number; history: VipHistory[];
 };
 export const VIP_CONFIG_KEY = "winzo_admin_vip_config";
+// VIP1 rewards, rebate, safe, maintenance and the EXP needed for VIP2-VIP10 match Pakvip.
+// Other values are starting points; change them in Admin > Bonuses & Wager > VIP settings.
+export const DEFAULT_BET_PER_EXP = 100;
 export const DEFAULT_VIP_LEVELS: VipLevel[] = [
-  { level: 1, exp: 3000, levelUp: 60, monthly: 30, rebate: 0.05 },
-  { level: 2, exp: 30000, levelUp: 180, monthly: 90, rebate: 0.1 },
-  { level: 3, exp: 400000, levelUp: 690, monthly: 290, rebate: 0.15 },
-  { level: 4, exp: 4000000, levelUp: 1890, monthly: 690, rebate: 0.2 },
-  { level: 5, exp: 20000000, levelUp: 6900, monthly: 1690, rebate: 0.25 },
-  { level: 6, exp: 80000000, levelUp: 16900, monthly: 6900, rebate: 0.3 },
-  { level: 7, exp: 300000000, levelUp: 69000, monthly: 16900, rebate: 0.35 },
-  { level: 8, exp: 1000000000, levelUp: 169000, monthly: 69000, rebate: 0.4 },
-  { level: 9, exp: 5000000000, levelUp: 690000, monthly: 169000, rebate: 0.45 },
-  { level: 10, exp: 9999999999, levelUp: 1690000, monthly: 690000, rebate: 0.5 },
+  { level: 1, exp: 50, levelUp: 60, levelUpExp: 5, monthly: 20, monthlyExp: 1, safe: 0.2, rebate: 0.3, maintain: 20, deduct: 10 },
+  { level: 2, exp: 500, levelUp: 180, levelUpExp: 10, monthly: 60, monthlyExp: 3, safe: 0.2, rebate: 0.35, maintain: 100, deduct: 50 },
+  { level: 3, exp: 5000, levelUp: 690, levelUpExp: 30, monthly: 230, monthlyExp: 10, safe: 0.25, rebate: 0.4, maintain: 1000, deduct: 500 },
+  { level: 4, exp: 50000, levelUp: 1890, levelUpExp: 60, monthly: 690, monthlyExp: 20, safe: 0.25, rebate: 0.45, maintain: 10000, deduct: 5000 },
+  { level: 5, exp: 200000, levelUp: 6900, levelUpExp: 120, monthly: 1690, monthlyExp: 40, safe: 0.3, rebate: 0.5, maintain: 40000, deduct: 20000 },
+  { level: 6, exp: 800000, levelUp: 16900, levelUpExp: 240, monthly: 6900, monthlyExp: 80, safe: 0.3, rebate: 0.55, maintain: 160000, deduct: 80000 },
+  { level: 7, exp: 3000000, levelUp: 69000, levelUpExp: 480, monthly: 16900, monthlyExp: 160, safe: 0.35, rebate: 0.6, maintain: 600000, deduct: 300000 },
+  { level: 8, exp: 10000000, levelUp: 169000, levelUpExp: 960, monthly: 69000, monthlyExp: 320, safe: 0.35, rebate: 0.65, maintain: 2000000, deduct: 1000000 },
+  { level: 9, exp: 30000000, levelUp: 690000, levelUpExp: 1920, monthly: 169000, monthlyExp: 640, safe: 0.4, rebate: 0.7, maintain: 6000000, deduct: 3000000 },
+  { level: 10, exp: 100000000, levelUp: 1690000, levelUpExp: 3840, monthly: 690000, monthlyExp: 1280, safe: 0.4, rebate: 0.75, maintain: 20000000, deduct: 10000000 },
 ];
 // returns the VIP page data, or an error code string
 export async function myVip(): Promise<VipInfo | string> {
   if (!getToken()) return "SESSION_EXPIRED";
   const r: any = await rpc("player_vip", { p_token: getToken() });
   if (!r.ok) return String(r.error || "NETWORK");
+  const N = (x: unknown) => Number(x) || 0;
   const levels: VipLevel[] = ((r.levels as any[]) || []).map((l) => ({
-    level: Number(l.level) || 0, exp: Number(l.exp) || 0, levelUp: Number(l.levelUp) || 0, monthly: Number(l.monthly) || 0, rebate: Number(l.rebate) || 0,
+    level: N(l.level), exp: N(l.exp), levelUp: N(l.levelUp), levelUpExp: N(l.levelUpExp), monthly: N(l.monthly), monthlyExp: N(l.monthlyExp),
+    safe: N(l.safe), rebate: N(l.rebate), maintain: N(l.maintain), deduct: N(l.deduct),
   })).filter((l) => l.level > 0).sort((a, b) => a.level - b.level);
   return {
-    exp: Number(r.exp) || 0, level: Number(r.level) || 0, levels: levels.length ? levels : DEFAULT_VIP_LEVELS,
-    payoutDays: Number(r.payout_days) || 0,
-    claimedLevelUp: ((r.claimed_levelup as any[]) || []).map(Number), claimedMonthly: !!r.claimed_monthly,
-    rebateRate: Number(r.rebate_rate) || 0, rebateBase: Number(r.rebate_base) || 0, rebateAmount: Number(r.rebate_amount) || 0,
-    history: ((r.history as any[]) || []).map((h) => ({ type: h.type, title: String(h.title || ""), amount: Number(h.amount) || 0, time: String(h.time || "") })),
+    exp: N(r.exp), level: N(r.level), levels: levels.length ? levels : DEFAULT_VIP_LEVELS,
+    betPerExp: N(r.bet_per_exp) || DEFAULT_BET_PER_EXP, payoutDays: N(r.payout_days),
+    maintNeed: N(r.maint_need), maintDone: N(r.maint_done), maintDeduct: N(r.maint_deduct),
+    claimedLevelUp: ((r.claimed_levelup as any[]) || []).map(Number),
+    monthlyReceived: N(r.monthly_received), monthlyAvailable: N(r.monthly_available),
+    rebateRate: N(r.rebate_rate), rebateBase: N(r.rebate_base), rebateAmount: N(r.rebate_amount),
+    history: ((r.history as any[]) || []).map((h) => ({ type: h.type, title: String(h.title || ""), amount: N(h.amount), exp: N(h.exp), time: String(h.time || "") })),
   };
 }
 export const vipClaim = (kind: "levelup" | "monthly" | "rebate", level = 0) =>
