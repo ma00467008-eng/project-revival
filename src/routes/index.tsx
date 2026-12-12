@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsPage } from "@/components/SettingsPage";
 import { SupportCenter } from "@/components/SupportCenter";
+import { TopUpCouponsPage, type TopUpCoupon, type CouponTab } from "@/components/CouponsPage";
 import WinGoGame from "@/components/WinGoGame";
 import TrxWinGoGame from "@/components/TrxWinGoGame";
 import K3Game from "@/components/K3Game";
@@ -2377,7 +2378,7 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
 type LedgerEntry = { id: string; type: string; amount: number; time: string; detail: string };
 type BetRecord = { id: string; gameId: string; game: string; category: string; amount: number; win: number; status: "Pending" | "Won" | "Lost"; time: string };
 type UserMsg = { id: string; title: string; content: string; time: string; read: boolean };
-type Coupon = { id: string; bonus: number; minDeposit: number; expires: string; usedAt?: string };
+type Coupon = TopUpCoupon;
 type GiftClaim = { code: string; amount: number; time: string };
 
 // Gift codes users can redeem once per account. Edit these to add your own codes.
@@ -2448,12 +2449,15 @@ function ensureSeeded() {
   if (readList<UserMsg>("winzo_msgs").length === 0) {
     writeList<UserMsg>("winzo_msgs", [{ id: genId("M"), title: "Welcome to WinZO", content: "Your account is ready. Make your first deposit to get an exclusive first recharge bonus, and check My Top-up Coupons for extra rewards.", time: nowStamp(), read: false }]);
   }
-  if (!localStorage.getItem(`winzo_coupons_${curPhone()}`)) {
+  // top-up coupons in PakVIP format (gift %, limit, code); older fixed-amount coupons are replaced once
+  const savedCoupons = readList<Coupon>("winzo_coupons");
+  if (!localStorage.getItem(`winzo_coupons_${curPhone()}`) || savedCoupons.some((c) => typeof c.rate !== "number")) {
     const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+    const code = () => String(Math.floor(10000000 + Math.random() * 90000000));
     writeList<Coupon>("winzo_coupons", [
-      { id: genId("C"), bonus: 50, minDeposit: 500, expires: day(7) },
-      { id: genId("C"), bonus: 200, minDeposit: 2000, expires: day(15) },
-      { id: genId("C"), bonus: 30, minDeposit: 300, expires: day(-1) },
+      { id: genId("C"), rate: 0.03, limit: 300, code: code(), firstOnly: true, expires: day(7) },
+      { id: genId("C"), rate: 0.05, limit: 1000, code: code(), expires: day(15) },
+      { id: genId("C"), rate: 0.02, limit: 200, code: code(), expires: day(-1) },
     ]);
   }
 }
@@ -3399,59 +3403,17 @@ function GiftPage({ onClose, onCredit, toast }: { onClose: () => void; onCredit:
 // MY TOP-UP COUPONS                                               //
 // ============================================================== //
 function CouponsPage({ onClose, onUse, toast }: { onClose: () => void; onUse: () => void; toast: (m: string) => void }) {
-  const [busy, load] = useBusyLoader();
-  const [tab, setTab] = useState<"unused" | "used" | "expired">("unused");
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   useEffect(() => { ensureSeeded(); setCoupons(readList<Coupon>("winzo_coupons")); }, []);
   const today = ymdOf(new Date());
-  const stateOf = (c: Coupon) => (c.usedAt ? "used" : c.expires < today ? "expired" : "unused");
-  const list = coupons.filter((c) => stateOf(c) === tab);
-
-  const use = (id: string) => {
-    const next = coupons.map((c) => (c.id === id ? { ...c, usedAt: nowStamp() } : c));
+  const stateOf = (c: Coupon): CouponTab => (c.usedAt ? "used" : c.expires && c.expires < today ? "expired" : "unused");
+  const use = (c: Coupon) => {
+    const next = coupons.map((x) => (x.id === c.id ? { ...x, usedAt: nowStamp() } : x));
     setCoupons(next); writeList("winzo_coupons", next);
     toast("Coupon applied to your next deposit");
     onUse();
   };
-
-  return (
-    <SubPage title="My Top-up Coupons" onClose={onClose} busy={busy}>
-      <div className="px-3 pt-3 grid grid-cols-3 gap-2 flex-shrink-0">
-        {(["unused", "used", "expired"] as const).map((t) => (
-          <button key={t} onClick={() => { if (t !== tab) load(() => setTab(t)); }} className="h-11 rounded-xl text-[13px] font-black border capitalize transition"
-            style={tab === t ? { background: THEME.gradient, color: "#15131E", borderColor: "transparent" } : { backgroundColor: AC.card, color: "#C9CED6", borderColor: AC.border }}>
-            {t === "unused" ? "Unused" : t === "used" ? "Used" : "Expired"}
-          </button>
-        ))}
-      </div>
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
-        {list.length === 0 ? <EmptyState /> : list.map((c) => {
-          const dim = tab !== "unused";
-          return (
-            <div key={c.id} className={`flex rounded-2xl overflow-hidden border ${dim ? "opacity-60" : ""}`} style={{ borderColor: AC.border }}>
-              <div className="w-28 flex-shrink-0 flex flex-col items-center justify-center py-4 relative" style={{ background: dim ? "#38374B" : "linear-gradient(135deg,#FFC94A,#F08C00)" }}>
-                <span className="text-[11px] font-bold text-white/90">Rs</span>
-                <span className="text-[28px] leading-none font-black text-white">{c.bonus}</span>
-                <span className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[#15131E]" />
-              </div>
-              <div className="flex-1 p-3 flex flex-col justify-between" style={{ backgroundColor: AC.card }}>
-                <div>
-                  <div className="text-[13px] font-black text-white">Top-up coupon</div>
-                  <div className="text-[11px] text-[#9EA2A8] mt-0.5">Deposit at least Rs {c.minDeposit.toLocaleString()} to get Rs {c.bonus}</div>
-                  <div className="text-[11px] text-[#6F7380] mt-1">{c.usedAt ? `Used: ${c.usedAt}` : `Valid until: ${c.expires}`}</div>
-                </div>
-                {tab === "unused" ? (
-                  <button onClick={() => use(c.id)} className="self-end mt-2 px-5 h-8 rounded-full text-[12px] font-black text-[#15131E]" style={{ background: THEME.gradient }}>Use</button>
-                ) : (
-                  <span className="self-end mt-2 px-3 h-7 rounded-full text-[11px] font-bold text-[#9EA2A8] border border-white/10 flex items-center">{tab === "used" ? "Used" : "Expired"}</span>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </SubPage>
-  );
+  return <TopUpCouponsPage onBack={onClose} coupons={coupons} stateOf={stateOf} onUse={use} />;
 }
 
 // ============================================================== //
