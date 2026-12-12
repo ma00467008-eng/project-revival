@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useState, useEffect, useRef } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsPage } from "@/components/SettingsPage";
+import VipPage from "@/components/VipPage";
 import { SupportCenter } from "@/components/SupportCenter";
 import { TopUpCouponsPage, type TopUpCoupon, type CouponTab } from "@/components/CouponsPage";
 import WinGoGame from "@/components/WinGoGame";
@@ -3713,7 +3714,7 @@ export function WinzoApp() {
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [language, setLanguage] = useState("English");
   useUrdu(language.includes("Urdu"));
-  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about" | "settings" | "support";
+  type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about" | "settings" | "support" | "vip";
   const [accountPage, _setAccountPage] = useState<AccountPage | null>(null);
   const aviatorBetId = useRef<string | null>(null);
 
@@ -4713,7 +4714,7 @@ export function WinzoApp() {
               onWallet={() => setActiveTab("wallet")}
               onDeposit={() => setShowDepositModal(true)}
               onWithdraw={() => setShowWithdrawModal(true)}
-              onVip={() => triggerToast(`You are VIP ${user?.vip || 0}`)}
+              onVip={() => setAccountPage("vip")}
               onGameHistory={() => setAccountPage("bets")}
               onTransactions={() => setAccountPage("tx")}
               onDepositHistory={() => setHistoryView("deposit")}
@@ -4940,6 +4941,16 @@ export function WinzoApp() {
             addLedger("Gift", amount, `Gift code ${code}`);
             addMsg("Gift received", `You redeemed gift code ${code} and received Rs ${amount}.`);
           }}
+        />
+      )}
+      {accountPage === "vip" && (
+        <VipPage
+          nickname={profile.nickname}
+          avatar={<img src={(AVATARS[profile.avatar] ?? AVATARS[0])?.img} alt="Avatar" className="w-full h-full object-cover" draggable={false} />}
+          avatarBg={(AVATARS[profile.avatar] ?? AVATARS[0])?.bg}
+          onClose={() => setAccountPage(null)}
+          toast={triggerToast}
+          onRefreshBalance={() => { if (SW.getToken()) SW.refreshMe(); }}
         />
       )}
       {accountPage === "coupons" && (
