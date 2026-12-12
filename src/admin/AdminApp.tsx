@@ -68,6 +68,8 @@ import "./admin.css";
 import LiveSupportView, { useLiveSupportBadge } from "./LiveSupportView";
 import GamesManager from "./GamesManager";
 import AgencySettings, { AGENCY_KEYS } from "@/components/AgencySettings";
+import VipSettings from "@/admin/VipSettings";
+import { VIP_CONFIG_KEY } from "@/lib/server-wallet";
 import {
   type BonusConfig,
   getBonusConfig,
@@ -481,6 +483,7 @@ export default function AdminApp() {
         "winzo_admin_bonus_config",
         GAMES_CONFIG_KEY,
         ...AGENCY_KEYS,
+        VIP_CONFIG_KEY,
       ]);
       if (failed.length) {
         setPublishState("error");
@@ -604,7 +607,7 @@ export default function AdminApp() {
         .then(({ data }: any) => {
           if (data && Array.isArray(data)) {
             data.forEach((row: any) => {
-              if (AGENCY_KEYS.includes(row.key) && !localStorage.getItem("winzo_admin_unpublished")) {
+              if ((AGENCY_KEYS.includes(row.key) || row.key === VIP_CONFIG_KEY) && !localStorage.getItem("winzo_admin_unpublished")) {
                 try { localStorage.setItem(row.key, JSON.stringify(row.value)); } catch {}
               }
               if (row.key === "winzo_admin_bonus_config" || row.key === GAMES_CONFIG_KEY) {
@@ -982,6 +985,7 @@ export default function AdminApp() {
             <div className="space-y-4">
               <BonusWagerView users={users} />
               <AgencySettings onSaved={syncToCloud} />
+              <VipSettings onSaved={syncToCloud} />
             </div>
           )}
 
