@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { PV_IMG } from "./pakvip-assets";
+import { InvitationRulesPage, RebateRatioPage, AgentLinePage, CommissionDetailsPage } from "./EarnPages";
 
 // ============================================================
 // PakVIP-style Wallet / Deposit / Withdraw / Agency (Earn) UI.
@@ -307,9 +308,9 @@ export type EarnMainProps = {
 export function EarnMain(p: EarnMainProps) {
   const touchX = useRef<number | null>(null);
   const [view, setView] = useState<"today" | "yesterday">("today");
+  // Earn sub-pages copied from PakVIP (Invitation rules, Rebate ratio, Agent line, Commission details)
+  const [page, setPage] = useState<null | "rules" | "rebate" | "agent" | "commission">(null);
   const showToday = view === "today" && !!p.live;
-  const rate = p.live?.rate ?? 0.3;
-  const rateTxt = `${rate.toFixed(2)}%`;
   const side = (title: string, icon: string, s: AgentSide) => (
     <div className="info">
       <div className="head">
@@ -326,10 +327,10 @@ export function EarnMain(p: EarnMainProps) {
     { key: "partner", title: "Partner rewards", icon: "team_partner", go: p.onPartner },
     { key: "code", title: "Copy invitation code", icon: "copy_Code", go: p.onCopyCode },
     { key: "subdata", title: "Subordinate data", icon: "team_port", go: p.onSubordinate },
-    { key: "commission", title: "Commission detail", icon: "commission", go: () => p.setOpen(p.open === "commission" ? null : "commission"), expand: true },
-    { key: "rules", title: "Invitation rules", icon: "invite_reg", go: () => p.setOpen(p.open === "rules" ? null : "rules"), expand: true },
-    { key: "agent", title: "Agent line customer service", icon: "server", go: p.onAgentService },
-    { key: "rebate", title: "Rebate ratio", icon: "rebateRatio", go: () => p.setOpen(p.open === "rebate" ? null : "rebate"), expand: true },
+    { key: "commission", title: "Commission detail", icon: "commission", go: () => setPage("commission") },
+    { key: "rules", title: "Invitation rules", icon: "invite_reg", go: () => setPage("rules") },
+    { key: "agent", title: "Agent line customer service", icon: "server", go: () => setPage("agent") },
+    { key: "rebate", title: "Rebate ratio", icon: "rebateRatio", go: () => setPage("rebate") },
   ];
   return (
     <PvPage bleed>
@@ -421,42 +422,6 @@ export function EarnMain(p: EarnMainProps) {
                 {c.key !== "code" && <Arrow className={c.expand && p.open === c.key ? "dn" : ""} />}
               </div>
             </button>
-            {c.key === "rules" && p.open === "rules" && (
-              <div className="cell-x">
-                <p>There are 6 subordinate levels. If A invites B, B is level 1 of A. If B invites C, C is level 2 of A, and so on.</p>
-                <p>Friends must register with your invitation link or enter your invitation code.</p>
-                <p>Your commission is {rateTxt} of your whole team's bets. It is calculated every night at 00:00 and added to your wallet.</p>
-              </div>
-            )}
-            {c.key === "commission" && p.open === "commission" && (
-              <div className="cell-x">
-                <div className="tbl">
-                  <div className="th"><span>Date</span><span>Team bets</span><span>Commission</span></div>
-                  {p.history.length === 0 && <span className="em">No commission records yet</span>}
-                  {p.history.map((h) => (
-                    <div className="tr" key={h.day}>
-                      <span>{h.day}</span>
-                      <span>{p.money(h.team_bet)}</span>
-                      <span className="gr">+{p.money(h.commission)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {c.key === "rebate" && p.open === "rebate" && (
-              <div className="cell-x">
-                <div className="tbl">
-                  <div className="th"><span>Level</span><span>Lottery</span><span>Casino</span></div>
-                  {[1, 2, 3, 4, 5, 6].map((l) => (
-                    <div className="tr" key={l}>
-                      <span>Level {l}</span>
-                      <span>{rateTxt}</span>
-                      <span>{rateTxt}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         ))}
 
@@ -477,6 +442,10 @@ export function EarnMain(p: EarnMainProps) {
           </div>
         </div>
       </div>
+      {page === "rules" && <InvitationRulesPage onBack={() => setPage(null)} onRebate={() => setPage("rebate")} />}
+      {page === "rebate" && <RebateRatioPage onBack={() => setPage(null)} />}
+      {page === "agent" && <AgentLinePage onBack={() => setPage(null)} />}
+      {page === "commission" && <CommissionDetailsPage onBack={() => setPage(null)} history={p.history} money={p.money} />}
     </PvPage>
   );
 }
