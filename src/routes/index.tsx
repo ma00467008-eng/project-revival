@@ -3712,6 +3712,15 @@ export function WinzoApp() {
     avatar: 0,
     lastLogin: "",
   });
+  // 11-digit invitation code (separate from the 6-digit UID), loaded from the server
+  const [myInviteCode, setMyInviteCode] = useState("");
+  const inviteUid = String(SW.getMe()?.uid || profile.uid || "");
+  useEffect(() => {
+    let live = true;
+    if (!inviteUid) { setMyInviteCode(""); return; }
+    SW.inviteCodeFor(inviteUid).then((c) => { if (live) setMyInviteCode(c); });
+    return () => { live = false; };
+  }, [inviteUid]);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [earnOpen, setEarnOpen] = useState<string | null>(null);
   const [partnerOpen, setPartnerOpen] = useState(false);
@@ -4584,8 +4593,8 @@ export function WinzoApp() {
         {/* TAB: EARN SECTION (agency / invite & earn)                    */}
         {/* ============================================================== */}
         {activeTab === "earn" && user && (() => {
-                   // invitation code is numbers only: the player's UID
-          const inviteCode = String(SW.getMe()?.uid || profile.uid || "").replace(/\D/g, "");
+          // invitation code: its own 11-digit number, separate from the 6-digit UID
+          const inviteCode = myInviteCode;
           // default directly to the requested domain
           const siteBase = ((readAdmin<string>("winzo_admin_site_url") || "").trim().replace(/\/+$/, "")) || "https://www.winzovip11.lovable.app";
           const inviteLink = `${siteBase}/#/register?invitationCode=${inviteCode}`;
