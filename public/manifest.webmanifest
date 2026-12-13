@@ -1,8 +1,8 @@
 
 {
-  "name": "WinZO Vip",
+  "name": "WinZO VIP",
   "short_name": "WinZO VIP",
-  "description": "WinZO Vip Gaming Platform",
+  "description": "WinZO VIP Gaming Platform",
   "id": "/",
   "start_url": "/?source=app",
   "scope": "/",
