@@ -82,6 +82,7 @@ import {
   UserPlus,
   FileText,
   Percent,
+  ChevronLeft as ChevronLeftIcon,
 } from "lucide-react";
 
 // ============================================================== //
@@ -2179,8 +2180,25 @@ function PhoneInput({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
-function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; vip: number; uid?: string; isNew?: boolean }) => void }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+// Shown on Earn / Wallet / Account when nobody is logged in (like pakvip21.com)
+function GuestLogin({ onLogin, onRegister }: { onLogin: () => void; onRegister: () => void }) {
+  return (
+    <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-6 animate-in fade-in duration-200">
+      <div className="w-20 h-20 rounded-full flex items-center justify-center mb-4" style={{ background: "#201D2B", boxShadow: "0 0 24px rgba(33,217,204,0.25)" }}>
+        <svg viewBox="0 0 24 24" className="w-10 h-10" fill="none" stroke="#21D9CC" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /><circle cx="12" cy="15.5" r="1.3" fill="#21D9CC" />
+        </svg>
+      </div>
+      <h2 className="text-[17px] font-black text-white">Log in now to participate</h2>
+      <p className="mt-1 text-[12px] text-[#9EA2A8]">Log in or create an account to use this section.</p>
+      <button onClick={onLogin} className="mt-6 w-full max-w-[280px] h-11 rounded-full font-black text-[15px] text-[#15131E] active:scale-95 transition" style={{ background: "linear-gradient(90deg,#21D9CC 0%,#BED921 100%)" }}>Log in</button>
+      <button onClick={onRegister} className="mt-3 w-full max-w-[280px] h-11 rounded-full font-bold text-[15px] border border-[#21D9CC] text-[#21D9CC] active:scale-95 transition">Register</button>
+    </div>
+  );
+}
+
+function AuthScreen({ onAuth, onBack, initialMode = "login" }: { onAuth: (u: { phone: string; balance: number; vip: number; uid?: string; isNew?: boolean }) => void; onBack?: () => void; initialMode?: "login" | "register" }) {
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -2257,7 +2275,12 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
         {showCaptcha && <SlideCaptcha onSuccess={finish} onClose={() => setShowCaptcha(false)} />}
 
         {/* Top bar with brand */}
-        <div className="h-14 px-4 flex items-center justify-center border-b border-white/10" style={{ background: "linear-gradient(90deg, rgba(30,42,58,0.96) 0%, rgba(32,29,43,0.96) 50%, rgba(42,31,53,0.96) 100%)" }}>
+        <div className="relative h-14 px-4 flex items-center justify-center border-b border-white/10" style={{ background: "linear-gradient(90deg, rgba(30,42,58,0.96) 0%, rgba(32,29,43,0.96) 50%, rgba(42,31,53,0.96) 100%)" }}>
+          {onBack && (
+            <button onClick={onBack} className="absolute left-2 top-1/2 -translate-y-1/2 p-2 text-white" aria-label="Back">
+              <ChevronLeftIcon className="w-6 h-6" />
+            </button>
+          )}
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl p-[2px] bg-gradient-to-br from-[#FFDE30] via-[#21D9CC] to-[#BED921]">
               <div className="w-full h-full rounded-[10px] bg-[#161420] flex items-center justify-center p-1">
@@ -3525,6 +3548,9 @@ export function WinzoApp() {
 
   // User Local Storage Wallet (with pakvip_user key & migration from winzo_play_user)
   const [user, setUser] = useState<{ phone: string; balance: number; vip: number } | null>(null);
+  // Guests can browse Home and Promotion; anything else opens the login page (like pakvip21.com)
+  const [showAuth, setShowAuth] = useState<null | "login" | "register">(null);
+  const askLogin = (m: "login" | "register" = "login") => { setShowAuth(m); window.scrollTo({ top: 0 }); };
   const [authChecked, setAuthChecked] = useState(false);
   
   // Modals
@@ -3554,12 +3580,13 @@ export function WinzoApp() {
   const setSelectedCategory = (c: string) => { if (c !== selectedCategory) withLoader(() => _setSelectedCategory(c)); };
   const setSlotVendor = (v: string) => { if (v !== slotVendor) withLoader(() => _setSlotVendor(v)); };
   const openWith = (setter: (v: boolean) => void) => (v: boolean) => (v ? withLoader(() => setter(true)) : setter(false));
-  const setShowDepositModal = openWith(_setShowDepositModal);
-  const setShowWithdrawModal = openWith(_setShowWithdrawModal);
+  const needLogin = (setter: (v: boolean) => void) => (v: boolean) => { if (v && !user) { askLogin(); return; } setter(v); };
+  const setShowDepositModal = needLogin(openWith(_setShowDepositModal));
+  const setShowWithdrawModal = needLogin(openWith(_setShowWithdrawModal));
   const setShowSupportModal = openWith(_setShowSupportModal);
   const setShowNoticeModal = openWith(_setShowNoticeModal);
-  const setHistoryView = (v: "deposit" | "withdraw" | null) => (v ? withLoader(() => _setHistoryView(v)) : _setHistoryView(null));
-  const setAccountPage = (v: AccountPage | null) => (v ? withLoader(() => _setAccountPage(v)) : _setAccountPage(null));
+  const setHistoryView = (v: "deposit" | "withdraw" | null) => (v ? (user ? withLoader(() => _setHistoryView(v)) : askLogin()) : _setHistoryView(null));
+  const setAccountPage = (v: AccountPage | null) => (v ? (user ? withLoader(() => _setAccountPage(v)) : askLogin()) : _setAccountPage(null));
   // Games: admin edits (name, photo, maintenance, hidden) from the admin Games section
   const [gameOverrides, setGameOverrides] = useState<Record<string, GameOverride>>({});
   useEffect(() => {
@@ -3578,6 +3605,7 @@ export function WinzoApp() {
   // - recharged -> opens only games listed in BUILT_GAME_IDS (none yet), otherwise nothing happens
   const setActiveGame = (g: GameItem | null) => {
     if (!g) { _setActiveGame(null); return; }
+    if (!user) { askLogin(); return; }
     if (gameOverrides[g.id]?.isMaintenance) { triggerToast("This game is under maintenance"); return; }
     if (!user || (srvMe?.deposit_count ?? 0) === 0) { triggerToast("This game requires a recharge to open. Please recharge first."); return; }
     if (!BUILT_GAME_IDS.has(g.id)) return;
@@ -3733,7 +3761,7 @@ export function WinzoApp() {
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
     const next = {
       nickname: saved?.nickname || `MEMBER${rnd(chars, 3)}${rnd(digits, 2)}${rnd(chars, 2)}`,
-      uid: saved?.uid || String(Math.floor(10000000000 + Math.random() * 90000000000)),
+      uid: saved?.uid && /^\d{6}$/.test(saved.uid) ? saved.uid : String(100000 + Math.floor(Math.random() * 900000)),
       avatar: saved?.avatar ?? Math.floor(Math.random() * AVATARS.length),
       lastLogin: fmt(now),
     };
@@ -3818,6 +3846,7 @@ export function WinzoApp() {
   useEffect(() => SW.onSessionLost((code) => {
     localStorage.removeItem("winzo_user");
     setUser(null);
+    _setActiveTab("home");
     triggerToast(SW.errorText(code));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
@@ -4014,16 +4043,20 @@ export function WinzoApp() {
   );
 
   if (!authChecked) return <PageLoader />;
-  if (!user) {
+  if (!user && showAuth) {
     return (
       <AuthScreen
+        key={showAuth}
+        initialMode={showAuth}
+        onBack={() => setShowAuth(null)}
         onAuth={(u) => {
+          setShowAuth(null);
           saveUser({ phone: u.phone, balance: u.balance, vip: u.vip });
           ensureSeeded();
                     if (u.isNew) {
             const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
             const r = (n: number, set: string) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
-            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(Math.floor(10000000000 + Math.random() * 90000000000)) });
+            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(100000 + Math.floor(Math.random() * 900000)) });
           } else if (u.uid) {
             updateProfile({ uid: u.uid });
           }
@@ -4127,6 +4160,7 @@ export function WinzoApp() {
             <Bell className="w-4 h-4" />
             <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F2554F] ring-2 ring-[#282537]" />
           </button>
+          {user ? (
           <div
             className="h-9 px-3.5 flex items-center rounded-full border"
             style={{ backgroundColor: THEME.bgL3, borderColor: "rgba(33,217,204,0.35)" }}
@@ -4135,6 +4169,12 @@ export function WinzoApp() {
               Rs {(user?.balance ?? 0).toLocaleString()}
             </span>
           </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => askLogin("login")} className="h-8 px-3 rounded-full text-[12px] font-bold border border-[#21D9CC] text-[#21D9CC] active:scale-95 transition">Log in</button>
+              <button onClick={() => askLogin("register")} className="h-8 px-3 rounded-full text-[12px] font-bold text-[#15131E] active:scale-95 transition" style={{ background: "linear-gradient(90deg,#21D9CC 0%,#BED921 100%)" }}>Register</button>
+            </div>
+          )}
         </div>
       </header>
       )}
@@ -4514,7 +4554,7 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {/* TAB: EARN SECTION (agency / invite & earn)                    */}
         {/* ============================================================== */}
-        {activeTab === "earn" && (() => {
+        {activeTab === "earn" && user && (() => {
                    // invitation code is numbers only: the player's UID
           const inviteCode = String(SW.getMe()?.uid || profile.uid || "").replace(/\D/g, "");
           // default directly to the requested domain
@@ -4677,7 +4717,7 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {/* TAB 4: WALLET SECTION (pakvip21.com/#/wallet)                  */}
         {/* ============================================================== */}
-        {activeTab === "wallet" && (
+        {activeTab === "wallet" && user && (
           <div className="animate-in fade-in duration-200">
             <WalletMain
               mainBalance={user?.balance ?? 0}
@@ -4697,11 +4737,14 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {/* TAB 5: ACCOUNT SECTION (pakvip21.com/#/main)                   */}
         {/* ============================================================== */}
-        {activeTab === "account" && (
+        {!user && (activeTab === "earn" || activeTab === "wallet" || activeTab === "account") && (
+          <GuestLogin onLogin={() => askLogin("login")} onRegister={() => askLogin("register")} />
+        )}
+        {activeTab === "account" && user && (
           <div className="animate-in fade-in duration-200">
             <AccountMain
               nickname={profile.nickname}
-              uid={profile.uid}
+              uid={srvMe?.uid || profile.uid}
               vip={user?.vip || 0}
               lastLogin={profile.lastLogin}
               balance={user?.balance ?? 0}
@@ -4709,7 +4752,7 @@ export function WinzoApp() {
               avatarBg={(AVATARS[profile.avatar] ?? AVATARS[0])?.bg}
               language={language}
               onAvatar={() => setShowAvatarPicker(true)}
-              onCopyUid={() => { navigator.clipboard.writeText(profile.uid); triggerToast("UID copied!"); }}
+              onCopyUid={() => { navigator.clipboard.writeText(srvMe?.uid || profile.uid); triggerToast("UID copied!"); }}
               onRefresh={async () => { if (SW.getToken()) await SW.refreshMe(); triggerToast("Balance refreshed"); }}
               onWallet={() => setActiveTab("wallet")}
               onDeposit={() => setShowDepositModal(true)}
@@ -4744,6 +4787,8 @@ export function WinzoApp() {
                     localStorage.removeItem("winzo_play_user");
                     setPageLoading(false);
                     setUser(null);
+                    _setActiveTab("home");
+                    setShowAuth("login");
                   }, randomLoadMs());
               }}
             />
