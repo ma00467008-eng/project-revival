@@ -17,6 +17,7 @@ import SubordinateData from "@/components/SubordinateData";
 import FortuneGemsGame from "@/components/FortuneGemsGame";
 import SuperAceGame from "@/components/SuperAceGame";
 import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
+import { DownloadAppButton, useRegisterAppWorker } from "@/components/DownloadApp";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
@@ -3816,6 +3817,7 @@ export function WinzoApp() {
     { id: "TX984101", type: "Win", amount: 2400, time: "2026-11-25 14:12", status: "Completed" },
   ]);
 
+  useRegisterAppWorker();
   const triggerToast = (msg: string) => {
     setCopyToast(msg);
     setTimeout(() => setCopyToast(""), 2500);
@@ -4179,6 +4181,7 @@ export function WinzoApp() {
 
         {/* Right: notification + balance */}
         <div className="flex items-center gap-2 flex-shrink-0">
+          <DownloadAppButton toast={triggerToast} />
           <button
             onClick={() => setAccountPage("notify")}
             className="relative w-9 h-9 rounded-full flex items-center justify-center text-[#BED921] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
