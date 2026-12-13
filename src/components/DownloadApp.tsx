@@ -185,3 +185,49 @@ function DownloadSheet({ onClose, toast }: { onClose: () => void; toast: (m: str
     </div>
   );
 }
+
+/**
+ * PakVIP-style download bar pinned above the bottom navigation on the home page.
+ * Closing it hides it until the user leaves home and comes back (the parent
+ * only renders it on the home tab, so the closed state resets automatically).
+ */
+export function DownloadAppBar({ toast }: { toast: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const [hide, setHide] = useState(true);
+  useEffect(() => setHide(isRunningAsApp()), []);
+  if (hide || closed) return open ? <DownloadSheet onClose={() => setOpen(false)} toast={toast} /> : null;
+  return (
+    <>
+      {/* spacer so the last home content isn't covered by the bar */}
+      <div className="h-[58px]" aria-hidden />
+      <div className="fixed left-1/2 -translate-x-1/2 w-full max-w-md z-40 px-2.5" style={{ bottom: "calc(62px + env(safe-area-inset-bottom, 0px))" }}>
+        <div
+          className="flex items-center gap-2.5 h-[52px] pl-2 pr-2 rounded-[12px] border border-white/[0.08] shadow-[0_-4px_18px_rgba(0,0,0,0.45)]"
+          style={{ background: "linear-gradient(90deg,#2B2639 0%,#221F2E 100%)" }}
+        >
+          <button
+            onClick={() => setClosed(true)}
+            className="w-6 h-6 flex-shrink-0 rounded-full flex items-center justify-center text-[#9EA2A8] bg-white/[0.06] active:scale-90 transition"
+            aria-label="Close"
+          >
+            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+          <img src="/icon-192.png" alt="" className="w-9 h-9 rounded-[9px] flex-shrink-0 ring-1 ring-white/10" />
+          <div className="flex-1 min-w-0 leading-tight">
+            <div className="text-white font-black text-[13px] truncate">Download WinZO APP</div>
+            <div className="text-[#9EA2A8] text-[10.5px] truncate">Faster login & exclusive gifts</div>
+          </div>
+          <button
+            onClick={() => setOpen(true)}
+            className="h-8 px-3.5 flex-shrink-0 rounded-full flex items-center gap-1 text-[12px] font-black text-[#15131E] bg-gradient-to-r from-[#21D9CC] to-[#BED921] shadow-[0_0_12px_rgba(33,217,204,0.35)] active:scale-95 transition"
+          >
+            <DownloadGlyph className="w-3.5 h-3.5" />
+            Download
+          </button>
+        </div>
+      </div>
+      {open && <DownloadSheet onClose={() => setOpen(false)} toast={toast} />}
+    </>
+  );
+}
