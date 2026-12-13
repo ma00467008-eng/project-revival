@@ -17,7 +17,6 @@ import SubordinateData from "@/components/SubordinateData";
 import FortuneGemsGame from "@/components/FortuneGemsGame";
 import SuperAceGame from "@/components/SuperAceGame";
 import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
-import { DownloadAppButton, useRegisterAppWorker } from "@/components/DownloadApp";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
@@ -83,6 +82,7 @@ import {
   UserPlus,
   FileText,
   Percent,
+  ChevronLeft as ChevronLeftIcon,
 } from "lucide-react";
 
 // ============================================================== //
@@ -2180,8 +2180,46 @@ function PhoneInput({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
-function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; vip: number; uid?: string; isNew?: boolean }) => void }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+// Bottom sheet shown when a guest taps Earn / Wallet / Account (same behaviour as pakvip21.com):
+// the page stays where it is and this sheet slides up from the bottom.
+const GUEST_GIFT_IMG = "data:image/webp;base64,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";
+function GuestLoginSheet({ open, onLogin, onClose }: { open: boolean; onLogin: () => void; onClose: () => void }) {
+  if (!open) return null;
+  const Leaf = ({ flip }: { flip?: boolean }) => (
+    <svg viewBox="0 0 16 28" className="w-3.5 h-6" style={flip ? { transform: "scaleX(-1)" } : undefined}>
+      <defs><linearGradient id="glg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#BED921" /><stop offset="1" stopColor="#21D9CC" /></linearGradient></defs>
+      <path d="M8 2c4 3 5 8 1 11-3 2-3 5 1 7" stroke="url(#glg)" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <circle cx="10" cy="25" r="2.6" fill="#21D9CC" />
+    </svg>
+  );
+  return (
+    <div className="fixed inset-0 z-[90] flex justify-center" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-black/60 animate-in fade-in duration-200" onClick={onClose} />
+      <div className="relative mt-auto w-full max-w-md animate-in slide-in-from-bottom duration-300">
+        <img src={GUEST_GIFT_IMG} alt="" draggable={false} className="absolute left-1/2 -translate-x-1/2 -top-[92px] w-[170px] h-[170px] object-contain pointer-events-none select-none drop-shadow-[0_8px_18px_rgba(255,60,90,0.35)]" />
+        <div className="rounded-t-[26px] pt-[96px] pb-7 px-6 text-center" style={{ background: "linear-gradient(180deg,#24484A 0%,#1E2A33 26%,#1B1A26 52%)" }}>
+          <div className="flex items-center justify-center gap-2.5">
+            <Leaf />
+            <h2 className="text-[21px] font-black text-white tracking-wide">Event Rewards</h2>
+            <Leaf flip />
+          </div>
+          <p className="mt-5 text-[14px] leading-[1.6] text-white/90">
+            Log in to join <span className="text-[#21D9CC] font-bold">Event Rewards</span> and unlock all <b className="font-black">8</b> exclusive rewards
+          </p>
+          <button onClick={onLogin} className="mt-9 w-full max-w-[320px] h-[46px] rounded-full font-black text-[16px] text-[#15131E] active:scale-95 transition" style={{ background: "linear-gradient(90deg,#21D9CC 0%,#BED921 100%)" }}>
+            Log in now to participate
+          </button>
+          <button onClick={onClose} className="mt-5 block mx-auto text-[14px] text-white/85 active:opacity-70">
+            Not logging in now, continue browsing
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AuthScreen({ onAuth, onBack, initialMode = "login" }: { onAuth: (u: { phone: string; balance: number; vip: number; uid?: string; isNew?: boolean }) => void; onBack?: () => void; initialMode?: "login" | "register" }) {
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -2258,7 +2296,12 @@ function AuthScreen({ onAuth }: { onAuth: (u: { phone: string; balance: number; 
         {showCaptcha && <SlideCaptcha onSuccess={finish} onClose={() => setShowCaptcha(false)} />}
 
         {/* Top bar with brand */}
-        <div className="h-14 px-4 flex items-center justify-center border-b border-white/10" style={{ background: "linear-gradient(90deg, rgba(30,42,58,0.96) 0%, rgba(32,29,43,0.96) 50%, rgba(42,31,53,0.96) 100%)" }}>
+        <div className="relative h-14 px-4 flex items-center justify-center border-b border-white/10" style={{ background: "linear-gradient(90deg, rgba(30,42,58,0.96) 0%, rgba(32,29,43,0.96) 50%, rgba(42,31,53,0.96) 100%)" }}>
+          {onBack && (
+            <button onClick={onBack} className="absolute left-2 top-1/2 -translate-y-1/2 p-2 text-white" aria-label="Back">
+              <ChevronLeftIcon className="w-6 h-6" />
+            </button>
+          )}
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl p-[2px] bg-gradient-to-br from-[#FFDE30] via-[#21D9CC] to-[#BED921]">
               <div className="w-full h-full rounded-[10px] bg-[#161420] flex items-center justify-center p-1">
@@ -3526,6 +3569,13 @@ export function WinzoApp() {
 
   // User Local Storage Wallet (with pakvip_user key & migration from winzo_play_user)
   const [user, setUser] = useState<{ phone: string; balance: number; vip: number } | null>(null);
+  // Guests can browse Home and Promotion; anything else opens the login page (like pakvip21.com)
+  const [showAuth, setShowAuth] = useState<null | "login" | "register">(null);
+  const askLogin = (m: "login" | "register" = "login") => { setShowAuth(m); window.scrollTo({ top: 0 }); };
+  const [guestSheet, setGuestSheet] = useState(false);
+  useEffect(() => {
+    if (!user && (activeTab === "earn" || activeTab === "wallet" || activeTab === "account")) _setActiveTab("home");
+  }, [user, activeTab]);
   const [authChecked, setAuthChecked] = useState(false);
   
   // Modals
@@ -3549,18 +3599,21 @@ export function WinzoApp() {
     fn(); // instant: no loader on tab / section switches
   };
   const setActiveTab = (t: "earn" | "promo" | "home" | "wallet" | "account") => {
+    // Guests stay on the current page and get the login sheet (like pakvip21.com)
+    if (!user && (t === "earn" || t === "wallet" || t === "account")) { setGuestSheet(true); return; }
     if (t === activeTab) return;
     withLoader(() => { _setActiveTab(t); window.scrollTo({ top: 0 }); });
   };
   const setSelectedCategory = (c: string) => { if (c !== selectedCategory) withLoader(() => _setSelectedCategory(c)); };
   const setSlotVendor = (v: string) => { if (v !== slotVendor) withLoader(() => _setSlotVendor(v)); };
   const openWith = (setter: (v: boolean) => void) => (v: boolean) => (v ? withLoader(() => setter(true)) : setter(false));
-  const setShowDepositModal = openWith(_setShowDepositModal);
-  const setShowWithdrawModal = openWith(_setShowWithdrawModal);
+  const needLogin = (setter: (v: boolean) => void) => (v: boolean) => { if (v && !user) { askLogin(); return; } setter(v); };
+  const setShowDepositModal = needLogin(openWith(_setShowDepositModal));
+  const setShowWithdrawModal = needLogin(openWith(_setShowWithdrawModal));
   const setShowSupportModal = openWith(_setShowSupportModal);
   const setShowNoticeModal = openWith(_setShowNoticeModal);
-  const setHistoryView = (v: "deposit" | "withdraw" | null) => (v ? withLoader(() => _setHistoryView(v)) : _setHistoryView(null));
-  const setAccountPage = (v: AccountPage | null) => (v ? withLoader(() => _setAccountPage(v)) : _setAccountPage(null));
+  const setHistoryView = (v: "deposit" | "withdraw" | null) => (v ? (user ? withLoader(() => _setHistoryView(v)) : askLogin()) : _setHistoryView(null));
+  const setAccountPage = (v: AccountPage | null) => (v ? (user ? withLoader(() => _setAccountPage(v)) : askLogin()) : _setAccountPage(null));
   // Games: admin edits (name, photo, maintenance, hidden) from the admin Games section
   const [gameOverrides, setGameOverrides] = useState<Record<string, GameOverride>>({});
   useEffect(() => {
@@ -3579,6 +3632,7 @@ export function WinzoApp() {
   // - recharged -> opens only games listed in BUILT_GAME_IDS (none yet), otherwise nothing happens
   const setActiveGame = (g: GameItem | null) => {
     if (!g) { _setActiveGame(null); return; }
+    if (!user) { askLogin(); return; }
     if (gameOverrides[g.id]?.isMaintenance) { triggerToast("This game is under maintenance"); return; }
     if (!user || (srvMe?.deposit_count ?? 0) === 0) { triggerToast("This game requires a recharge to open. Please recharge first."); return; }
     if (!BUILT_GAME_IDS.has(g.id)) return;
@@ -3734,7 +3788,7 @@ export function WinzoApp() {
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
     const next = {
       nickname: saved?.nickname || `MEMBER${rnd(chars, 3)}${rnd(digits, 2)}${rnd(chars, 2)}`,
-      uid: saved?.uid || String(Math.floor(10000000000 + Math.random() * 90000000000)),
+      uid: saved?.uid && /^\d{6}$/.test(saved.uid) ? saved.uid : String(100000 + Math.floor(Math.random() * 900000)),
       avatar: saved?.avatar ?? Math.floor(Math.random() * AVATARS.length),
       lastLogin: fmt(now),
     };
@@ -3762,7 +3816,6 @@ export function WinzoApp() {
     { id: "TX984101", type: "Win", amount: 2400, time: "2026-11-25 14:12", status: "Completed" },
   ]);
 
-  useRegisterAppWorker();
   const triggerToast = (msg: string) => {
     setCopyToast(msg);
     setTimeout(() => setCopyToast(""), 2500);
@@ -3820,6 +3873,7 @@ export function WinzoApp() {
   useEffect(() => SW.onSessionLost((code) => {
     localStorage.removeItem("winzo_user");
     setUser(null);
+    _setActiveTab("home");
     triggerToast(SW.errorText(code));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
@@ -4016,16 +4070,20 @@ export function WinzoApp() {
   );
 
   if (!authChecked) return <PageLoader />;
-  if (!user) {
+  if (!user && showAuth) {
     return (
       <AuthScreen
+        key={showAuth}
+        initialMode={showAuth}
+        onBack={() => setShowAuth(null)}
         onAuth={(u) => {
+          setShowAuth(null);
           saveUser({ phone: u.phone, balance: u.balance, vip: u.vip });
           ensureSeeded();
                     if (u.isNew) {
             const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
             const r = (n: number, set: string) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join("");
-            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(Math.floor(10000000000 + Math.random() * 90000000000)) });
+            updateProfile({ nickname: `MEMBER${r(3, L)}${r(2, "0123456789")}${r(2, L)}`, uid: u.uid || String(100000 + Math.floor(Math.random() * 900000)) });
           } else if (u.uid) {
             updateProfile({ uid: u.uid });
           }
@@ -4121,7 +4179,6 @@ export function WinzoApp() {
 
         {/* Right: notification + balance */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          <DownloadAppButton toast={triggerToast} />
           <button
             onClick={() => setAccountPage("notify")}
             className="relative w-9 h-9 rounded-full flex items-center justify-center text-[#BED921] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
@@ -4130,6 +4187,7 @@ export function WinzoApp() {
             <Bell className="w-4 h-4" />
             <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F2554F] ring-2 ring-[#282537]" />
           </button>
+          {user ? (
           <div
             className="h-9 px-3.5 flex items-center rounded-full border"
             style={{ backgroundColor: THEME.bgL3, borderColor: "rgba(33,217,204,0.35)" }}
@@ -4138,6 +4196,12 @@ export function WinzoApp() {
               Rs {(user?.balance ?? 0).toLocaleString()}
             </span>
           </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => askLogin("login")} className="h-8 px-3 rounded-full text-[12px] font-bold border border-[#21D9CC] text-[#21D9CC] active:scale-95 transition">Log in</button>
+              <button onClick={() => askLogin("register")} className="h-8 px-3 rounded-full text-[12px] font-bold text-[#15131E] active:scale-95 transition" style={{ background: "linear-gradient(90deg,#21D9CC 0%,#BED921 100%)" }}>Register</button>
+            </div>
+          )}
         </div>
       </header>
       )}
@@ -4517,7 +4581,7 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {/* TAB: EARN SECTION (agency / invite & earn)                    */}
         {/* ============================================================== */}
-        {activeTab === "earn" && (() => {
+        {activeTab === "earn" && user && (() => {
                    // invitation code is numbers only: the player's UID
           const inviteCode = String(SW.getMe()?.uid || profile.uid || "").replace(/\D/g, "");
           // default directly to the requested domain
@@ -4680,7 +4744,7 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {/* TAB 4: WALLET SECTION (pakvip21.com/#/wallet)                  */}
         {/* ============================================================== */}
-        {activeTab === "wallet" && (
+        {activeTab === "wallet" && user && (
           <div className="animate-in fade-in duration-200">
             <WalletMain
               mainBalance={user?.balance ?? 0}
@@ -4700,11 +4764,12 @@ export function WinzoApp() {
         {/* ============================================================== */}
         {/* TAB 5: ACCOUNT SECTION (pakvip21.com/#/main)                   */}
         {/* ============================================================== */}
-        {activeTab === "account" && (
+        <GuestLoginSheet open={!user && guestSheet} onClose={() => setGuestSheet(false)} onLogin={() => { setGuestSheet(false); askLogin("login"); }} />
+        {activeTab === "account" && user && (
           <div className="animate-in fade-in duration-200">
             <AccountMain
               nickname={profile.nickname}
-              uid={profile.uid}
+              uid={srvMe?.uid || profile.uid}
               vip={user?.vip || 0}
               lastLogin={profile.lastLogin}
               balance={user?.balance ?? 0}
@@ -4712,7 +4777,7 @@ export function WinzoApp() {
               avatarBg={(AVATARS[profile.avatar] ?? AVATARS[0])?.bg}
               language={language}
               onAvatar={() => setShowAvatarPicker(true)}
-              onCopyUid={() => { navigator.clipboard.writeText(profile.uid); triggerToast("UID copied!"); }}
+              onCopyUid={() => { navigator.clipboard.writeText(srvMe?.uid || profile.uid); triggerToast("UID copied!"); }}
               onRefresh={async () => { if (SW.getToken()) await SW.refreshMe(); triggerToast("Balance refreshed"); }}
               onWallet={() => setActiveTab("wallet")}
               onDeposit={() => setShowDepositModal(true)}
@@ -4747,6 +4812,8 @@ export function WinzoApp() {
                     localStorage.removeItem("winzo_play_user");
                     setPageLoading(false);
                     setUser(null);
+                    _setActiveTab("home");
+                    setShowAuth("login");
                   }, randomLoadMs());
               }}
             />
