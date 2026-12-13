@@ -168,8 +168,32 @@ function sessionLost(code: string) {
 // ---------------------------------------------------------------- //
 // player                                                            //
 // ---------------------------------------------------------------- //
+// The invitation code (11 digits) is separate from the UID (6 digits).
+// The server still links teams by UID, so turn the code into the inviter's UID first.
+export async function inviteToUid(code: string): Promise<string> {
+  const c = (code || "").replace(/\D/g, "");
+  if (!c) return "";
+  try {
+    const { data, error } = await (supabase as any).rpc("invite_to_uid", { p_code: c });
+    if (!error && typeof data === "string" && data) return data;
+  } catch {}
+  return c;
+}
+const inviteCodeCache: Record<string, string> = {};
+export async function inviteCodeFor(uid: string): Promise<string> {
+  const u = (uid || "").replace(/\D/g, "");
+  if (!u) return "";
+  if (inviteCodeCache[u]) return inviteCodeCache[u];
+  try {
+    const { data, error } = await (supabase as any).rpc("invite_code_for_uid", { p_uid: u });
+    if (!error && typeof data === "string" && data) { inviteCodeCache[u] = data; return data; }
+  } catch {}
+  return "";
+}
+
 export async function register(phone: string, password: string, invite: string) {
-  const r = await rpc("player_register", { p_phone: phone, p_password: password, p_invite: invite || "" });
+  const inviterUid = await inviteToUid(invite);
+  const r = await rpc("player_register", { p_phone: phone, p_password: password, p_invite: inviterUid });
   if (r.ok && r.token) setToken(r.token);
   return r;
 }
