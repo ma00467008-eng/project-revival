@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.lovable.winzovip11.twa",
+        "sha256_cert_fingerprints": ["B6:00:0A:26:B2:EC:B0:84:DB:2A:8D:00:65:87:1D:80:E5:15:4E:D3:C2:E0:FB:F8:A5:BA:58:DE:E7:09:0D:4D"]
+      }
+    }]
