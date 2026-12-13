@@ -17,7 +17,7 @@ import SubordinateData from "@/components/SubordinateData";
 import FortuneGemsGame from "@/components/FortuneGemsGame";
 import SuperAceGame from "@/components/SuperAceGame";
 import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
-import { DownloadAppButton, useRegisterAppWorker } from "@/components/DownloadApp";
+import { DownloadAppBar, useRegisterAppWorker } from "@/components/DownloadApp";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
@@ -4181,7 +4181,6 @@ export function WinzoApp() {
 
         {/* Right: notification + balance */}
         <div className="flex items-center gap-2 flex-shrink-0">
-          <DownloadAppButton toast={triggerToast} />
           <button
             onClick={() => setAccountPage("notify")}
             className="relative w-9 h-9 rounded-full flex items-center justify-center text-[#BED921] border border-white/[0.06] bg-[#282537] active:scale-95 transition"
@@ -4827,6 +4826,8 @@ export function WinzoApp() {
 
       {/* ============================================================== */}
       {/* 4. AUTHENTIC 5-TAB BOTTOM NAVIGATION BAR (pakvip21 exact)     */}
+      {/* ============================================================== */}
+      {activeTab === "home" && <DownloadAppBar toast={triggerToast} />}
       {/* ============================================================== */}
       <nav
         className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-40 border-t backdrop-blur-lg"
