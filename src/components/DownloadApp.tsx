@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** Path of the real Android app. Upload your APK to public/app.apk on GitHub. */
-export const APK_URL = "/app.apk";
+export const APK_URL = "/WinZO%20VIP.apk";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
