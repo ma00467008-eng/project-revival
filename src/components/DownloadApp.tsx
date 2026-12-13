@@ -130,7 +130,7 @@ function DownloadSheet({ onClose, toast }: { onClose: () => void; toast: (m: str
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15" />
         <div className="flex items-center gap-3 mb-4">
-          <img src="/icons/icon-192.png" alt="" className="w-12 h-12 rounded-[12px] ring-1 ring-white/10" />
+          <img src="/icon-192.png" alt="" className="w-12 h-12 rounded-[12px] ring-1 ring-white/10" />
           <div className="min-w-0 flex-1">
             <div className="text-white font-black text-[16px] leading-tight">Download WinZO App</div>
             <div className="text-[#9EA2A8] text-[11.5px] mt-0.5">Faster login, one-tap access, exclusive gifts</div>
