@@ -4596,7 +4596,18 @@ export function WinzoApp() {
           // invitation code: its own 11-digit number, separate from the 6-digit UID
           const inviteCode = myInviteCode;
           // default directly to the requested domain
-          const siteBase = ((readAdmin<string>("winzo_admin_site_url") || "").trim().replace(/\/+$/, "")) || "https://www.winzovip11.lovable.app";
+          const siteBase = (() => {
+            const LIVE = "https://winzovip11.lovable.app";
+            let base = (readAdmin<string>("winzo_admin_site_url") || "").trim().replace(/\/+$/, "");
+            if (!base) {
+              const o = window.location.origin;
+              // preview / editor addresses can't be opened by other people, so use the live site
+              base = /lovableproject\.com|id-preview|localhost|127\.0\.0\.1/i.test(o) ? LIVE : o;
+            }
+            if (!/^https?:\/\//i.test(base)) base = "https://" + base;
+            // lovable.app sites have no "www." address — it gives "site can't be reached"
+            return base.replace(/^(https?:\/\/)www\.([^/]+\.lovable\.app)/i, "$1$2");
+          })();
           const inviteLink = `${siteBase}/#/register?invitationCode=${inviteCode}`;
           const copy = (text: string, msg: string) => {
             navigator.clipboard.writeText(text);
