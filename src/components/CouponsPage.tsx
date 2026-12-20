@@ -18,8 +18,8 @@ export type TopUpCoupon = {
 };
 
 const T = {
-  bg: "#15131E", card: "#201D2B", card2: "#282537", pill: "#38374B", border: "rgba(177,131,90,0.18)",
-  text: "#E6EBF0", text2: "#D8CBBE", text3: "#6F7380",
+  bg: "#F2F3F5", card: "#FFFFFF", card2: "#F7F3EE", pill: "#EADFD3", border: "rgba(177,131,90,0.18)",
+  text: "#1E2637", text2: "#5B6475", text3: "#768096",
   gradient: "linear-gradient(90deg, #B1835A 0%, #D9AD82 100%)",
 };
 
