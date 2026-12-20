@@ -81,7 +81,7 @@ const RAW =
   ".pvw .er-sv a .t h3{color:#1E2637;font-size:.37333rem;font-weight:500;margin:0 0 .08rem}" +
   ".pvw .er-sv a .t p{color:#768096;font-size:.32rem;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   ".pvw .er-sv a .go{flex:none;height:.69333rem;line-height:.69333rem;padding:0 .32rem;border-radius:99rem;background:linear-gradient(90deg,#B1835A 0%,#D9AD82 100%);color:#FFFFFF;font-size:.32rem;font-weight:600}" +
-  ".pvw .er-sv .ft{text-align:center;color:#A0A7B6;font-size:.29333rem;margin-top:.4rem}" +
+  ".pvw .er-sv .ft{text-align:center;color:#7D8597;font-size:.29333rem;margin-top:.4rem}" +
   // ---------- Commission details ----------
   ".pvw .er-cm{padding:0 .32rem .8rem}" +
   ".pvw .er-sel{position:sticky;top:1.22667rem;z-index:5;background:#F2F3F5;padding:.26667rem 0 .26667rem}" +
@@ -90,10 +90,10 @@ const RAW =
   ".pvw .er-sel input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;color-scheme:dark}" +
   ".pvw .er-ci{background:#FFFFFF;border-radius:.26667rem;padding:.32rem .26667rem;margin-top:.13333rem}" +
   ".pvw .er-ci .h{display:flex;justify-content:space-between;align-items:center;padding-bottom:.26667rem;margin-bottom:.21333rem;border-bottom:.01333rem solid #EADFD3;color:#1E2637;font-size:.37333rem}" +
-  ".pvw .er-ci .h span:last-child{color:#17B15E;font-size:.32rem}" +
+  ".pvw .er-ci .h span:last-child{color:#0F9150;font-size:.32rem}" +
   ".pvw .er-ci .r{display:flex;justify-content:space-between;align-items:center;padding:.13333rem 0;font-size:.34667rem;color:#768096}" +
   ".pvw .er-ci .r span:last-child{color:#1E2637}" +
-  ".pvw .er-ci .r.m span:last-child{color:#DD9138;font-weight:600}";
+  ".pvw .er-ci .r.m span:last-child{color:#B8732E;font-weight:600}";
 const CSS = RAW.replace(/(-?\d*\.?\d+)rem/g, (_m, n) => `calc(var(--r)*${n})`);
 
 const Down = () => (
