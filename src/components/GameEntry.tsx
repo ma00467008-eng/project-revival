@@ -7,22 +7,22 @@ export function EnterGameConfirm({ onConfirm, onCancel }: { game?: GameItem; onC
     <div className="fixed inset-0 z-[80] bg-black/70 flex items-center justify-center px-8" onClick={onCancel}>
       <div
         className="w-full max-w-[300px] rounded-2xl overflow-hidden shadow-2xl"
-        style={{ background: "#2B2340", border: "1px solid #3A3152" }}
+        style={{ background: "#FFFFFF", border: "1px solid #EADFD3" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pt-5 pb-2 text-center text-[17px] font-black tracking-wide text-[#E6EBF0]">Tip</div>
+        <div className="pt-5 pb-2 text-center text-[17px] font-black tracking-wide text-[#1E2637]">Tip</div>
         <div className="px-6 pb-6 text-center">
-          <p className="text-[14px] text-[#C9C3D9] leading-relaxed">Are you sure you want to join the game?</p>
+          <p className="text-[14px] text-[#4A5060] leading-relaxed">Are you sure you want to join the game?</p>
         </div>
-        <div className="flex border-t" style={{ borderColor: "#3A3152" }}>
-          <button onClick={onCancel} className="flex-1 py-3.5 text-[15px] font-semibold text-[#9EA2A8] active:bg-white/5">
+        <div className="flex border-t" style={{ borderColor: "#F7F3EE" }}>
+          <button onClick={onCancel} className="flex-1 py-3.5 text-[15px] font-semibold text-[#768096] active:bg-[#F7F3EE]">
             Cancel
           </button>
-          <div className="w-px" style={{ background: "#3A3152" }} />
+          <div className="w-px" style={{ background: "#F7F3EE" }} />
           <button
             onClick={onConfirm}
-            className="flex-1 py-3.5 text-[15px] font-black text-[#0b1021] active:opacity-80"
-            style={{ background: "linear-gradient(90deg,#21D9CC,#B4F25A)" }}
+            className="flex-1 py-3.5 text-[15px] font-black text-[#FFFFFF] active:opacity-80"
+            style={{ background: "linear-gradient(90deg,#B1835A,#D9AD82)" }}
           >
             Confirm
           </button>
@@ -70,7 +70,7 @@ function SpribeLoader(_: { game: GameItem; durationMs: number }) {
         @keyframes spDotA { 0%,100% { transform: scale(1); background: #E1131D; } 50% { transform: scale(.6); background: #8E0E14; } }
         @keyframes spDotB { 0%,100% { transform: scale(.6); background: #8E0E14; } 50% { transform: scale(1); background: #E1131D; } }
       `}</style>
-      <div className="font-bold tracking-[0.04em]" style={{ color: "#5c5c5c", fontSize: "min(3vw, 15px)" }}>POWERED BY</div>
+      <div className="font-bold tracking-[0.04em]" style={{ color: "#A0A7B6", fontSize: "min(3vw, 15px)" }}>POWERED BY</div>
       <img src={SPRIBE_LOGO} alt="SPRIBE" className="h-auto" style={{ width: "min(37vw, 190px)", marginTop: "min(0.6vw, 3px)" }} draggable={false} />
       <div className="flex items-center" style={{ marginTop: "min(6vw, 30px)", gap: "min(0.8vw, 4px)" }}>
         <span className="rounded-full" style={{ width: "min(2.8vw, 14px)", height: "min(2.8vw, 14px)", animation: "spDotA .9s ease-in-out infinite" }} />
@@ -87,16 +87,16 @@ function AviatorLoader({ durationMs }: { game: GameItem; durationMs: number }) {
     <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center select-none px-4" style={{ background: "#000" }}>
       <img src={AVIATOR_LOGO} alt="Aviator" className="h-auto" style={{ width: "min(53vw, 270px)" }} draggable={false} />
       <div className="w-full flex items-center" style={{ maxWidth: 520, gap: "min(1.5vw, 8px)", marginTop: "min(0.8vw, 4px)" }}>
-        <div className="flex-1 rounded-full overflow-hidden" style={{ height: "min(1.4vw, 7px)", background: "#3a3a3a" }}>
+        <div className="flex-1 rounded-full overflow-hidden" style={{ height: "min(1.4vw, 7px)", background: "#F7F3EE" }}>
           <div className="h-full rounded-full transition-[width] duration-100" style={{ width: `${pct}%`, background: "#E1103A" }} />
         </div>
         <span style={{ color: "#E1103A", fontSize: "min(3.6vw, 18px)", minWidth: "3.2em", textAlign: "right" }}>{pct}%</span>
       </div>
-      <div className="flex items-center justify-center text-white whitespace-nowrap" style={{ marginTop: "min(7vw, 36px)", gap: "min(1.5vw, 8px)", fontSize: "min(3.9vw, 20px)" }}>
+      <div className="flex items-center justify-center text-[#1E2637] whitespace-nowrap" style={{ marginTop: "min(7vw, 36px)", gap: "min(1.5vw, 8px)", fontSize: "min(3.9vw, 20px)" }}>
         <img src={AVIATOR_SCRIPT} alt="Aviator" className="w-auto" style={{ height: "min(5.8vw, 30px)" }} draggable={false} />
         <span>is a 100% provably fair game.</span>
       </div>
-      <p className="text-center text-white" style={{ maxWidth: 560, marginTop: "min(2vw, 10px)", fontSize: "min(3vw, 15px)", lineHeight: 2.65 }}>
+      <p className="text-center text-[#1E2637]" style={{ maxWidth: 560, marginTop: "min(2vw, 10px)", fontSize: "min(3vw, 15px)", lineHeight: 2.65 }}>
         If you find that the game has modified the game results and submit relevant evidence to customer service, you can receive a maximum compensation of 100000 USDT
       </p>
     </div>
@@ -125,7 +125,7 @@ function ChickenRoadLoader({ durationMs }: { durationMs: number }) {
       </div>
       <div className="text-center font-extrabold leading-snug" style={{ marginTop: "min(14vw, 70px)", fontSize: "min(3.4vw, 17px)" }}>
         <div style={{ color: "#F5D38A" }}>CHICKEN ROAD 2<sup style={{ fontSize: "0.55em" }}>TM</sup></div>
-        <div className="text-white">is a 100% provably fair game.</div>
+        <div className="text-[#1E2637]">is a 100% provably fair game.</div>
       </div>
     </div>
   );
@@ -134,12 +134,12 @@ function ChickenRoadLoader({ durationMs }: { durationMs: number }) {
 // Chicken Road 2 (2nd banner): INOUT logo with spinner + "Loading..."
 function InoutBrandLoader() {
   return (
-    <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center select-none" style={{ background: "radial-gradient(circle at 50% 47%, #1c2633 0%, #141c28 28%, #0e1621 60%)", fontFamily: "Montserrat, Inter, system-ui, sans-serif" }}>
+    <div className="fixed inset-0 z-[90] flex flex-col items-center justify-center select-none" style={{ background: "radial-gradient(circle at 50% 47%, #FFFFFF 0%, #F2F3F5 28%, #F2F3F5 60%)", fontFamily: "Montserrat, Inter, system-ui, sans-serif" }}>
       <style>{`@keyframes ioSpin { to { transform: rotate(360deg); } }`}</style>
       <img src={INOUT_LOGO} alt="INOUT" className="h-auto" style={{ width: "min(59vw, 300px)", marginTop: "-2vh" }} draggable={false} />
       <div className="flex items-center" style={{ marginTop: "min(15vw, 72px)", gap: "min(2.8vw, 14px)" }}>
         <span className="rounded-full" style={{ width: "min(6.6vw, 32px)", height: "min(6.6vw, 32px)", border: "min(0.7vw, 3.5px) solid #e6e6e6", borderTopColor: "transparent", animation: "ioSpin .9s linear infinite" }} />
-        <span className="text-[#e6e6e6]" style={{ fontSize: "min(3.7vw, 18px)" }}>Loading...</span>
+        <span className="text-[#1E2637]" style={{ fontSize: "min(3.7vw, 18px)" }}>Loading...</span>
       </div>
     </div>
   );
@@ -151,7 +151,7 @@ function InoutScreen({ game, durationMs }: { game: GameItem; durationMs: number 
   return (
     <div
       className="fixed inset-0 z-[90] flex flex-col items-center justify-center select-none"
-      style={{ background: "radial-gradient(circle at 50% 40%, #1d1630 0%, #0c0914 70%)" }}
+      style={{ background: "radial-gradient(circle at 50% 40%, #F2F3F5 0%, #F2F3F5 70%)" }}
     >
       <style>{`
         @keyframes inoutPulse { 0%,100% { transform: scale(1); filter: drop-shadow(0 0 10px rgba(255,184,0,.35)); } 50% { transform: scale(1.06); filter: drop-shadow(0 0 22px rgba(255,184,0,.7)); } }
@@ -162,11 +162,11 @@ function InoutScreen({ game, durationMs }: { game: GameItem; durationMs: number 
       <div className="relative w-40 h-40 flex items-center justify-center">
         <div
           className="absolute inset-0 rounded-full"
-          style={{ border: "3px solid rgba(255,255,255,.08)", borderTopColor: "#FFB800", borderRightColor: "#FF6A00", animation: "inoutSpin 1.1s linear infinite" }}
+          style={{ border: "3px solid rgba(177,131,90,0.18)", borderTopColor: "#FFB800", borderRightColor: "#FF6A00", animation: "inoutSpin 1.1s linear infinite" }}
         />
         <div style={{ animation: "inoutPulse 1.6s ease-in-out infinite" }} className="flex flex-col items-center">
           <div className="flex items-baseline font-black italic leading-none" style={{ fontSize: 44, letterSpacing: "-1px" }}>
-            <span className="text-white">IN</span>
+            <span className="text-[#1E2637]">IN</span>
             <span
               style={{
                 background: "linear-gradient(180deg,#FFE066 0%,#FFB800 45%,#FF6A00 100%)",
@@ -177,12 +177,12 @@ function InoutScreen({ game, durationMs }: { game: GameItem; durationMs: number 
               OUT
             </span>
           </div>
-          <div className="text-[11px] font-bold tracking-[0.5em] text-[#C9C3D9] mt-1 pl-[0.5em]">GAMES</div>
+          <div className="text-[11px] font-bold tracking-[0.5em] text-[#4A5060] mt-1 pl-[0.5em]">GAMES</div>
         </div>
       </div>
 
-      <div className="mt-8 text-[15px] font-bold text-white">{game.title}</div>
-      <div className="mt-4 w-56 h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,.1)" }}>
+      <div className="mt-8 text-[15px] font-bold text-[#1E2637]">{game.title}</div>
+      <div className="mt-4 w-56 h-2 rounded-full overflow-hidden" style={{ background: "rgba(177,131,90,0.18)" }}>
         <div
           className="h-full rounded-full transition-[width] duration-100"
           style={{
@@ -193,7 +193,7 @@ function InoutScreen({ game, durationMs }: { game: GameItem; durationMs: number 
           }}
         />
       </div>
-      <div className="mt-2 text-[12px] font-mono text-[#9EA2A8]">Loading... {pct}%</div>
+      <div className="mt-2 text-[12px] font-mono text-[#768096]">Loading... {pct}%</div>
     </div>
   );
 }
