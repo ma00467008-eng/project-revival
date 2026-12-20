@@ -109,7 +109,7 @@ export const LOTTERY_GAMES: GameItem[] = [
   {
     id: "wingo-30s",
     title: "Win Go 30s",
-    provider: "WinZO",
+    provider: "92 Flash",
     rtp: "98.90%",
     hot: true,
     img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_202608101818434tdn.png",
@@ -117,21 +117,21 @@ export const LOTTERY_GAMES: GameItem[] = [
   {
     id: "k3-lottery",
     title: "K3 Lotre",
-    provider: "WinZO",
+    provider: "92 Flash",
     rtp: "98.30%",
     img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_20260810181852r5xt.png",
   },
   {
     id: "5d-lottery",
     title: "5D Lotre",
-    provider: "WinZO",
+    provider: "92 Flash",
     rtp: "98.15%",
     img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_202608101819028h63.png",
   },
   {
     id: "trx-wingo",
     title: "Trx Win Go",
-    provider: "WinZO",
+    provider: "92 Flash",
     rtp: "98.70%",
     hot: true,
     img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_20260810181917mlmi.png",
@@ -139,7 +139,7 @@ export const LOTTERY_GAMES: GameItem[] = [
   {
     id: "motorace",
     title: "MotoRace",
-    provider: "WinZO",
+    provider: "92 Flash",
     rtp: "97.50%",
     img: "https://ossimg.pakvipacting.com/Pakvip/lotterycategory/lotterycategory_20260811123643rnhj.png",
   },
