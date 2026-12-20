@@ -580,7 +580,7 @@ function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; t
           </div>
         ))}
       </div>
-      <p className="mt-6 text-[11px] text-[#A0A7B6] flex items-center gap-1"><Lock className="w-3 h-3" /> 256-bit encrypted · Do not close this page</p>
+      <p className="mt-6 text-[11px] text-[#7D8597] flex items-center gap-1"><Lock className="w-3 h-3" /> 256-bit encrypted · Do not close this page</p>
     </div>
   );
 }
@@ -626,7 +626,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   const srvMe = useServerMe();
   const isFirstDeposit = (srvMe?.deposit_count ?? 0) === 0;
   const firstBonus = (a: number) => (isFirstDeposit ? firstDepositBonusFor(a, bonusCfg) : 0);
-  const C = { bg: "#15131E", card: "#201D2B", card2: "#282537", border: "rgba(177,131,90,0.18)", grad: "linear-gradient(90deg, #B1835A 0%, #D9AD82 100%)" };
+  const C = { bg: "#F2F3F5", card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)", grad: "linear-gradient(90deg, #B1835A 0%, #D9AD82 100%)" };
   const AMOUNT_COLORS = ["#21D9CC", "#3FA2FF", "#A06BFF", "#FF6FB5", "#FFB300", "#FF7A45", "#2BD06D", "#F2554F", "#FFD54A"];
   const [method, setMethod] = useState<DepositMethodId>("easypaisa");
   const [amount, setAmount] = useState<number>(500);
@@ -1010,7 +1010,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                 {["Account", "Pay", "Confirm"].map((s, i) => (
                   <div key={s} className="flex-1">
                     <div className="h-1.5 rounded-full" style={{ background: i === 0 ? b.grad : "rgba(177,131,90,0.18)" }} />
-                    <div className={`mt-1 text-[10px] font-bold ${i === 0 ? "text-[#1E2637]" : "text-[#A0A7B6]"}`}>{i + 1}. {s}</div>
+                    <div className={`mt-1 text-[10px] font-bold ${i === 0 ? "text-[#1E2637]" : "text-[#7D8597]"}`}>{i + 1}. {s}</div>
                   </div>
                 ))}
               </div>
@@ -1054,7 +1054,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                 {["Account", "Pay", "Confirm"].map((s, i) => (
                   <div key={s} className="flex-1">
                     <div className="h-1.5 rounded-full" style={{ background: i <= 1 ? b.grad : "rgba(177,131,90,0.18)" }} />
-                    <div className={`mt-1 text-[10px] font-bold ${i <= 1 ? "text-[#1E2637]" : "text-[#A0A7B6]"}`}>{i + 1}. {s}</div>
+                    <div className={`mt-1 text-[10px] font-bold ${i <= 1 ? "text-[#1E2637]" : "text-[#7D8597]"}`}>{i + 1}. {s}</div>
                   </div>
                 ))}
               </div>
@@ -1225,7 +1225,7 @@ const WITHDRAW_METHODS: { id: WithdrawMethodId; label: string; logo: DepositMeth
 const BIND_REGISTRY_KEY = "winzo_bind_registry"; // { "easypaisa:03001234567": "<uid>" }
 
 function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: number; uid: string; onClose: () => void; onWithdraw: (amount: number, method: WithdrawMethodId) => void; toast: (m: string) => void }) {
-  const C = { card: "#201D2B", card2: "#282537", border: "rgba(177,131,90,0.18)", grad: "linear-gradient(90deg, #B1835A 0%, #D9AD82 100%)" };
+  const C = { card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)", grad: "linear-gradient(90deg, #B1835A 0%, #D9AD82 100%)" };
   const srvMe = useServerMe();
 
   const [screen, setScreen] = useState<"main" | "bind" | "loading" | "done">("main");
@@ -1526,7 +1526,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
                   <div className="mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#F7F3EE]" style={{ borderColor: `${b.main}40` }}>
                     <MethodLogo id={pm.logo} size={24} />
                     <span className="flex-1 text-[15px] font-bold text-[#1E2637]">{pm.label}</span>
-                    <Lock className="w-4 h-4 text-[#A0A7B6]" />
+                    <Lock className="w-4 h-4 text-[#7D8597]" />
                   </div>
                 </div>
 
@@ -1733,7 +1733,7 @@ function AccountReveal({ account, name, className, style }: { account: string; n
 // HISTORY PAGE (PakVIP style: method tabs + status + date filter) //
 // ============================================================== //
 function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; toast: (m: string) => void }) {
-  const C = { card: "#201D2B", card2: "#282537", border: "rgba(177,131,90,0.18)" };
+  const C = { card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)" };
   const isDeposit = type === "deposit";
   type Tab = "easypaisa" | "jazzcash" | "usdt";
   type StatusFilter = "All" | "Processing" | "Completed" | "Rejected";
@@ -1948,7 +1948,7 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
                     </button>
                   </div>
                   <div className="grid grid-cols-7 text-center mb-1">
-                    {WEEK.map((w) => <span key={w} className="text-[11px] font-bold text-[#A0A7B6] py-1">{w}</span>)}
+                    {WEEK.map((w) => <span key={w} className="text-[11px] font-bold text-[#7D8597] py-1">{w}</span>)}
                   </div>
                   <div className="grid grid-cols-7 gap-y-1 text-center">
                     {cells.map((d, i) => {
@@ -2299,7 +2299,7 @@ function AuthScreen({ onAuth, onBack, initialMode = "login" }: { onAuth: (u: { p
                 <img src="/logo-92flash.png" alt="92 Flash" className="w-full h-full object-contain" />
               </div>
             </div>
-            <span className="font-black text-[17px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#D9AD82] via-[#B1835A] to-[#8A5F38]">92 Flash</span>
+            <span className="font-black text-[20px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#C4935F] via-[#A0703F] to-[#7A5230]">92 Flash</span>
           </div>
         </div>
 
@@ -2487,7 +2487,7 @@ function ensureSeeded() {
 // ============================================================== //
 // ACCOUNT PAGES: shared UI                                        //
 // ============================================================== //
-const AC = { card: "#201D2B", card2: "#282537", border: "rgba(177,131,90,0.18)" };
+const AC = { card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)" };
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const p2 = (n: number) => String(n).padStart(2, "0");
 const ymdOf = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
@@ -2528,7 +2528,7 @@ function EmptyState({ text = "No data" }: { text?: string }) {
   return (
     <div className="py-14 rounded-2xl border text-center" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
       <Receipt className="w-10 h-10 mx-auto text-[#A06BFF]/50" />
-      <div className="mt-2 text-[12px] text-[#A0A7B6]">{text}</div>
+      <div className="mt-2 text-[12px] text-[#7D8597]">{text}</div>
     </div>
   );
 }
@@ -2582,7 +2582,7 @@ function DateSheet({ value, onConfirm, onCancel, hasData }: { value: string | nu
           <button onClick={() => shift(1)} className="w-9 h-9 rounded-full bg-[#F7F3EE] flex items-center justify-center text-[#1E2637]" aria-label="Next month"><ChevronRight className="w-4 h-4" /></button>
         </div>
         <div className="grid grid-cols-7 text-center mb-1">
-          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((w) => <span key={w} className="text-[11px] font-bold text-[#A0A7B6] py-1">{w}</span>)}
+          {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((w) => <span key={w} className="text-[11px] font-bold text-[#7D8597] py-1">{w}</span>)}
         </div>
         <div className="grid grid-cols-7 gap-y-1 text-center">
           {cells.map((d, i) => {
@@ -3284,7 +3284,7 @@ function AboutPage({ onClose }: { onClose: () => void }) {
                 </span>
                 <span className="text-[13px] font-semibold text-[#1E2637]">{it.label}</span>
               </span>
-              <ChevronRight className="w-4 h-4 text-[#A0A7B6]" />
+              <ChevronRight className="w-4 h-4 text-[#7D8597]" />
             </button>
           ))}
         </div>
@@ -3336,9 +3336,9 @@ function NotificationsPage({ onClose }: { onClose: () => void }) {
                   </span>
                   <span className="text-[13px] font-black text-[#1E2637] truncate">{m.title}</span>
                 </span>
-                <button onClick={(e) => { e.stopPropagation(); remove(m.id); }} aria-label="Delete" className="text-[#A0A7B6] hover:text-[#F2554F]"><X className="w-4 h-4" /></button>
+                <button onClick={(e) => { e.stopPropagation(); remove(m.id); }} aria-label="Delete" className="text-[#7D8597] hover:text-[#F2554F]"><X className="w-4 h-4" /></button>
               </div>
-              <div className="mt-1.5 text-[11px] text-[#A0A7B6]">{m.time}</div>
+              <div className="mt-1.5 text-[11px] text-[#7D8597]">{m.time}</div>
               <p className="mt-1.5 text-[12px] text-[#4A5060] leading-relaxed">{m.content}</p>
             </div>
           ))
@@ -3349,7 +3349,7 @@ function NotificationsPage({ onClose }: { onClose: () => void }) {
                 <span className="w-8 h-8 rounded-full bg-[#FFB300]/15 flex items-center justify-center flex-shrink-0"><Volume2 className="w-4 h-4 text-[#FFB300]" /></span>
                 <span className="text-[13px] font-black text-[#1E2637]">{m.title}</span>
               </div>
-              <div className="mt-1.5 text-[11px] text-[#A0A7B6]">{m.time}</div>
+              <div className="mt-1.5 text-[11px] text-[#7D8597]">{m.time}</div>
               <p className="mt-1.5 text-[12px] text-[#4A5060] leading-relaxed">{m.content}</p>
             </div>
           ))
@@ -3409,9 +3409,9 @@ function GiftPage({ onClose, onCredit, toast }: { onClose: () => void; onCredit:
         </div>
         <div className="mx-3 mt-3 rounded-2xl border p-4" style={{ backgroundColor: AC.card, borderColor: AC.border }}>
           <div className="flex items-center gap-2 text-[14px] font-black text-[#1E2637] pb-2.5 border-b border-white/[0.06]"><History className="w-4 h-4 text-[#A0703F]" />History</div>
-          {claims.length === 0 ? <div className="py-8 text-center text-[12px] text-[#A0A7B6]">No data</div> : claims.map((c) => (
+          {claims.length === 0 ? <div className="py-8 text-center text-[12px] text-[#7D8597]">No data</div> : claims.map((c) => (
             <div key={c.code} className="py-2.5 border-b border-white/[0.04] last:border-0 text-[12px] space-y-1">
-              <div className="flex justify-between"><span className="text-[#17B15E] font-bold">Successfully received</span><span className="text-[#A0A7B6]">{c.time}</span></div>
+              <div className="flex justify-between"><span className="text-[#17B15E] font-bold">Successfully received</span><span className="text-[#7D8597]">{c.time}</span></div>
               <div className="flex justify-between"><span className="text-[#768096] font-mono">{c.code}</span><span className="text-[#FFB300] font-black">+Rs {fmtMoney(c.amount)}</span></div>
             </div>
           ))}
@@ -3687,7 +3687,7 @@ export function WinzoApp() {
 
   // Toast / Copy notification
   // Account profile (random nickname, UID, avatar, last login)
-  const AVATARS = PV_AVATARS.map((img) => ({ bg: "#2A2838", emoji: "", img }));
+  const AVATARS = PV_AVATARS.map((img) => ({ bg: "#F7F3EE", emoji: "", img }));
   const [profile, setProfile] = useState<{ nickname: string; uid: string; avatar: number; lastLogin: string }>({
     nickname: "",
     uid: "",
@@ -4015,7 +4015,7 @@ export function WinzoApp() {
           loading="lazy"
         />
         <div className="absolute top-1 left-1">
-          <span className="text-[8px] font-extrabold px-1 py-0.2 rounded bg-black/75 backdrop-blur-sm text-[#1E2637] uppercase font-mono">
+          <span className="text-[8px] font-extrabold px-1 py-0.2 rounded bg-black/70 backdrop-blur-sm text-white uppercase font-mono">
             {game.provider}
           </span>
         </div>
@@ -4041,14 +4041,14 @@ export function WinzoApp() {
           </div>
         </div>
       </div>
-      <div className="p-1.5 space-y-1 bg-[#F2F3F5]">
-        <div className="text-[10px] font-bold text-[#1E2637] truncate">{game.title}</div>
+      <div className="p-1.5 space-y-1 bg-white">
+        <div className="text-[11px] font-bold text-[#1E2637] truncate">{game.title}</div>
         <div className="space-y-0.5">
-          <div className="flex items-center justify-between text-[8px] text-[#768096]">
+          <div className="flex items-center justify-between text-[9px] font-semibold text-[#5B6475]">
             <span>RTP</span>
-            <span className="font-mono font-bold text-[#A0703F]">{game.rtp}</span>
+            <span className="font-mono font-extrabold text-[#8A5F38]">{game.rtp}</span>
           </div>
-          <div className="w-full h-1 bg-[#F7F3EE] rounded-full overflow-hidden">
+          <div className="w-full h-1 bg-[#EADFD3] rounded-full overflow-hidden">
             <div
               className="h-full rounded-full"
               style={{
@@ -4132,26 +4132,23 @@ export function WinzoApp() {
       {/* ============================================================== */}
       {activeTab === "home" && (
       <header
-        className="sticky top-0 z-40 h-14 px-3 flex items-center justify-between gap-2 backdrop-blur-md border-b shadow-[0_4px_18px_rgba(0,0,0,0.35)]"
+        className="sticky top-0 z-40 h-16 px-3 flex items-center justify-between gap-2 backdrop-blur-md border-b shadow-[0_2px_12px_rgba(122,82,48,0.10)]"
         style={{ background: "linear-gradient(90deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.96) 50%, rgba(255,255,255,0.96) 100%)", borderColor: THEME.border }}
       >
         {/* Left: logo + name */}
         <div className="flex items-center gap-2 min-w-0">
-          <div className="relative w-9 h-9 flex-shrink-0 rounded-xl p-[2px] bg-gradient-to-br from-[#F2D5B2] via-[#D9AD82] to-[#B1835A] shadow-[0_0_14px_rgba(177,131,90,0.35)]">
+          <div className="relative w-11 h-11 flex-shrink-0 rounded-xl p-[2px] bg-gradient-to-br from-[#F2D5B2] via-[#D9AD82] to-[#B1835A] shadow-[0_0_14px_rgba(177,131,90,0.35)]">
             <div className="w-full h-full rounded-[10px] bg-white flex items-center justify-center p-1">
               <img src="/logo-92flash.png" alt="92 Flash" className="w-full h-full object-contain" />
             </div>
           </div>
           <div className="flex flex-col justify-center min-w-0 leading-none">
             <div className="flex items-center gap-1">
-              <span className="font-black text-[15px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#D9AD82] via-[#B1835A] to-[#8A5F38]">
+              <span className="font-black text-[21px] leading-none tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#C4935F] via-[#A0703F] to-[#7A5230]">
                 92 Flash
               </span>
-              <span className="text-[8px] leading-none px-1 py-[2px] rounded font-black bg-gradient-to-r from-[#D9AD82] to-[#B1835A] text-white">
-                VIP
-              </span>
             </div>
-            <span className="mt-1 text-[9px] text-[#768096] font-medium truncate">Official Gaming Platform</span>
+            <span className="mt-1 text-[10px] text-[#5B6475] font-semibold truncate">Official Gaming Platform</span>
           </div>
         </div>
 
@@ -4431,7 +4428,7 @@ export function WinzoApp() {
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-[#B1835A] font-mono">{w.amount}</div>
-                      <span className="text-[8px] text-[#17B15E]">Paid to JazzCash/EP</span>
+                      <span className="text-[8px] font-semibold text-[#0F8A4C]">Paid to JazzCash/EP</span>
                     </div>
                   </div>
                 ))}
@@ -4824,7 +4821,7 @@ export function WinzoApp() {
           <button
             onClick={() => setActiveTab("earn")}
             className={`flex flex-col items-center gap-0.5 transition w-16 ${
-              activeTab === "earn" ? "text-[#1E2637]" : "text-[#A0A7B6]"
+              activeTab === "earn" ? "text-[#1E2637]" : "text-[#7D8597]"
             }`}
           >
             <NavIcon kind="earn" active={activeTab === "earn"} />
@@ -4833,7 +4830,7 @@ export function WinzoApp() {
           <button
             onClick={() => setActiveTab("promo")}
             className={`flex flex-col items-center gap-0.5 transition w-16 ${
-              activeTab === "promo" ? "text-[#1E2637]" : "text-[#A0A7B6]"
+              activeTab === "promo" ? "text-[#1E2637]" : "text-[#7D8597]"
             }`}
           >
             <NavIcon kind="promo" active={activeTab === "promo"} />
@@ -4856,7 +4853,7 @@ export function WinzoApp() {
           <button
             onClick={() => setActiveTab("wallet")}
             className={`flex flex-col items-center gap-0.5 transition w-16 ${
-              activeTab === "wallet" ? "text-[#1E2637]" : "text-[#A0A7B6]"
+              activeTab === "wallet" ? "text-[#1E2637]" : "text-[#7D8597]"
             }`}
           >
             <NavIcon kind="wallet" active={activeTab === "wallet"} />
@@ -4865,7 +4862,7 @@ export function WinzoApp() {
           <button
             onClick={() => setActiveTab("account")}
             className={`flex flex-col items-center gap-0.5 transition w-16 ${
-              activeTab === "account" ? "text-[#1E2637]" : "text-[#A0A7B6]"
+              activeTab === "account" ? "text-[#1E2637]" : "text-[#7D8597]"
             }`}
           >
             <NavIcon kind="account" active={activeTab === "account"} />
