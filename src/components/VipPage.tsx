@@ -7,7 +7,7 @@ import { ChevronLeft, Gift, CalendarDays, Percent, Crown, Lock, CheckCircle2, Co
 import * as SW from "@/lib/server-wallet";
 import { VIP_BADGES } from "@/components/AccountMain";
 
-const C = { bg: "#15131E", card: "#201D2B", card2: "#2A2738", line: "#38374B", text: "#E6EBF0", sub: "#9EA2A8", teal: "#07DDD1", grad: "linear-gradient(90deg,#B1835A 0%,#D9AD82 100%)" };
+const C = { bg: "#F2F3F5", card: "#FFFFFF", card2: "#F7F3EE", line: "#EADFD3", text: "#1E2637", sub: "#768096", teal: "#A0703F", grad: "linear-gradient(90deg,#B1835A 0%,#D9AD82 100%)" };
 
 // card colours per level
 const LEVEL_BG: string[] = [
@@ -127,7 +127,7 @@ export default function VipPage({ nickname, avatar, avatarBg, onClose, toast, on
           {/* profile */}
           <div className="px-4 pt-5 pb-14" style={{ background: "linear-gradient(180deg,#FFFFFF 0%,#F2F3F5 100%)" }}>
             <div className="flex items-center gap-3">
-              <div className="w-[60px] h-[60px] rounded-full overflow-hidden flex items-center justify-center ring-2 ring-white/10" style={{ background: avatarBg || C.card2 }}>{avatar}</div>
+              <div className="w-[60px] h-[60px] rounded-full overflow-hidden flex items-center justify-center ring-2 ring-[#EADFD3]" style={{ background: avatarBg || C.card2 }}>{avatar}</div>
               <div className="flex flex-col gap-1">
                 <img src={VIP_BADGES[Math.min(10, level)]} alt={`VIP ${level}`} className="h-[22px] w-auto self-start" draggable={false} />
                 <span className="text-[16px] font-bold tracking-wide">{nickname}</span>
@@ -142,7 +142,7 @@ export default function VipPage({ nickname, avatar, avatarBg, onClose, toast, on
               <div className="text-[12px] mt-0.5" style={{ color: C.sub }}>My experience</div>
             </div>
             <div className="rounded-xl py-3 text-center" style={{ background: C.card }}>
-              <div className="text-[18px] font-bold"><span style={{ color: "#F5C64B" }}>{info?.payoutDays ?? 0}</span> <span className="text-[12px]">Days</span></div>
+              <div className="text-[18px] font-bold"><span style={{ color: "#B07A12" }}>{info?.payoutDays ?? 0}</span> <span className="text-[12px]">Days</span></div>
               <div className="text-[12px] mt-0.5" style={{ color: C.sub }}>Payout time</div>
             </div>
           </div>
@@ -298,7 +298,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <div className="mx-4 mt-4 rounded-xl p-3" style={{ background: C.card }}>
       <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: C.line }}>
-        <Crown className="w-5 h-5" style={{ color: "#F5C64B" }} />
+        <Crown className="w-5 h-5" style={{ color: "#B07A12" }} />
         <span className="font-bold text-[15px]">{title}</span>
       </div>
       {children}
@@ -311,7 +311,7 @@ function HistoryRow({ h }: { h: SW.VipHistory }) {
     exp: "Experience Bonus", levelup: "Successfully received", monthly: "Successfully received", rebate: "Successfully received",
     maint: "Level maintenance", upgrade: "VIP level", downgrade: "VIP level",
   };
-  const color = h.type === "maint" || h.type === "downgrade" ? "#D23838" : h.type === "exp" ? "#5EA3FF" : C.teal;
+  const color = h.type === "maint" || h.type === "downgrade" ? "#D23838" : h.type === "exp" ? "#2F6FD6" : C.teal;
   return (
     <div className="py-2.5 border-b last:border-0" style={{ borderColor: C.line }}>
       <div className="flex items-center justify-between gap-2">
@@ -321,8 +321,8 @@ function HistoryRow({ h }: { h: SW.VipHistory }) {
           <div className="text-[11px]" style={{ color: C.sub }}>{when(h.time)}</div>
         </div>
         <div className="flex flex-col items-end gap-0.5 text-[13px] font-bold flex-shrink-0">
-          {h.amount > 0 && <span className="flex items-center gap-1" style={{ color: "#F5C64B" }}><Coins className="w-3.5 h-3.5" />{rs(h.amount)}</span>}
-          {h.exp !== 0 && <span className="flex items-center gap-1" style={{ color: h.exp < 0 ? "#D23838" : "#5EA3FF" }}><Sparkles className="w-3.5 h-3.5" />{h.exp > 0 && h.type !== "exp" ? "+" : ""}{num(h.exp)} EXP</span>}
+          {h.amount > 0 && <span className="flex items-center gap-1" style={{ color: "#B07A12" }}><Coins className="w-3.5 h-3.5" />{rs(h.amount)}</span>}
+          {h.exp !== 0 && <span className="flex items-center gap-1" style={{ color: h.exp < 0 ? "#D23838" : "#2F6FD6" }}><Sparkles className="w-3.5 h-3.5" />{h.exp > 0 && h.type !== "exp" ? "+" : ""}{num(h.exp)} EXP</span>}
         </div>
       </div>
     </div>
@@ -340,11 +340,11 @@ function Benefit({ icon, title, desc, values, pct, action }: { icon: React.React
       <div className="flex flex-col items-end gap-1">
         {values && (
           <>
-            <div className="flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-md" style={{ color: "#F5C64B", border: "1px solid rgba(245,198,75,.4)" }}><Coins className="w-3.5 h-3.5" /> {num(values[0])}</div>
-            <div className="flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-md" style={{ color: "#5EA3FF", border: "1px solid rgba(94,163,255,.4)" }}><Sparkles className="w-3.5 h-3.5" /> {num(values[1])}</div>
+            <div className="flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-md" style={{ color: "#B07A12", border: "1px solid rgba(245,198,75,.4)" }}><Coins className="w-3.5 h-3.5" /> {num(values[0])}</div>
+            <div className="flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-md" style={{ color: "#2F6FD6", border: "1px solid rgba(94,163,255,.4)" }}><Sparkles className="w-3.5 h-3.5" /> {num(values[1])}</div>
           </>
         )}
-        {pct !== undefined && <div className="text-[13px] font-bold px-2 py-0.5 rounded-md" style={{ color: "#F5C64B", border: "1px solid rgba(245,198,75,.4)" }}>{pct}%</div>}
+        {pct !== undefined && <div className="text-[13px] font-bold px-2 py-0.5 rounded-md" style={{ color: "#B07A12", border: "1px solid rgba(245,198,75,.4)" }}>{pct}%</div>}
         {action}
       </div>
     </div>
