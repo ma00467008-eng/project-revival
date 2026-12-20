@@ -69,7 +69,7 @@ function Header({ title, onBack, home }: { title: string; onBack: () => void; ho
 
 function RedButton({ children, onClick, disabled }: { children: React.ReactNode; onClick?: () => void; disabled?: boolean }) {
   return (
-    <button onClick={onClick} disabled={disabled} className="w-full h-11 rounded-full text-white text-[16px] active:opacity-80 disabled:opacity-50" style={{ background: C.red }}>
+    <button onClick={onClick} disabled={disabled} className="w-full h-11 rounded-full text-[#1E2637] text-[16px] active:opacity-80 disabled:opacity-50" style={{ background: C.red }}>
       {children}
     </button>
   );
@@ -142,14 +142,14 @@ export function SupportCenter({
         {screen.s === "home" && (
           <div className="flex-1 overflow-y-auto">
             {/* Banner */}
-            <div className="relative h-[140px] overflow-hidden" style={{ background: "linear-gradient(120deg,#EAF0FF 0%,#F5F7FF 55%,#E3ECFF 100%)" }}>
+            <div className="relative h-[140px] overflow-hidden" style={{ background: "linear-gradient(120deg,#EAF0FF 0%,#E9EAEE 55%,#E3ECFF 100%)" }}>
               <div className="absolute left-6 top-9">
                 <div className="text-[19px] font-black" style={{ color: C.text }}>Hi~, can i help you!</div>
-                <div className="mt-1 text-[13px] leading-snug" style={{ color: "#5B6275" }}>Intelligent customer service<br />at your service</div>
+                <div className="mt-1 text-[13px] leading-snug" style={{ color: "#A0A7B6" }}>Intelligent customer service<br />at your service</div>
               </div>
               <div className="absolute right-6 top-1/2 -translate-y-1/2 w-24 h-24 rounded-full flex items-center justify-center" style={{ background: "linear-gradient(135deg,#7FA8FF,#3F6FFF)" }}>
-                <Headphones className="w-12 h-12 text-white" />
-                <span className="absolute -left-3 top-2 text-[10px] font-black text-white px-1.5 py-0.5 rounded-full" style={{ background: C.red }}>24h</span>
+                <Headphones className="w-12 h-12 text-[#1E2637]" />
+                <span className="absolute -left-3 top-2 text-[10px] font-black text-[#1E2637] px-1.5 py-0.5 rounded-full" style={{ background: C.red }}>24h</span>
               </div>
             </div>
 
@@ -166,15 +166,15 @@ export function SupportCenter({
                   <button key={q.k} onClick={() => go({ s: q.k } as Screen)} className="w-full flex items-center justify-between px-4 h-[52px] text-left active:bg-black/5" style={{ borderTop: i ? `1px solid ${C.line}` : "none" }}>
                     <span className="text-[15px]" style={{ color: C.text }}>{q.t}</span>
                     <span className="flex items-center gap-2">
-                      {q.k === "chat" && unread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] text-white flex items-center justify-center" style={{ background: C.red }}>{unread}</span>}
-                      <ChevronRight className="w-5 h-5" style={{ color: "#B5BAC7" }} />
+                      {q.k === "chat" && unread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] text-[#1E2637] flex items-center justify-center" style={{ background: C.red }}>{unread}</span>}
+                      <ChevronRight className="w-5 h-5" style={{ color: "#4A5060" }} />
                     </span>
                   </button>
                 ))}
               </div>
 
               <div className="text-[17px] mt-6 mb-2" style={{ color: C.text }}>Kind tips</div>
-              <div className="text-[13px] leading-snug space-y-1" style={{ color: "#4A5060" }}>
+              <div className="text-[13px] leading-snug space-y-1" style={{ color: "#768096" }}>
                 <p>1.Please select the corresponding question and submit it for review. After successful submission, the customer service specialist will handle it for you within 10 minutes. Please wait patiently.</p>
                 <p>2.15 minutes after submitting for review, you can use [Progress Query] to view the review results of the work order you submitted.</p>
               </div>
@@ -230,7 +230,7 @@ function DepositIssue({ phone, onVoucher }: { phone: string; onVoucher: (o: Depo
             <Line k="Time" v={o.time} />
             {o.reason && <Line k="Reason" v={<span style={{ color: STATUS_COLOR.Rejected }}>{o.reason}</span>} />}
             {statusOf(o.status) === "Rejected" && (
-              <button onClick={() => !open && onVoucher(o)} disabled={open} className="mt-2 w-full h-9 rounded-full text-[14px] text-white disabled:opacity-50" style={{ background: C.red }}>
+              <button onClick={() => !open && onVoucher(o)} disabled={open} className="mt-2 w-full h-9 rounded-full text-[14px] text-[#1E2637] disabled:opacity-50" style={{ background: C.red }}>
                 {open ? "Voucher under review" : "Submit deposit voucher"}
               </button>
             )}
@@ -261,13 +261,13 @@ function VoucherForm({ order, toast, onSubmit }: { order: DepositRow; toast: (m:
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
       <div>
         <label className="text-[14px]" style={{ color: C.text }}>Order number</label>
-        <div className={locked + " mt-1.5"} style={{ background: "#EEF0F6", color: C.sub }}>
+        <div className={locked + " mt-1.5"} style={{ background: "#E9EAEE", color: C.sub }}>
           <span className="font-mono">{order.orderNo}</span><Lock className="w-4 h-4" />
         </div>
       </div>
       <div>
         <label className="text-[14px]" style={{ color: C.text }}>Deposit amount</label>
-        <div className={locked + " mt-1.5"} style={{ background: "#EEF0F6", color: C.sub }}>
+        <div className={locked + " mt-1.5"} style={{ background: "#E9EAEE", color: C.sub }}>
           <span>Rs {money(order.amount)}</span><Lock className="w-4 h-4" />
         </div>
       </div>
@@ -306,7 +306,7 @@ function WithdrawIssue({ phone, uid, onAgent }: { phone: string; uid: string; on
           <div className="mt-2 rounded-lg p-2.5 text-[13px]" style={{ background: "#FFF1F1", color: "#C23B3B" }}>
             <b>Rejection reason: </b>{o.reason || "Please contact customer service for details."}
           </div>
-          <button onClick={() => onAgent(o)} className="mt-2.5 w-full h-9 rounded-full text-[14px] text-white flex items-center justify-center gap-1.5" style={{ background: C.red }}>
+          <button onClick={() => onAgent(o)} className="mt-2.5 w-full h-9 rounded-full text-[14px] text-[#1E2637] flex items-center justify-center gap-1.5" style={{ background: C.red }}>
             <MessageCircle className="w-4 h-4" /> Talk to live agent
           </button>
         </div>
@@ -362,7 +362,7 @@ function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
         <div className="rounded-xl p-4 space-y-4" style={{ background: C.card }}>
           <p className="text-[15px]" style={{ color: C.text }}>Have you bound an email to this account?</p>
           <div className="grid grid-cols-2 gap-3">
-            <button onClick={yes} className="h-11 rounded-full text-white text-[15px]" style={{ background: C.red }}>Yes</button>
+            <button onClick={yes} className="h-11 rounded-full text-[#1E2637] text-[15px]" style={{ background: C.red }}>Yes</button>
             <button onClick={() => setStep("nomail")} className="h-11 rounded-full text-[15px] border" style={{ color: C.red, borderColor: C.red }}>No</button>
           </div>
         </div>
@@ -372,7 +372,7 @@ function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
           <p className="text-[13px]" style={{ color: C.sub }}>Enter the code sent to {maskEmail(bound)} within {CODE_SECONDS} seconds.</p>
           <div className="flex gap-2">
             <input value={input} onChange={(e) => setInput(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="Verification code" className={inp} style={{ background: C.card, color: C.text }} />
-            <button onClick={send} disabled={left > 0} className="flex-shrink-0 px-4 rounded-lg text-white text-[13px] disabled:opacity-50" style={{ background: C.red }}>{left > 0 ? `${left}s` : "Resend"}</button>
+            <button onClick={send} disabled={left > 0} className="flex-shrink-0 px-4 rounded-lg text-[#1E2637] text-[13px] disabled:opacity-50" style={{ background: C.red }}>{left > 0 ? `${left}s` : "Resend"}</button>
           </div>
           <RedButton onClick={verify}>Next</RedButton>
         </div>
@@ -422,16 +422,16 @@ function ChatScreen({ phone, uid, nickname, toast }: { phone: string; uid: strin
     <>
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         <div className="flex gap-2">
-          <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: C.red }}><Headphones className="w-4 h-4 text-white" /></div>
+          <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: C.red }}><Headphones className="w-4 h-4 text-[#1E2637]" /></div>
           <div className="max-w-[75%] rounded-2xl rounded-tl-sm px-3 py-2 text-[14px] bg-white" style={{ color: C.text }}>
             Hello! Welcome to online service. Please describe your problem and an agent will reply shortly.
           </div>
         </div>
         {msgs.map((m) => (
           <div key={m.id} className={`flex gap-2 ${m.from === "user" ? "justify-end" : ""}`}>
-            {m.from === "admin" && <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: C.red }}><Headphones className="w-4 h-4 text-white" /></div>}
+            {m.from === "admin" && <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: C.red }}><Headphones className="w-4 h-4 text-[#1E2637]" /></div>}
             <div className="max-w-[75%]">
-              <div className={`rounded-2xl px-3 py-2 text-[14px] ${m.from === "user" ? "rounded-tr-sm text-white" : "rounded-tl-sm bg-white"}`} style={m.from === "user" ? { background: C.red } : { color: C.text }}>
+              <div className={`rounded-2xl px-3 py-2 text-[14px] ${m.from === "user" ? "rounded-tr-sm text-[#1E2637]" : "rounded-tl-sm bg-white"}`} style={m.from === "user" ? { background: C.red } : { color: C.text }}>
                 {m.image && <img src={m.image} alt="Sent image" onClick={() => setView(m.image!)} className="rounded-lg max-h-56 cursor-pointer" />}
                 {m.text && <div className="whitespace-pre-wrap break-words">{m.text}</div>}
               </div>
@@ -445,12 +445,12 @@ function ChatScreen({ phone, uid, nickname, toast }: { phone: string; uid: strin
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => sendImg(e.target.files?.[0])} />
         <button onClick={() => fileRef.current?.click()} className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: C.bg, color: C.sub }} aria-label="Send screenshot"><ImageIcon className="w-5 h-5" /></button>
         <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Type a message" className="flex-1 h-10 rounded-full px-4 text-[14px] outline-none" style={{ background: C.bg, color: C.text }} />
-        <button onClick={send} className="w-10 h-10 rounded-full flex items-center justify-center text-white" style={{ background: C.red }} aria-label="Send"><Send className="w-4 h-4" /></button>
+        <button onClick={send} className="w-10 h-10 rounded-full flex items-center justify-center text-[#1E2637]" style={{ background: C.red }} aria-label="Send"><Send className="w-4 h-4" /></button>
       </div>
       {view && (
         <div className="fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4" onClick={() => setView(null)}>
           <img src={view} alt="Full size" className="max-w-full max-h-full rounded-lg" />
-          <button className="absolute top-4 right-4 text-white" aria-label="Close"><X className="w-6 h-6" /></button>
+          <button className="absolute top-4 right-4 text-[#1E2637]" aria-label="Close"><X className="w-6 h-6" /></button>
         </div>
       )}
     </>
