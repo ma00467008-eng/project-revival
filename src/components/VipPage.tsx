@@ -7,11 +7,11 @@ import { ChevronLeft, Gift, CalendarDays, Percent, Crown, Lock, CheckCircle2, Co
 import * as SW from "@/lib/server-wallet";
 import { VIP_BADGES } from "@/components/AccountMain";
 
-const C = { bg: "#15131E", card: "#201D2B", card2: "#2A2738", line: "#38374B", text: "#E6EBF0", sub: "#9EA2A8", teal: "#07DDD1", grad: "linear-gradient(90deg,#21D9CC 0%,#BED921 100%)" };
+const C = { bg: "#15131E", card: "#201D2B", card2: "#2A2738", line: "#38374B", text: "#E6EBF0", sub: "#9EA2A8", teal: "#07DDD1", grad: "linear-gradient(90deg,#B1835A 0%,#D9AD82 100%)" };
 
 // card colours per level
 const LEVEL_BG: string[] = [
-  "linear-gradient(135deg,#6E7B91 0%,#A9B6CB 100%)",
+  "linear-gradient(135deg,#C9C2BA 0%,#A9B6CB 100%)",
   "linear-gradient(135deg,#7E8DA6 0%,#C3CEDF 100%)",
   "linear-gradient(135deg,#B9672A 0%,#F2B77A 100%)",
   "linear-gradient(135deg,#C24B5B 0%,#F59AA5 100%)",
@@ -19,7 +19,7 @@ const LEVEL_BG: string[] = [
   "linear-gradient(135deg,#7A3FD6 0%,#C59BFF 100%)",
   "linear-gradient(135deg,#14966B 0%,#6FE0B4 100%)",
   "linear-gradient(135deg,#C8358F 0%,#FF93D0 100%)",
-  "linear-gradient(135deg,#0F8E9A 0%,#5FE3E0 100%)",
+  "linear-gradient(135deg,#B1835A 0%,#B1835A 100%)",
   "linear-gradient(135deg,#3651C9 0%,#8EA2FF 100%)",
   "linear-gradient(135deg,#C98A0B 0%,#FFD46B 100%)",
 ];
@@ -125,7 +125,7 @@ export default function VipPage({ nickname, avatar, avatarBg, onClose, toast, on
 
         <div className="flex-1 overflow-y-auto pb-8">
           {/* profile */}
-          <div className="px-4 pt-5 pb-14" style={{ background: "linear-gradient(180deg,#201D2B 0%,#15131E 100%)" }}>
+          <div className="px-4 pt-5 pb-14" style={{ background: "linear-gradient(180deg,#FFFFFF 0%,#F2F3F5 100%)" }}>
             <div className="flex items-center gap-3">
               <div className="w-[60px] h-[60px] rounded-full overflow-hidden flex items-center justify-center ring-2 ring-white/10" style={{ background: avatarBg || C.card2 }}>{avatar}</div>
               <div className="flex flex-col gap-1">
@@ -159,8 +159,8 @@ export default function VipPage({ nickname, avatar, avatarBg, onClose, toast, on
               const reached = l.level < level;
               const bg = LEVEL_BG[Math.min(10, l.level)];
               return (
-                <div key={l.level} className="snap-center flex-shrink-0 w-[86%] rounded-2xl p-4 relative overflow-hidden text-white" style={{ background: bg }}>
-                  <div className="absolute -right-6 -top-6 w-32 h-32 rounded-full bg-white/10" />
+                <div key={l.level} className="snap-center flex-shrink-0 w-[86%] rounded-2xl p-4 relative overflow-hidden text-[#1E2637]" style={{ background: bg }}>
+                  <div className="absolute -right-6 -top-6 w-32 h-32 rounded-full bg-[#F7F3EE]" />
                   <div className="absolute right-5 top-12 opacity-25"><Crown className="w-16 h-16" /></div>
                   <div className="flex items-center gap-2 relative">
                     <img src={VIP_BADGES[Math.min(10, l.level)]} alt="" className="h-[26px] w-auto" draggable={false} />
@@ -355,7 +355,7 @@ function ClaimBtn({ label, disabled, busy, onClick }: { label: string; disabled?
   return (
     <button onClick={onClick} disabled={disabled || busy}
       className="min-w-[72px] px-3 py-1 rounded-full text-[12px] font-bold disabled:opacity-50"
-      style={disabled ? { background: "#454456", color: "#9EA2A8" } : { background: C.grad, color: "#15131E" }}>
+      style={disabled ? { background: "#EDE3D8", color: "#768096" } : { background: C.grad, color: "#FFFFFF" }}>
       {busy ? "..." : label}
     </button>
   );
@@ -365,7 +365,7 @@ function Rule({ title, children }: { title: string; children: React.ReactNode })
   return (
     <div className="rounded-lg p-3" style={{ background: C.card2 }}>
       <div className="mb-1 flex justify-center">
-        <span className="px-4 py-0.5 rounded-b-lg text-[13px] font-bold" style={{ background: C.grad, color: "#15131E" }}>{title}</span>
+        <span className="px-4 py-0.5 rounded-b-lg text-[13px] font-bold" style={{ background: C.grad, color: "#FFFFFF" }}>{title}</span>
       </div>
       <div>{children}</div>
     </div>
