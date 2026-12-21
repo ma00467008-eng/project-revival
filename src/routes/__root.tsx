@@ -24,7 +24,7 @@ function NotFoundComponent() {
         </p>
         <div className="mt-6">
           <Link
-            to="/"
+            to="/$" params={{ _splat: "" }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
@@ -79,7 +79,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover" },
       { title: "Pakvip- Best Online Casinos in Pakistan, Free bonus games Pakistan" },
       {
         name: "description",
@@ -132,8 +132,31 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+// Keeps the site at its normal size on phones: blocks two-finger pinch zoom,
+// and the iPhone gesture zoom; double-tap zoom is off through CSS touch-action (iOS ignores user-scalable=no).
+function useNoZoom() {
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    const pinch = (e: TouchEvent) => { if (e.touches.length > 1) e.preventDefault(); };
+    const ctrlWheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); };
+    document.addEventListener("gesturestart", stop, { passive: false } as AddEventListenerOptions);
+    document.addEventListener("gesturechange", stop, { passive: false } as AddEventListenerOptions);
+    document.addEventListener("touchstart", pinch, { passive: false });
+    document.addEventListener("touchmove", pinch, { passive: false });
+    document.addEventListener("wheel", ctrlWheel, { passive: false });
+    return () => {
+      document.removeEventListener("gesturestart", stop);
+      document.removeEventListener("gesturechange", stop);
+      document.removeEventListener("touchstart", pinch);
+      document.removeEventListener("touchmove", pinch);
+      document.removeEventListener("wheel", ctrlWheel);
+    };
+  }, []);
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useNoZoom();
 
   return (
     <QueryClientProvider client={queryClient}>
