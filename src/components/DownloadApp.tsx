@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-/** Path of the real Android app (public/WinZO VIP.apk on GitHub). */
-export const APK_URL = "/WinZO%20VIP.apk";
+/** Path of the real Android app (public/92flash.apk on GitHub, built for 92flash11.site). */
+export const APK_URL = "/92flash.apk";
 const BANNER = "/pakvip/download-banner.png";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
