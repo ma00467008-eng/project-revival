@@ -1114,14 +1114,12 @@ export default function MotoRaceGame({
                         <span className="block" style={{ fontSize: 12, color: C.text2 }}>{fmtTime(b.createdAt)}</span>
                       </span>
                       <span className="flex flex-col items-end">
-                        {b.settled ? (
-                          <span className="rounded-[10px] font-medium" style={{ padding: "2px 6px", fontSize: 13, marginBottom: 2, background: b.won ? "rgba(24,182,96,.15)" : "rgba(253,86,92,.15)", color: b.won ? C.green : C.red }}>{b.won ? "Succeed" : "Failed"}</span>
-                        ) : (
-                          <span className="rounded-[10px] font-medium" style={{ padding: "2px 6px", fontSize: 13, marginBottom: 2, background: "rgba(33,217,204,.15)", color: C.cyan }}>Pending</span>
+                        {b.settled && (
+                          <>
+                            <span className="flex items-center justify-center" style={{ width: 72, height: 23, borderRadius: 5, border: `1px solid ${b.won ? C.green : C.red}`, color: b.won ? C.green : C.red, fontSize: 12 }}>{b.won ? "Win" : "Lose"}</span>
+                            <span style={{ fontSize: 13, marginTop: 4, color: b.won ? C.green : C.red }}>{b.won ? `+Rs${money(b.payout || 0)}` : `-Rs${money(b.amount)}`}</span>
+                          </>
                         )}
-                        <span className="font-bold" style={{ fontSize: 12, color: !b.settled ? C.text2 : b.won ? C.green : C.red }}>
-                          {!b.settled ? `Rs${money(b.amount)}` : b.won ? `+Rs${money(b.payout || 0)}` : `-Rs${money(b.amount)}`}
-                        </span>
                       </span>
                     </button>
                     {open && (
@@ -1135,7 +1133,7 @@ export default function MotoRaceGame({
                             ["Amount after tax", `Rs${money(b.contract)}`],
                             ["Tax", `Rs${money(b.amount - b.contract)}`],
                             ["Select", pickLabel(b.pick)],
-                            ["Status", !b.settled ? "Pending" : b.won ? "Succeed" : "Failed"],
+                            ["Status", !b.settled ? "Pending" : b.won ? "Win" : "Lose"],
                             ["Win/lose", !b.settled ? "-" : b.won ? `+Rs${money(b.payout || 0)}` : `-Rs${money(b.amount)}`],
                             ["Order time", fmtTime(b.createdAt)],
                           ] as const).map(([l, val]) => (
