@@ -166,3 +166,54 @@ export function Pager({ page, total, onPage }: { page: number; total: number; on
 }
 
 export const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// ============================================================== //
+// My history row (same look in every lottery game):               //
+// colour tile · period ▾ / date-time · [Win]/[Lose] box + amount   //
+// ============================================================== //
+export type MyHistTheme = { text: string; text2: string; green: string; red: string; detailBg: string; line: string };
+export const stampTime = (ms: number) => {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+export function MyHistoryRow({ tileBg, tileText, period, time, status, amount, open, onToggle, details, theme }: {
+  tileBg: string; tileText?: ReactNode; period: string; time: string;
+  status: "won" | "lost" | "pending"; amount: string; open: boolean; onToggle: () => void;
+  details: [string, ReactNode][]; theme: MyHistTheme;
+}) {
+  const col = status === "won" ? theme.green : theme.red;
+  return (
+    <div>
+      <button className="w-full flex items-center text-left" style={{ padding: "10px 0" }} onClick={onToggle}>
+        <span className="shrink-0 flex items-center justify-center text-white font-semibold"
+          style={{ width: 44, height: 40, borderRadius: 8, marginRight: 11, background: tileBg, fontSize: 13, lineHeight: "14px", textAlign: "center" }}>{tileText}</span>
+        <span className="flex-1 min-w-0">
+          <span className="flex items-center font-bold" style={{ fontSize: 14, color: theme.text }}>
+            <span className="truncate">{period}</span>
+            <span style={{ fontSize: 8, marginLeft: 5, color: theme.text2, transform: open ? "rotate(180deg)" : "none" }}>▼</span>
+          </span>
+          <span className="block" style={{ fontSize: 12, marginTop: 4, color: theme.text2 }}>{time}</span>
+        </span>
+        {status !== "pending" && (
+          <span className="flex flex-col items-end shrink-0" style={{ marginLeft: 8 }}>
+            <span className="flex items-center justify-center" style={{ width: 72, height: 23, borderRadius: 5, border: `1px solid ${col}`, color: col, fontSize: 12 }}>
+              {status === "won" ? "Win" : "Lose"}
+            </span>
+            <span style={{ fontSize: 13, marginTop: 4, color: col }}>{amount}</span>
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="flex flex-col gap-[5px]" style={{ paddingBottom: 10 }}>
+          {details.map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between rounded-[5px]" style={{ height: 28, padding: "0 8px", background: theme.detailBg, fontSize: 12 }}>
+              <span style={{ color: theme.text2 }}>{k}</span>
+              <span className="flex items-center gap-1 truncate ml-2" style={{ color: theme.text }}>{v}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
