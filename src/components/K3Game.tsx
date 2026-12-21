@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, X, Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, GOLD } from "./lottery/LotteryKit";
+import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, GOLD, MyHistoryRow, stampTime } from "./lottery/LotteryKit";
 
 // ============================================================== //
 // K3 LOTRE (1Min / 3Min / 5Min / 10Min)                           //
@@ -300,6 +300,7 @@ export default function K3Game({
   const [history, setHistory] = useState<DrawRow[]>(() => loadHistory(modeKey));
   const [bets, setBets] = useState<BetRecord[]>(() => loadBets(phone));
   const [minePage, setMinePage] = useState(1);
+  const [mineOpen, setMineOpen] = useState<string | null>(null);
   const [feedVer, setFeedVer] = useState(0);
   const [tab, setTab] = useState<"history" | "chart" | "mine">("history");
   const [page, setPage] = useState(1);
@@ -730,29 +731,24 @@ export default function K3Game({
         )}
 
         {tab === "mine" && (
-          <div className="mx-[13px] mt-3 rounded-2xl border p-3 space-y-2.5" style={{ backgroundColor: C.card, borderColor: C.border }}>
+          <div className="mx-[13px] mt-3 rounded-2xl border px-3 py-1" style={{ backgroundColor: C.card, borderColor: C.border }}>
             {!myRows.length ? (
               <div className="py-8 text-center text-xs" style={{ color: C.text3 }}>No K3 bets yet.</div>
             ) : mineRows.map((b) => (
-              <div key={b.betId} className="rounded-xl p-3 border flex flex-col gap-1.5" style={{ backgroundColor: C.card2, borderColor: C.border }}>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold">{b.period} <span className="font-medium" style={{ color: C.text3 }}>· {modeOf(b.mode).label}</span></span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold"
-                    style={!b.settled ? { backgroundColor: C.big, color: "#fff" } : b.won ? { backgroundColor: C.green, color: "#fff" } : { backgroundColor: C.card3, color: C.text3 }}>
-                    {!b.settled ? "Pending" : b.won ? "Won" : "Lost"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-xs" style={{ color: C.text2 }}>
-                  <span>Pick: <b style={{ color: C.text }}>{pickLabel(b.pick)}</b></span>
-                  <span>Bet: Rs {money(b.amount)}</span>
-                </div>
-                {b.settled && b.dice && (
-                  <div className="flex items-center justify-between text-xs pt-1 border-t" style={{ borderColor: C.border }}>
-                    <span className="flex items-center gap-1">{b.dice.map((d, i) => <Die key={i} n={d} size={16} />)}</span>
-                    <span className="font-bold" style={{ color: b.won ? C.green : C.text3 }}>{b.won ? `+Rs ${money(b.payout || 0)}` : `-Rs ${money(b.amount)}`}</span>
-                  </div>
-                )}
-              </div>
+              <MyHistoryRow key={b.betId}
+                tileBg={GRAD} tileText={<span style={{ fontSize: 10 }}>{pickLabel(b.pick)}</span>}
+                period={b.period} time={stampTime(b.createdAt)}
+                status={!b.settled ? "pending" : b.won ? "won" : "lost"}
+                amount={b.won ? `+Rs${money(b.payout || 0)}` : `-Rs${money(b.amount)}`}
+                open={mineOpen === b.betId} onToggle={() => setMineOpen(mineOpen === b.betId ? null : b.betId)}
+                theme={{ text: C.text, text2: C.text2, green: C.green, red: C.red, detailBg: C.card2, line: C.border }}
+                details={[
+                  ["Order number", b.betId], ["Period", b.period], ["Purchase amount", `Rs${money(b.amount)}`],
+                  ["Amount after tax", `Rs${money(b.contract)}`], ["Tax", `Rs${money(b.amount - b.contract)}`],
+                  ["Result", b.dice ? <>{b.dice.map((d, i) => <Die key={i} n={d} size={16} />)}</> : "-"], ["Select", pickLabel(b.pick)],
+                  ["Status", !b.settled ? "Pending" : b.won ? "Win" : "Lose"],
+                  ["Win/lose", !b.settled ? "-" : b.won ? `+Rs${money(b.payout || 0)}` : `-Rs${money(b.amount)}`], ["Order time", stampTime(b.createdAt)],
+                ]} />
             ))}
             {myRows.length > pageSize && (
               <div className="flex items-center justify-center gap-5 pt-2 text-xs" style={{ color: C.text2 }}>
