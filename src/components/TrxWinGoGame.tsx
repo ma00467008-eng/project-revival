@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, X, Check, ChevronLeft, ChevronRight, ChevronDown, ExternalLink } from "lucide-react";
-import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, GOLD } from "./lottery/LotteryKit";
+import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, GOLD, MyHistoryRow, stampTime } from "./lottery/LotteryKit";
 
 // ============================================================== //
 // TRX WIN GO (1Min / 3Min / 5Min / 10Min)                         //
@@ -371,6 +371,7 @@ export default function TrxWinGoGame({
   const [history, setHistory] = useState<DrawRow[]>(() => loadHistory(modeKey));
   const [bets, setBets] = useState<BetRecord[]>(() => loadBets(phone));
   const [minePage, setMinePage] = useState(1);
+  const [mineOpen, setMineOpen] = useState<string | null>(null);
   const [feedVer, setFeedVer] = useState(0);
   const [blockView, setBlockView] = useState<TrxBlockMeta | null>(null);
 
@@ -919,41 +920,27 @@ export default function TrxWinGoGame({
 
         {/* TAB 3: My History */}
         {tab === "mine" && (
-          <div className="mx-[13px] mt-3 rounded-2xl overflow-hidden border shadow-md p-3 space-y-2.5"
+          <div className="mx-[13px] mt-3 rounded-2xl overflow-hidden border px-3 py-1"
             style={{ backgroundColor: C.card, borderColor: C.border }}>
             {myRows.length === 0 ? (
               <div className="py-8 text-center text-xs" style={{ color: C.text3 }}>No TRX Win Go bets yet. Place a bet to see it here!</div>
             ) : (
               mineRows.map((b) => (
-                <div key={b.betId} className="rounded-xl p-3 border flex flex-col gap-1.5"
-                  style={{ backgroundColor: C.card2, borderColor: C.border }}>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-white">{b.period} <span className="font-medium" style={{ color: C.text3 }}>· {modeOf(b.mode).label}</span></span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold"
-                      style={
-                        !b.settled
-                          ? { backgroundColor: C.gold, color: "#fff" }
-                          : b.won
-                          ? { backgroundColor: C.green, color: "#FFF" }
-                          : { backgroundColor: C.card3, color: C.text3 }
-                      }>
-                      {!b.settled ? "Pending" : b.won ? "Won" : "Lost"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs" style={{ color: C.text2 }}>
-                    <span>Pick: <b style={{ color: selColor(b.select) }}>{selLabel(b.select)}</b></span>
-                    <span>Bet: Rs {money(b.amount)}</span>
-                  </div>
-                  {b.settled && (
-                    <div className="flex items-center justify-between text-xs pt-1 border-t" style={{ borderColor: C.border }}>
-                      <span>Result: <b>{b.result}</b></span>
-                      <span className="font-bold" style={{ color: b.won ? C.green : C.text3 }}>
-                        {b.won ? `+Rs ${money(b.payout || 0)}` : "-Rs " + money(b.amount)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ))
+              <MyHistoryRow key={b.betId}
+                tileBg={selColor(b.select)} tileText={b.select === "green" || b.select === "red" || b.select === "violet" ? undefined : selLabel(b.select)}
+                period={b.period} time={stampTime(b.createdAt)}
+                status={!b.settled ? "pending" : b.won ? "won" : "lost"}
+                amount={b.won ? `+Rs${money(b.payout || 0)}` : `-Rs${money(b.amount)}`}
+                open={mineOpen === b.betId} onToggle={() => setMineOpen(mineOpen === b.betId ? null : b.betId)}
+                theme={{ text: C.text, text2: C.text2, green: C.green, red: C.red, detailBg: C.card2, line: C.border }}
+                details={[
+                  ["Order number", b.betId], ["Period", b.period], ["Purchase amount", `Rs${money(b.amount)}`],
+                  ["Amount after tax", `Rs${money(b.contract)}`], ["Tax", `Rs${money(b.amount - b.contract)}`],
+                  ["Result", b.result === undefined ? "-" : String(b.result)], ["Select", selLabel(b.select)],
+                  ["Status", !b.settled ? "Pending" : b.won ? "Win" : "Lose"],
+                  ["Win/lose", !b.settled ? "-" : b.won ? `+Rs${money(b.payout || 0)}` : `-Rs${money(b.amount)}`], ["Order time", stampTime(b.createdAt)],
+                ]} />
+            ))
             )}
             {myRows.length > pageSize && (
               <div className="flex items-center justify-between pt-2 text-xs" style={{ color: C.text2 }}>
