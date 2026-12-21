@@ -119,7 +119,7 @@ export default function AgencySettings({ onSaved }: { onSaved: (key: string, val
             <span className={lbl}>Site address</span>
             <Input value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://yoursite.com" className={inp} />
           </label>
-          <p className="text-[11px] text-[#768096] break-all">Example link: {(site.trim().replace(/\/+$/, "") || "https://yoursite.com")}/#/register?invitationCode=12345678901</p>
+          <p className="text-[11px] text-[#768096] break-all">Example link: {(site.trim().replace(/\/+$/, "") || "https://92flash11.site")}/register?invitationCode=12345678901</p>
         </div>
 
         <div className={box}>
