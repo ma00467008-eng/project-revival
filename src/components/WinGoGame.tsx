@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { X, Check, ChevronDown, ScrollText } from "lucide-react";
-import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, RecordTabs, Pager } from "./lottery/LotteryKit";
+import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, RecordTabs, Pager, MyHistoryRow } from "./lottery/LotteryKit";
 
 // ============================================================== //
 // WIN GO (30s / 1Min / 3Min / 5Min)                               //
@@ -585,42 +585,23 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
 
         {tab === "mine" && (
           <div>
-            <div className="space-y-[8px]">
-              {modeBets.length === 0 && <div className="rounded-[10px] py-[40px] text-center bg-white" style={{ fontSize: 13, color: C.text2 }}>No data</div>}
+            <div className="rounded-[10px] bg-white px-[12px]">
+              {modeBets.length === 0 && <div className="py-[40px] text-center" style={{ fontSize: 13, color: C.text2 }}>No data</div>}
               {modeBets.slice((page - 1) * pageSize, page * pageSize).map((b) => (
-                <div key={b.id} className="rounded-[10px] bg-white p-[10px]">
-                  <button className="w-full flex items-center gap-[10px]" onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
-                    {/^\d$/.test(b.select) ? <Ball n={Number(b.select)} size={40} /> : <span className="w-[40px] h-[40px] rounded-[8px] flex items-center justify-center text-white" style={{ fontSize: 12, fontWeight: 500, background: selColor(b.select) }}>{selLabel(b.select)}</span>}
-                    <div className="flex-1 text-left min-w-0">
-                      <div className="font-medium truncate" style={{ fontSize: 13, color: C.text }}>{b.period}</div>
-                      <div style={{ fontSize: 11, color: C.text2 }}>{b.time} · {modeOf(b.mode).short}</div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="inline-block rounded-[4px] px-[6px]" style={{ fontSize: 11, lineHeight: "18px", ...(b.status === "won" ? { border: `0.5px solid ${C.green}`, color: C.green } : b.status === "lost" ? { border: `0.5px solid ${C.red}`, color: C.red } : { border: `0.5px solid ${C.text2}`, color: C.text2 }) }}>
-                        {b.status === "won" ? "Succeed" : b.status === "lost" ? "Failed" : "Pending"}
-                      </div>
-                      <div className="mt-[2px]" style={{ fontSize: 12, color: b.status === "won" ? C.green : b.status === "lost" ? C.red : C.text2 }}>
-                        {b.status === "won" ? `+Rs${money(b.win)}` : b.status === "lost" ? `-Rs${money(b.amount)}` : `Rs${money(b.amount)}`}
-                      </div>
-                    </div>
-                    <ChevronDown className={`transition ${expanded === b.id ? "rotate-180" : ""}`} style={{ width: 14, height: 14, color: C.text2 }} />
-                  </button>
-                  {expanded === b.id && (
-                    <div className="mt-[10px] pt-[10px] space-y-[5px]" style={{ borderTop: `0.5px solid ${C.border}`, fontSize: 12 }}>
-                      {[
-                        ["Order number", b.id], ["Period", b.period], ["Purchase amount", `Rs${money(b.amount)}`], ["Quantity", String(b.qty)],
-                        ["Amount after tax", `Rs${money(b.contract)}`], ["Tax", `Rs${money(b.fee)}`],
-                        ["Result", b.result === undefined ? "-" : `${b.result} ${colorsOf(b.result).map(selLabel as any).join(" ")} ${isBig(b.result) ? "Big" : "Small"}`],
-                        ["Select", selLabel(b.select)], ["Status", b.status === "won" ? "Succeed" : b.status === "lost" ? "Failed" : "Pending"],
-                        ["Win/lose", b.status === "won" ? `+Rs${money(b.win)}` : b.status === "lost" ? `-Rs${money(b.amount)}` : "-"], ["Order time", b.time],
-                      ].map(([k, v]) => (
-                        <div key={k} className="flex justify-between rounded-[5px] px-[8px] h-[28px] items-center" style={{ backgroundColor: C.card2 }}>
-                          <span style={{ color: C.text2 }}>{k}</span><span style={{ color: C.text }}>{v}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <MyHistoryRow key={b.id}
+                  tileBg={selColor(b.select)}
+                  tileText={b.select === "green" || b.select === "red" || b.select === "violet" ? undefined : selLabel(b.select)}
+                  period={b.period} time={b.time} status={b.status}
+                  amount={b.status === "won" ? `+Rs${money(b.win)}` : `-Rs${money(b.amount)}`}
+                  open={expanded === b.id} onToggle={() => setExpanded(expanded === b.id ? null : b.id)}
+                  theme={{ text: C.text, text2: C.text2, green: C.green, red: C.red, detailBg: C.card2, line: C.border }}
+                  details={[
+                    ["Order number", b.id], ["Period", b.period], ["Purchase amount", `Rs${money(b.amount)}`], ["Quantity", String(b.qty)],
+                    ["Amount after tax", `Rs${money(b.contract)}`], ["Tax", `Rs${money(b.fee)}`],
+                    ["Result", b.result === undefined ? "-" : `${b.result} ${colorsOf(b.result).map(selLabel as any).join(" ")} ${isBig(b.result) ? "Big" : "Small"}`],
+                    ["Select", selLabel(b.select)], ["Status", b.status === "won" ? "Win" : b.status === "lost" ? "Lose" : "Pending"],
+                    ["Win/lose", b.status === "won" ? `+Rs${money(b.win)}` : b.status === "lost" ? `-Rs${money(b.amount)}` : "-"], ["Order time", b.time],
+                  ]} />
               ))}
             </div>
             <div className="mt-[8px] rounded-[10px] overflow-hidden"><Pager page={page} total={totalPages} onPage={setPage} /></div>
