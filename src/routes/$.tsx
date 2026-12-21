@@ -4274,8 +4274,8 @@ export function WinzoApp() {
           <div className="space-y-4">
             {/* Banner Carousel (pictures set in Admin > Promotions > Home Top Slider) */}
             {homeSlides.length > 0 && (
-            <section className="relative rounded-2xl overflow-hidden border shadow-lg" style={{ borderColor: THEME.border }}>
-              <div className="relative h-40 w-full bg-[#F2F3F5] overflow-hidden">
+            <section className="relative -mx-1 rounded-2xl overflow-hidden border shadow-lg" style={{ borderColor: THEME.border }}>
+              <div className="relative aspect-[657/310] w-full bg-[#F2F3F5] overflow-hidden">
                 <div className="flex h-full transition-transform duration-500 ease-out" style={{ transform: `translateX(-${(activeBanner % homeSlides.length) * 100}%)` }}>
                   {homeSlides.map((sl) => (
                     <img key={sl.id} src={sl.imageUrl} alt={sl.title} className="w-full h-full object-cover flex-shrink-0" />
