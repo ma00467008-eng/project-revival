@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Volume2, VolumeX, RefreshCw, Wallet, Megaphone, BookOpen, X, Check, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Volume2, VolumeX, RefreshCw, Wallet, X, Check, ChevronLeft, ChevronRight, ChevronDown, Headphones, Music2, Flame, ScrollText } from "lucide-react";
 
 // ============================================================== //
 // WIN GO (30s / 1Min / 3Min / 5Min)                               //
@@ -142,12 +142,14 @@ function payoutMultiple(sel: Select, n: number) {
   }
 }
 
-// ---------- colors ----------
+// ---------- colors (92coco light gold look) ----------
 const C = {
-  bg: "#15131E", card: "#201D2B", card2: "#282537", pill: "#38374B", border: "rgba(255,255,255,0.08)",
-  text: "#E6EBF0", text2: "#9EA2A8", cyan: "#21D9CC", lime: "#BED921",
-  green: "#18B660", red: "#FD565C", violet: "#B659FE", big: "#FFA82E", small: "#5088D3",
+  bg: "#F7F8FF", card: "#FFFFFF", card2: "#F7F8FF", pill: "#F6F6F6", border: "#EFEFF3",
+  text: "#1E2637", text2: "#8C8C9A", gold1: "#D9AD82", gold2: "#B1835A",
+  green: "#18B660", red: "#FB5B5B", violet: "#C86EFF", big: "#FEAA57", small: "#6EA8F4",
 };
+const GOLD = `linear-gradient(180deg, ${C.gold1}, ${C.gold2})`;
+const GOLD_D = `linear-gradient(135deg, ${C.gold1}, ${C.gold2})`;
 const selColor = (s: Select) =>
   s === "green" ? C.green : s === "red" ? C.red : s === "violet" ? C.violet : s === "big" ? C.big : s === "small" ? C.small : ballBg(Number(s));
 function ballBg(n: number) {
@@ -156,6 +158,7 @@ function ballBg(n: number) {
   return n % 2 === 1 ? C.green : C.red;
 }
 const selLabel = (s: Select) => (/^\d$/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1));
+const MODE_TAG: Record<ModeKey, string> = { "30s": "30sec", "1m": "1Min", "3m": "3Min", "5m": "5Min" };
 
 // ---------- sound (generated, no files needed) ----------
 let audioCtx: AudioContext | null = null;
@@ -202,43 +205,70 @@ export type WinGoProps = {
 };
 
 const BALL_HEX: Record<string, [string, string, string]> = {
-  green: ["#3BE08A", "#18B660", "#0B7A3F"],
-  red: ["#FF8A8E", "#FD565C", "#B8242A"],
-  violet: ["#D9A3FF", "#B659FE", "#7A22C4"],
+  green: ["#5FE09A", C.green, "#0E8A45"],
+  red: ["#FF9A9A", C.red, "#C3262B"],
+  violet: ["#E3B4FF", C.violet, "#8A2FD0"],
 };
-function Ball({ n, size = 28, plain = false }: { n: number; size?: number; plain?: boolean }) {
+const BALL_TONE: Record<string, { r1: string; r2: string; r3: string; tint: string; num: string }> = {
+  green: { r1: "#7BE8AE", r2: "#22BE69", r3: "#0C8A44", tint: "#C4F1D7", num: "#1AA85A" },
+  red: { r1: "#FFA5A5", r2: "#F44E52", r3: "#C9262C", tint: "#FBD3D4", num: "#EC3F46" },
+  violet: { r1: "#E6BBFF", r2: "#B861F7", r3: "#8B2FD3", tint: "#EEDAFF", num: "#A646F2" },
+};
+// 3D lottery ball: coloured rim with light notches, white centre, coloured number (0 and 5 split with violet)
+function Ball({ n, size = 28 }: { n: number; size?: number }) {
+  const id = "wb" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const cols = colorsOf(n);
-  const a = BALL_HEX[cols[0]!]![1];
-  const b = BALL_HEX[(cols[1] || cols[0])!]![1];
-  const uid = `b${n}`;
+  const A = BALL_TONE[cols[0]!]!;
+  const B = BALL_TONE[(cols[1] || cols[0])!]!;
+  const half = `url(#${id}c)`;
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" className="shrink-0">
+    <svg width={size} height={size} viewBox="0 0 100 100" className="shrink-0" style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.14))" }}>
       <defs>
-        <linearGradient id={`${uid}h`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset=".5" stopColor={a} /><stop offset=".5" stopColor={b} />
-        </linearGradient>
+        <linearGradient id={`${id}a`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={A.r1} /><stop offset=".5" stopColor={A.r2} /><stop offset="1" stopColor={A.r3} /></linearGradient>
+        <linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={B.r1} /><stop offset=".5" stopColor={B.r2} /><stop offset="1" stopColor={B.r3} /></linearGradient>
+        <linearGradient id={`${id}x`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#fff" /><stop offset="1" stopColor={A.tint} /></linearGradient>
+        <linearGradient id={`${id}y`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#fff" /><stop offset="1" stopColor={B.tint} /></linearGradient>
+        <linearGradient id={`${id}n`} x1="0" y1="0" x2="1" y2="1"><stop offset=".5" stopColor={A.num} /><stop offset=".5" stopColor={B.num} /></linearGradient>
+        <clipPath id={`${id}c`}><polygon points="0,0 100,0 0,100" /></clipPath>
       </defs>
-      <circle cx="50" cy="50" r="48" fill={`url(#${uid}h)`} />
-      {plain ? (
-        <text x="50" y="52" textAnchor="middle" dominantBaseline="central" fontSize="54" fontWeight="800" fill="#fff" fontFamily="Arial, sans-serif">{n}</text>
-      ) : (
-        <>
-          <circle cx="50" cy="50" r="35" fill="#fff" />
-          <text x="50" y="53" textAnchor="middle" dominantBaseline="central" fontSize="44" fontWeight="800" fill={`url(#${uid}h)`} fontFamily="Arial, sans-serif">{n}</text>
-        </>
-      )}
+      <circle cx="50" cy="50" r="48" fill={`url(#${id}b)`} />
+      <circle cx="50" cy="50" r="48" fill={`url(#${id}a)`} clipPath={half} />
+      {[[50, 5, 12, 5], [50, 95, 12, 5], [5, 50, 5, 12], [95, 50, 5, 12]].map(([x, y, rx, ry], i) => (
+        <ellipse key={i} cx={x} cy={y} rx={rx} ry={ry} fill="#fff" opacity=".6" />
+      ))}
+      <circle cx="50" cy="50" r="37" fill={`url(#${id}y)`} />
+      <circle cx="50" cy="50" r="37" fill={`url(#${id}x)`} clipPath={half} />
+      <circle cx="50" cy="50" r="37" fill="none" stroke="rgba(0,0,0,.10)" strokeWidth="2" />
+      <ellipse cx="34" cy="20" rx="14" ry="5" fill="#fff" opacity=".55" transform="rotate(-30 34 20)" />
+      <text x="50" y="54" textAnchor="middle" dominantBaseline="central" fontSize="46" fontWeight="800" fill={`url(#${id}n)`} fontFamily="Arial, sans-serif">{n}</text>
     </svg>
   );
 }
 
+// big coloured digit used in the Game history table
 function HistNum({ n }: { n: number }) {
+  const id = "hn" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const cols = colorsOf(n);
-  const a = BALL_HEX[cols[0]!]![1];
-  const b = BALL_HEX[(cols[1] || cols[0])!]![1];
+  const a = C[cols[0]!];
+  const b = C[(cols[1] || cols[0])!];
   return (
-    <svg width="26" height="30" viewBox="0 0 26 30">
-      <defs><linearGradient id={`hn${n}`} x1="0" y1="0" x2="1" y2="1"><stop offset=".5" stopColor={a} /><stop offset=".5" stopColor={b} /></linearGradient></defs>
-      <text x="13" y="16" textAnchor="middle" dominantBaseline="central" fontSize="26" fontWeight="900" fill={`url(#hn${n})`} fontFamily="Arial, sans-serif">{n}</text>
+    <svg width="26" height="34" viewBox="0 0 26 34">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset=".5" stopColor={a} /><stop offset=".5" stopColor={b} /></linearGradient></defs>
+      <text x="13" y="18" textAnchor="middle" dominantBaseline="central" fontSize="30" fontWeight="800" fill={`url(#${id})`} fontFamily="Arial, sans-serif">{n}</text>
+    </svg>
+  );
+}
+
+function ClockIcon({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 40 40" className="w-10 h-10">
+      <circle cx="20" cy="20" r="19" fill={on ? "#F7DEC5" : "#E6E6E6"} />
+      <circle cx="20" cy="20" r="15.5" fill={on ? "#B27A4E" : "#A3A3A3"} />
+      <circle cx="20" cy="17" r="12" fill="#fff" opacity=".18" />
+      <path d="M20 20 L20 31" stroke={on ? "#3B1C0C" : "#2E2E2E"} strokeWidth="2" strokeLinecap="round" />
+      <path d="M20 20 L12.5 13" stroke={on ? "#3B1C0C" : "#2E2E2E"} strokeWidth="2" strokeLinecap="round" />
+      <path d="M20 20 L27.5 11.5" stroke={on ? "#C4252B" : "#3A3A3A"} strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="20" cy="20" r="2.2" fill="#fff" />
     </svg>
   );
 }
@@ -435,157 +465,167 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
 
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto" style={{ backgroundColor: C.bg }}>
-      <div className="max-w-md mx-auto min-h-full pb-10" style={{ color: C.text }}>
+      <div className="max-w-md mx-auto min-h-full pb-10 relative" style={{ color: C.text, backgroundColor: C.bg }}>
         {/* Header */}
-        <div className="sticky top-0 z-20 flex items-center justify-between px-3 h-12" style={{ backgroundColor: C.card }}>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center"><ArrowLeft className="w-5 h-5" /></button>
-          <span className="font-black tracking-wide">WIN GO</span>
-          <button onClick={() => setSoundOn((s) => !s)} className="w-8 h-8 flex items-center justify-center">
-            {soundOn ? <Volume2 className="w-5 h-5" style={{ color: C.cyan }} /> : <VolumeX className="w-5 h-5" style={{ color: C.text2 }} />}
-          </button>
+        <div className="sticky top-0 z-30 flex items-center justify-between px-3 h-12" style={{ background: `linear-gradient(90deg, #D3A67B, #BC8D62)` }}>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center text-white"><ChevronLeft className="w-6 h-6" /></button>
+          <div className="flex items-center gap-1.5">
+            <img src="/logo-92flash.png" alt="92 Flash" className="w-8 h-8 object-contain" />
+            <span className="font-black italic text-[19px] text-white tracking-wide" style={{ textShadow: "0 1px 2px rgba(110,60,20,.45)" }}>92 Flash</span>
+          </div>
+          <div className="flex items-center gap-2 text-white">
+            <button onClick={() => toast("Customer service: open Account > Customer Service")} className="w-7 h-7 flex items-center justify-center"><Headphones className="w-[22px] h-[22px]" /></button>
+            <button onClick={() => setSoundOn((s) => !s)} className="w-7 h-7 rounded-full border-2 border-white flex items-center justify-center" style={{ opacity: soundOn ? 1 : 0.55 }}>
+              {soundOn ? <Music2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </div>
 
+        {/* gold backdrop behind wallet + notice */}
+        <div className="absolute inset-x-0 top-12 h-[270px] pointer-events-none" style={{ background: `linear-gradient(180deg, #CFA175, #C08F63)`, borderRadius: "0 0 50% 50% / 0 0 40px 40px" }} />
+
         {/* Wallet */}
-        <div className="mx-3 mt-3 rounded-2xl p-4 text-center relative overflow-hidden" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-          <div className="flex items-center justify-center gap-2">
-            <span className="text-2xl font-black">Rs {money(balance)}</span>
-            <button onClick={refresh}><RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} style={{ color: C.text2 }} /></button>
+        <div className="relative mx-4 mt-4 rounded-[20px] px-5 pt-4 pb-5 text-center" style={{ backgroundColor: "rgba(255,255,255,.96)", boxShadow: "0 4px 12px rgba(120,70,30,.12)" }}>
+          <div className="flex items-center justify-center gap-6">
+            <span className="text-[22px] font-bold" style={{ color: C.text }}>Rs{money(balance)}</span>
+            <button onClick={refresh}><RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} style={{ color: "#9AA0AA" }} /></button>
           </div>
-          <div className="flex items-center justify-center gap-1.5 text-xs mt-1" style={{ color: C.text2 }}>
-            <Wallet className="w-3.5 h-3.5" style={{ color: C.cyan }} /> Wallet balance
+          <div className="flex items-center justify-center gap-1.5 text-[14px] mt-1" style={{ color: C.text }}>
+            <Wallet className="w-4 h-4" style={{ color: "#C9783B" }} /> Wallet balance
           </div>
-          <div className="grid grid-cols-2 gap-3 mt-4">
-            <button onClick={onWithdraw} className="py-2.5 rounded-full font-bold text-sm text-white" style={{ backgroundColor: C.red }}>Withdraw</button>
-            <button onClick={onDeposit} className="py-2.5 rounded-full font-bold text-sm text-white" style={{ backgroundColor: C.green }}>Deposit</button>
+          <div className="grid grid-cols-2 gap-12 mt-4 px-1">
+            <button onClick={onWithdraw} className="h-10 rounded-full font-bold text-[16px] text-white active:scale-95 transition" style={{ backgroundColor: "#F95959" }}>Withdraw</button>
+            <button onClick={onDeposit} className="h-10 rounded-full font-bold text-[16px] text-white active:scale-95 transition" style={{ backgroundColor: C.green }}>Deposit</button>
           </div>
         </div>
 
         {/* Notice */}
-        <div className="mx-3 mt-3 rounded-full px-3 py-2 flex items-center gap-2 overflow-hidden" style={{ backgroundColor: C.card }}>
-          <Megaphone className="w-4 h-4 shrink-0" style={{ color: C.cyan }} />
-          <div className="flex-1 overflow-hidden whitespace-nowrap text-xs" style={{ color: C.text2 }}>
-            <div className="inline-block animate-[wgmarquee_18s_linear_infinite]">
-              Welcome to Win Go. Results are the same for every player. Betting closes in the last 5 seconds of every period. Please play responsibly.
+        <div className="relative mx-4 mt-3 rounded-full pl-3 pr-1.5 h-11 flex items-center gap-2" style={{ backgroundColor: "#FFFFFF" }}>
+          <Volume2 className="w-4 h-4 shrink-0" style={{ color: "#8C8C9A" }} />
+          <div className="flex-1 overflow-hidden h-8 text-[12px] leading-4" style={{ color: C.text }}>
+            <div className="animate-[wgnotice_9s_linear_infinite]">
+              <p className="h-8 overflow-hidden">All players registered on this platform must bind their bank details before withdrawing.</p>
+              <p className="h-8 overflow-hidden">Results are the same for every player. Betting closes in the last 5 seconds of every period.</p>
+              <p className="h-8 overflow-hidden">All players registered on this platform must bind their bank details before withdrawing.</p>
             </div>
           </div>
-          <span className="text-[10px] font-bold px-2 py-1 rounded-full shrink-0" style={{ background: `linear-gradient(90deg, ${C.cyan}, ${C.lime})`, color: "#000" }}>Detail</span>
+          <button onClick={() => setShowRules("how")} className="shrink-0 h-8 px-3 rounded-full text-[13px] font-semibold flex items-center gap-1" style={{ background: "linear-gradient(90deg,#F2D7B8,#E1BC94)", color: C.text }}>
+            <Flame className="w-3.5 h-3.5" /> Detail
+          </button>
         </div>
 
         {/* Mode tabs */}
-        <div className="mx-3 mt-3 grid grid-cols-4 gap-1 rounded-2xl p-1" style={{ backgroundColor: C.card }}>
+        <div className="relative mx-4 mt-3 grid grid-cols-4 rounded-[18px]" style={{ backgroundColor: "#F6F6F6", boxShadow: "0 2px 6px rgba(0,0,0,.05)" }}>
           {WINGO_MODES.map((m) => {
             const on = m.key === modeKey;
             return (
-              <button key={m.key} onClick={() => setModeKey(m.key)} className="rounded-xl py-2.5 flex flex-col items-center gap-1"
-                style={on ? { background: `linear-gradient(180deg, ${C.cyan}, ${C.lime})`, color: "#000" } : { color: C.text2 }}>
-                <svg viewBox="0 0 24 24" className="w-8 h-8"><circle cx="12" cy="12" r="10" fill={on ? "#fff" : C.pill} /><path d="M12 6v6l4 2" stroke={on ? "#000" : C.text2} strokeWidth="2" fill="none" strokeLinecap="round" /></svg>
-                <span className="text-[11px] font-bold leading-tight text-center">{m.short.replace("WinGo ", "Win Go ")}</span>
+              <button key={m.key} onClick={() => setModeKey(m.key)} className="rounded-[16px] pt-2.5 pb-2 flex flex-col items-center gap-0.5"
+                style={on ? { background: GOLD, color: "#fff" } : { color: C.text2 }}>
+                <ClockIcon on={on} />
+                <span className="text-[13px] leading-[16px] text-center">WinGo<br />{MODE_TAG[m.key]}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Timer card */}
-        <div className="mx-3 mt-3 rounded-2xl p-3 flex justify-between relative overflow-hidden" style={{ background: `linear-gradient(135deg, ${C.cyan}, ${C.lime})`, color: "#000", }}>
-          <span className="absolute left-1/2 -top-3 w-6 h-6 rounded-full -translate-x-1/2" style={{ backgroundColor: C.bg }} />
-          <span className="absolute left-1/2 -bottom-3 w-6 h-6 rounded-full -translate-x-1/2" style={{ backgroundColor: C.bg }} />
-          <span className="absolute left-1/2 top-4 bottom-4 border-l-2 border-dashed border-black/25" />
-          <div className="flex flex-col justify-between">
-            <button onClick={() => setShowRules("how")} className="flex items-center gap-1 text-[11px] font-bold border border-black/40 rounded-full px-2.5 py-1 w-fit">
-              <BookOpen className="w-3.5 h-3.5" /> How to play
+        {/* Timer ticket */}
+        <div className="mx-4 mt-3 rounded-[14px] px-3 py-3 grid grid-cols-[1.15fr_1fr] relative" style={{ background: GOLD_D, color: "#fff" }}>
+          <span className="absolute left-[53.5%] -top-2.5 w-5 h-5 rounded-full -translate-x-1/2" style={{ backgroundColor: C.bg }} />
+          <span className="absolute left-[53.5%] -bottom-2.5 w-5 h-5 rounded-full -translate-x-1/2" style={{ backgroundColor: C.bg }} />
+          <span className="absolute left-[53.5%] top-4 bottom-4 border-l border-dashed border-white/80" />
+          <div className="flex flex-col pr-3">
+            <button onClick={() => setShowRules("how")} className="flex items-center justify-center gap-1.5 text-[13px] border border-white rounded-full h-7 w-full">
+              <ScrollText className="w-4 h-4" /> How to play
             </button>
-            <div className="text-xs font-bold mt-2">{mode.label}</div>
-            <div className="flex gap-1 mt-1.5">{history.slice(0, 5).map((h, i) => <span key={h.id} className={i === 0 ? "animate-[wgdrop_.6s_ease-out]" : ""}><Ball n={h.n} size={28} plain /></span>)}</div>
+            <div className="text-[13px] mt-2 pl-1">WinGo {MODE_TAG[mode.key]}</div>
+            <div className="flex gap-1 mt-2">{history.slice(0, 5).map((h, i) => <span key={h.id} className={i === 0 ? "animate-[wgdrop_.6s_ease-out]" : ""}><Ball n={h.n} size={26} /></span>)}</div>
           </div>
-          <div className="flex flex-col items-end justify-between">
-            <span className="text-xs font-bold">Time remaining</span>
-            <div className="flex gap-1 my-1.5">
-              {digits.map((d, i) => d === ":" ? (
-                <span key={i} className="font-black text-xl">:</span>
-              ) : (
-                <span key={`${i}${d}`} className="w-6 h-8 rounded-md flex items-center justify-center font-black text-lg animate-[wgflip_.25s_ease-out]" style={{ backgroundColor: "#fff" }}>{d}</span>
+          <div className="flex flex-col items-end justify-between pl-2">
+            <span className="text-[14px] font-bold">Time remaining</span>
+            <div className="flex gap-[5px] my-1.5">
+              {digits.map((d, i) => (
+                <span key={`${i}${d}`} className={`h-[30px] flex items-center justify-center font-bold text-[20px] ${d === ":" ? "w-[16px]" : "w-[21px] animate-[wgflip_.25s_ease-out]"}`}
+                  style={{ backgroundColor: "#fff", color: C.text, clipPath: i === 0 ? "polygon(28% 0,100% 0,100% 100%,0 100%,0 22%)" : i === 4 ? "polygon(0 0,100% 0,100% 78%,72% 100%,0 100%)" : undefined }}>{d}</span>
               ))}
             </div>
-            <span className="text-[13px] font-black tracking-wide">{cur.id}</span>
+            <span className="text-[15px] font-bold tracking-wide">{cur.id}</span>
           </div>
         </div>
 
         {/* Betting area */}
-        <div className="mx-3 mt-3 rounded-2xl p-3 relative" style={{ backgroundColor: C.card }}>
-          <div className="grid grid-cols-3 gap-2.5">
+        <div className="mx-4 mt-3 rounded-[16px] p-3 relative" style={{ backgroundColor: C.card, boxShadow: "0 2px 8px rgba(0,0,0,.04)" }}>
+          <div className="grid grid-cols-3 gap-5">
             {(["green", "violet", "red"] as Select[]).map((s) => (
-              <button key={s} onClick={() => openSheet(s)} className="py-3 font-black text-white text-sm active:scale-95 transition"
-                style={{ backgroundColor: BALL_HEX[s]![1], borderRadius: s === "green" ? "0 12px 0 12px" : s === "red" ? "12px 0 12px 0" : 12 }}>
+              <button key={s} onClick={() => openSheet(s)} className="h-10 text-white text-[15px] active:scale-95 transition"
+                style={{ backgroundColor: C[s as "green"], borderRadius: s === "green" ? "0 10px 0 10px" : s === "red" ? "10px 0 10px 0" : 10 }}>
                 {selLabel(s)}
               </button>
             ))}
           </div>
-          <div className="mt-3 rounded-2xl p-3 grid grid-cols-5 gap-2.5 place-items-center" style={{ backgroundColor: C.card2 }}>
+          <div className="mt-3 rounded-[14px] px-2 py-2.5 grid grid-cols-5 gap-y-2 place-items-center" style={{ backgroundColor: C.card2 }}>
             {Array.from({ length: 10 }, (_, n) => (
-              <button key={n} onClick={() => openSheet(String(n) as Select)} className="active:scale-90 transition"><Ball n={n} size={54} /></button>
+              <button key={n} onClick={() => openSheet(String(n) as Select)} className="active:scale-90 transition"><Ball n={n} size={58} /></button>
             ))}
           </div>
           <div className="mt-3 flex items-center gap-1.5">
-            <button onClick={randomPick} className="px-3 py-1.5 rounded-lg text-xs font-bold border" style={{ borderColor: C.red, color: C.red }}>Random</button>
+            <button onClick={randomPick} className="h-9 px-3 rounded-lg text-[14px] border bg-white" style={{ borderColor: C.red, color: C.red }}>Random</button>
             {[1, 5, 10, 20, 50, 100].map((x) => (
-              <button key={x} onClick={() => setPresetQty(x)} className="flex-1 py-1.5 rounded-lg text-xs font-bold"
+              <button key={x} onClick={() => setPresetQty(x)} className="flex-1 h-8 rounded-md text-[12px]"
                 style={presetQty === x ? { backgroundColor: C.green, color: "#fff" } : { backgroundColor: C.pill, color: C.text2 }}>X{x}</button>
             ))}
           </div>
-          <div className="mt-3 grid grid-cols-2 rounded-full overflow-hidden">
-            <button onClick={() => openSheet("big")} className="py-3 font-black text-white text-base tracking-wide active:brightness-90 relative"
-              style={{ backgroundColor: C.big }}>Big</button>
-            <button onClick={() => openSheet("small")} className="py-3 font-black text-white text-base tracking-wide active:brightness-90 relative"
-              style={{ backgroundColor: C.small }}>Small</button>
+          <div className="mt-3 grid grid-cols-2 rounded-full overflow-hidden h-10">
+            <button onClick={() => openSheet("big")} className="text-white text-[17px] active:brightness-95" style={{ backgroundColor: C.big }}>Big</button>
+            <button onClick={() => openSheet("small")} className="text-white text-[17px] active:brightness-95" style={{ backgroundColor: C.small }}>Small</button>
           </div>
 
           {/* Last 5 seconds lock */}
           {inLock && (
-            <div className="absolute inset-0 rounded-2xl flex items-center justify-center gap-3 z-10" style={{ backgroundColor: "rgba(0,0,0,0.72)" }}>
+            <div className="absolute inset-0 rounded-[16px] flex items-center justify-center gap-4 z-10" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
               {pad(cur.remaining, 2).split("").map((d, i) => (
-                <span key={i} className="w-24 h-32 rounded-2xl flex items-center justify-center font-black text-[90px] leading-none"
-                  style={{ backgroundColor: C.card2, color: C.lime }}>{d}</span>
+                <span key={i} className="w-24 h-32 rounded-2xl flex items-center justify-center font-black text-[90px] leading-none text-white"
+                  style={{ background: GOLD }}>{d}</span>
               ))}
             </div>
           )}
         </div>
 
         {/* Records tabs */}
-        <div className="mx-3 mt-4 grid grid-cols-3 gap-2">
+        <div className="mx-4 mt-4 grid grid-cols-3 gap-3">
           {([["history", "Game history"], ["chart", "Chart"], ["mine", "My history"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className="py-2.5 rounded-xl text-sm font-bold"
-              style={tab === k ? { background: `linear-gradient(90deg, ${C.cyan}, ${C.lime})`, color: "#000" } : { backgroundColor: C.card, color: C.text2 }}>{l}</button>
+            <button key={k} onClick={() => setTab(k)} className="h-10 rounded-[10px] text-[15px]"
+              style={tab === k ? { background: GOLD, color: "#fff" } : { backgroundColor: C.card, color: C.text2 }}>{l}</button>
           ))}
         </div>
 
         {tab === "history" && (
-          <div className="mx-3 mt-3 rounded-2xl overflow-hidden" style={{ backgroundColor: C.card }}>
-            <div className="grid grid-cols-[1.6fr_.8fr_.9fr_.8fr] text-xs font-bold py-2.5 px-3 text-center" style={{ backgroundColor: C.card2 }}>
+          <div className="mx-4 mt-3 rounded-[10px] overflow-hidden" style={{ backgroundColor: C.card }}>
+            <div className="grid grid-cols-[1.75fr_.75fr_.95fr_.6fr] items-center h-11 px-2 text-[13px] text-center text-white" style={{ backgroundColor: C.gold2 }}>
               <span>Period</span><span>Number</span><span>Big Small</span><span>Color</span>
             </div>
             {rows.map((h) => (
-              <div key={h.id} className="grid grid-cols-[1.6fr_.8fr_.9fr_.8fr] items-center text-center py-2.5 px-3 border-b" style={{ borderColor: C.border }}>
-                <span className="text-xs" style={{ color: C.text2 }}>{h.id}</span>
+              <div key={h.id} className="grid grid-cols-[1.75fr_.75fr_.95fr_.6fr] items-center text-center h-[46px] px-2 border-b" style={{ borderColor: C.border }}>
+                <span className="text-[13px]" style={{ color: C.text }}>{h.id}</span>
                 <span className="flex justify-center"><HistNum n={h.n} /></span>
-                <span className="text-sm font-semibold" style={{ color: isBig(h.n) ? C.big : C.small }}>{isBig(h.n) ? "Big" : "Small"}</span>
-                <span className="flex justify-center gap-1">{colorsOf(h.n).map((c) => <span key={c} className="w-3 h-3 rounded-full" style={{ backgroundColor: C[c] }} />)}</span>
+                <span className="text-[13px]" style={{ color: C.text }}>{isBig(h.n) ? "Big" : "Small"}</span>
+                <span className="flex justify-center gap-1">{colorsOf(h.n).map((c) => <span key={c} className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: C[c] }} />)}</span>
               </div>
             ))}
           </div>
         )}
 
         {tab === "chart" && (
-          <div className="mx-3 mt-3 rounded-2xl overflow-hidden" style={{ backgroundColor: C.card }}>
-            <div className="grid grid-cols-[1.3fr_2.7fr] text-xs font-bold py-2.5 px-3" style={{ backgroundColor: C.card2 }}>
+          <div className="mx-4 mt-3 rounded-[10px] overflow-hidden" style={{ backgroundColor: C.card }}>
+            <div className="grid grid-cols-[1.3fr_2.7fr] items-center h-11 px-3 text-[13px] text-white" style={{ backgroundColor: C.gold2 }}>
               <span>Period</span><span className="text-center">Number</span>
             </div>
             {page === 1 && (
               <div className="px-3 py-2.5 border-b text-[10px]" style={{ borderColor: C.border, color: C.text2 }}>
-                <div className="font-bold mb-1.5" style={{ color: C.text }}>Statistic (last {Math.min(100, history.length)} Periods)</div>
+                <div className="font-bold mb-1.5 text-[11px]" style={{ color: C.text }}>Statistic (last {Math.min(100, history.length)} Periods)</div>
                 {([["Winning number", (s: any) => s.d], ["Missing", (s: any) => s.missing], ["Avg missing", (s: any) => s.avg], ["Frequency", (s: any) => s.freq], ["Max consecutive", (s: any) => s.maxC]] as const).map(([label, f]) => (
                   <div key={label} className="grid grid-cols-[1.3fr_2.7fr] items-center py-0.5">
                     <span>{label}</span>
-                    <div className="grid grid-cols-10 text-center">{stats.map((s) => <span key={s.d} className={label === "Winning number" ? "mx-auto w-4 h-4 rounded-full border flex items-center justify-center" : ""} style={label === "Winning number" ? { borderColor: C.red, color: C.red } : {}}>{f(s)}</span>)}</div>
+                    <div className="grid grid-cols-10 text-center">{stats.map((s) => <span key={s.d} className={label === "Winning number" ? "mx-auto w-4 h-4 rounded-full border flex items-center justify-center" : ""} style={label === "Winning number" ? { borderColor: C.red, color: C.red } : { color: C.text }}>{f(s)}</span>)}</div>
                   </div>
                 ))}
               </div>
@@ -599,12 +639,12 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
               </div>
               {rows.map((h) => (
                 <div key={h.id} className="grid grid-cols-[1.3fr_2.7fr] items-center px-3 h-10 border-b" style={{ borderColor: C.border }}>
-                  <span className="text-[10px]" style={{ color: C.text2 }}>{h.id}</span>
+                  <span className="text-[10px]" style={{ color: C.text }}>{h.id}</span>
                   <div className="grid grid-cols-10 items-center relative">
                     {Array.from({ length: 10 }, (_, d) => d === h.n ? (
-                      <span key={d} className="mx-auto relative z-10"><Ball n={d} size={20} plain /></span>
+                      <span key={d} className="mx-auto relative z-10"><Ball n={d} size={22} /></span>
                     ) : (
-                      <span key={d} className="mx-auto w-5 h-5 rounded-full flex items-center justify-center text-[10px] border" style={{ borderColor: C.pill, color: C.text2 }}>{d}</span>
+                      <span key={d} className="mx-auto w-5 h-5 rounded-full flex items-center justify-center text-[10px] border bg-white" style={{ borderColor: "#C9CBD2", color: C.text2 }}>{d}</span>
                     ))}
                   </div>
                 </div>
@@ -614,14 +654,14 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
         )}
 
         {tab === "mine" && (
-          <div className="mx-3 mt-3 space-y-2">
-            {modeBets.length === 0 && <div className="rounded-2xl py-10 text-center text-sm" style={{ backgroundColor: C.card, color: C.text2 }}>No data</div>}
+          <div className="mx-4 mt-3 space-y-2">
+            {modeBets.length === 0 && <div className="rounded-[10px] py-10 text-center text-sm" style={{ backgroundColor: C.card, color: C.text2 }}>No data</div>}
             {modeBets.slice((page - 1) * pageSize, page * pageSize).map((b) => (
-              <div key={b.id} className="rounded-2xl p-3" style={{ backgroundColor: C.card }}>
+              <div key={b.id} className="rounded-[10px] p-3" style={{ backgroundColor: C.card }}>
                 <button className="w-full flex items-center gap-3" onClick={() => setExpanded(expanded === b.id ? null : b.id)}>
-                  {/^\d$/.test(b.select) ? <Ball n={Number(b.select)} size={44} /> : <span className="w-11 h-11 rounded-xl flex items-center justify-center font-bold text-white text-sm" style={{ background: b.select === "big" || b.select === "small" ? selColor(b.select) : BALL_HEX[b.select]![1] }}>{selLabel(b.select)}</span>}
+                  {/^\d$/.test(b.select) ? <Ball n={Number(b.select)} size={44} /> : <span className="w-11 h-11 rounded-xl flex items-center justify-center font-bold text-white text-sm" style={{ background: selColor(b.select) }}>{selLabel(b.select)}</span>}
                   <div className="flex-1 text-left">
-                    <div className="text-xs font-bold">{b.period} <span className="font-medium" style={{ color: C.text2 }}>· {modeOf(b.mode).label}</span></div>
+                    <div className="text-xs font-bold" style={{ color: C.text }}>{b.period} <span className="font-medium" style={{ color: C.text2 }}>· {modeOf(b.mode).label}</span></div>
                     <div className="text-[10px]" style={{ color: C.text2 }}>{b.time}</div>
                   </div>
                   <div className="text-right">
@@ -645,7 +685,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                       ["Win/lose", b.status === "won" ? `+Rs ${money(b.win)}` : b.status === "lost" ? `-Rs ${money(b.amount)}` : "-"], ["Order time", b.time],
                     ].map(([k, v]) => (
                       <div key={k} className="flex justify-between rounded-lg px-2.5 py-1.5" style={{ backgroundColor: C.card2 }}>
-                        <span style={{ color: C.text2 }}>{k}</span><span className="font-semibold">{v}</span>
+                        <span style={{ color: C.text2 }}>{k}</span><span className="font-semibold" style={{ color: C.text }}>{v}</span>
                       </div>
                     ))}
                   </div>
@@ -657,16 +697,16 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
 
         {/* Pagination */}
         <div className="mt-4 flex items-center justify-center gap-5">
-          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ backgroundColor: C.card }}><ChevronLeft className="w-4 h-4" /></button>
-          <span className="text-sm" style={{ color: C.text2 }}>{page}/{totalPages}</span>
-          <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ background: `linear-gradient(90deg, ${C.cyan}, ${C.lime})`, color: "#000" }}><ChevronRight className="w-4 h-4" /></button>
+          <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="w-10 h-10 rounded-[10px] flex items-center justify-center disabled:opacity-50" style={{ backgroundColor: page <= 1 ? "#EDEEF2" : C.card, color: C.text2 }}><ChevronLeft className="w-5 h-5" /></button>
+          <span className="text-[14px]" style={{ color: C.text }}>{page}/{totalPages}</span>
+          <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="w-10 h-10 rounded-[10px] flex items-center justify-center disabled:opacity-50 text-white" style={{ background: GOLD }}><ChevronRight className="w-5 h-5" /></button>
         </div>
       </div>
 
       {/* Bet sheet */}
       {sheet && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60" onClick={() => setSheet(null)}>
-          <div className="w-full max-w-md rounded-t-3xl overflow-hidden" style={{ backgroundColor: C.card }} onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-t-3xl overflow-hidden" style={{ backgroundColor: C.card, color: C.text }} onClick={(e) => e.stopPropagation()}>
             <div className="pt-4 pb-5 text-center text-white" style={{ background: selColor(sheet), clipPath: "polygon(0 0,100% 0,100% 80%,50% 100%,0 80%)" }}>
               <div className="font-black text-lg">{mode.label}</div>
               <div className="mt-1.5 inline-block bg-white text-black text-sm font-bold rounded-lg px-6 py-1">Select {selLabel(sheet)}</div>
@@ -832,7 +872,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
       {showRules && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-5" onClick={() => setShowRules(null)}>
           <div className="w-full max-w-sm rounded-2xl overflow-hidden" style={{ backgroundColor: C.card }} onClick={(e) => e.stopPropagation()}>
-            <div className="py-3 text-center font-black" style={{ background: `linear-gradient(90deg, ${C.cyan}, ${C.lime})`, color: "#000" }}>
+            <div className="py-3 text-center font-black" style={{ background: GOLD, color: "#fff" }}>
               {showRules === "how" ? "How to play" : "Pre-sale rules"}
             </div>
             <div className="p-4 text-xs leading-relaxed space-y-2 max-h-[60vh] overflow-y-auto" style={{ color: C.text2 }}>
@@ -857,12 +897,12 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                 </>
               )}
             </div>
-            <button onClick={() => setShowRules(null)} className="w-full py-3 font-bold border-t" style={{ borderColor: C.border, color: C.cyan }}>Close</button>
+            <button onClick={() => setShowRules(null)} className="w-full py-3 font-bold border-t" style={{ borderColor: C.border, color: C.gold2 }}>Close</button>
           </div>
         </div>
       )}
 
-      <style>{`@keyframes wgmarquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+      <style>{`@keyframes wgnotice { 0%, 40% { transform: translateY(0); } 50%, 90% { transform: translateY(-32px); } 100% { transform: translateY(-64px); } }
 @keyframes wgflip { 0% { transform: rotateX(90deg); opacity: .3; } 100% { transform: rotateX(0); opacity: 1; } }
 @keyframes wgdrop { 0% { transform: translateY(-18px) scale(.6); opacity: 0; } 60% { transform: translateY(3px) scale(1.1); opacity: 1; } 100% { transform: translateY(0) scale(1); } }
 @keyframes wgpop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); } }`}</style>
