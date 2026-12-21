@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Volume2, VolumeX, RefreshCw, Wallet, Megaphone, BookOpen, X, Check, ChevronLeft, ChevronRight, ChevronDown, ExternalLink } from "lucide-react";
+import { BookOpen, X, Check, ChevronLeft, ChevronRight, ChevronDown, ExternalLink } from "lucide-react";
+import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, GOLD } from "./lottery/LotteryKit";
 
 // ============================================================== //
 // TRX WIN GO (1Min / 3Min / 5Min / 10Min)                         //
@@ -110,23 +111,12 @@ const colorsOf = (n: number): BetColor[] => {
 
 // PakVIP authentic palette
 const C = {
-  bg: "#15131E",
-  card: "#201D2B",
-  card2: "#282537",
-  card3: "#1A1824",
-  border: "rgba(255,255,255,0.08)",
-  text: "#E6EBF0",
-  text2: "#9EA2A8",
-  text3: "#6B6F78",
-  green: "#18B660",
-  red: "#FD565C",
-  violet: "#B659FE",
-  big: "#FFA82E",
-  small: "#5088D3",
-  cyan: "#21D9CC",
-  lime: "#BED921",
-  gold: "#FFA82E",
+  bg: "#F7F8FF", card: "#FFFFFF", card2: "#F6F6F6", card3: "#F6F6F6",
+  border: "#EFEFF3", text: "#1E2637", text2: "#768096", text3: "#A8AEBB",
+  green: "#18B660", red: "#FB5B5B", violet: "#C86EFF", big: "#FEAA57", small: "#6EA8F4",
+  cyan: "#B1835A", lime: "#D9AD82", gold: "#FEAA57",
 };
+const GRAD = GOLD;
 
 const BALL_HEX: Record<BetColor, [string, string]> = {
   green: ["#3BE08A", "#18B660"],
@@ -608,105 +598,21 @@ export default function TrxWinGoGame({
   const mineRows = myRows.slice((minePage - 1) * pageSize, minePage * pageSize);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto select-none" style={{ backgroundColor: C.bg, color: C.text }}>
-      {/* Top App Bar */}
-      <div className="sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b"
-        style={{ backgroundColor: C.card, borderColor: C.border }}>
-        <button onClick={onClose} className="p-2 -ml-2 rounded-full hover:bg-white/10 active:scale-95 transition">
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <span className="font-extrabold text-base tracking-wide flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-          TRX Win Go
-        </span>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setSound((s) => !s)} className="p-2 rounded-full hover:bg-white/10 active:scale-95 transition" style={{ color: sound ? C.cyan : C.text3 }}>
-            {sound ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
-          </button>
-          <button onClick={fetchFeed} className="p-2 rounded-full hover:bg-white/10 active:scale-95 transition" style={{ color: C.cyan }}>
-            <RefreshCw className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex-1 pb-20 max-w-md mx-auto w-full">
-        {/* Wallet Balance Card (Exact PakVIP style) */}
-        <div className="mx-3.5 mt-3 rounded-2xl p-4 text-center border shadow-lg"
-          style={{ backgroundColor: C.card, borderColor: C.border }}>
-          <div className="text-3xl font-black tracking-tight" style={{ color: C.text }}>
-            Rs {money(balance)}
-          </div>
-          <div className="flex items-center justify-center gap-1.5 text-xs mt-1 font-semibold" style={{ color: C.text2 }}>
-            <Wallet className="w-3.5 h-3.5" style={{ color: C.cyan }} /> Wallet balance
-          </div>
-          <div className="grid grid-cols-2 gap-3 mt-3.5">
-            <button onClick={onWithdraw} className="h-10 rounded-full font-bold text-sm text-white shadow-md active:scale-98 transition flex items-center justify-center"
-              style={{ backgroundColor: C.red }}>Withdraw</button>
-            <button onClick={onDeposit} className="h-10 rounded-full font-bold text-sm text-white shadow-md active:scale-98 transition flex items-center justify-center"
-              style={{ backgroundColor: C.green }}>Deposit</button>
-          </div>
-        </div>
-
-        {/* Notice Bar */}
-        <div className="mx-3.5 mt-3 rounded-full px-3.5 py-2 flex items-center gap-2 overflow-hidden border"
-          style={{ backgroundColor: C.card, borderColor: C.border }}>
-          <Megaphone className="w-4 h-4 shrink-0" style={{ color: C.cyan }} />
-          <div className="flex-1 overflow-hidden whitespace-nowrap text-xs" style={{ color: C.text2 }}>
-            <div className="inline-block animate-[wgmarquee_20s_linear_infinite]">
-              Welcome to TRX Win Go. Results are generated from the TRON public blockchain block hash. 100% fair and verifiable on Tronscan.
-            </div>
-          </div>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ background: `linear-gradient(90deg, ${C.cyan}, ${C.lime})`, color: "#000" }}>Detail</span>
-        </div>
-
-        {/* Top 4 Timer-Cards (Exact PakVIP size: 87.5px wide x 90px tall, radius 12px) */}
-        <div className="mx-3.5 mt-3 grid grid-cols-4 gap-1.5 rounded-2xl p-1.5 border shadow-sm"
-          style={{ backgroundColor: C.card, borderColor: C.border }}>
-          {TRX_WINGO_MODES.map((m) => {
-            const on = m.key === modeKey;
-            return (
-              <button
-                key={m.key}
-                onClick={() => setModeKey(m.key)}
-                className="h-[88px] rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
-                style={
-                  on
-                    ? {
-                        background: `linear-gradient(180deg, ${C.cyan}, ${C.lime})`,
-                        color: "#000000",
-                      }
-                    : {
-                        backgroundColor: C.card3,
-                        color: C.text2,
-                      }
-                }
-              >
-                <div className="w-10 h-10 rounded-full flex items-center justify-center border"
-                  style={{
-                    borderColor: on ? "rgba(0,0,0,0.35)" : C.border,
-                    backgroundColor: on ? "rgba(255,255,255,0.25)" : "transparent",
-                  }}>
-                  <svg viewBox="0 0 24 24" className="w-5 h-5">
-                    <circle cx="12" cy="12" r="9" stroke={on ? "#000" : C.text2} strokeWidth="2" fill="none" />
-                    <path d="M12 7v5l3 2" stroke={on ? "#000" : C.text2} strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                </div>
-                <span className="text-[11px] font-bold leading-tight text-center">
-                  Trx Win Go<br />{m.short}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+    <LotteryFrame z={50}>
+      <LotteryHeader onBack={onClose} soundOn={sound} onSound={() => setSound((s) => !s)} onSupport={() => setShowRules("how")} />
+      <div className="pb-[30px] w-full">
+        <LotteryTop balance={balance} onDeposit={onDeposit} onWithdraw={onWithdraw} onDetail={() => setShowRules("how")} onRefresh={fetchFeed}
+          notices={["Welcome to TRX Win Go. Results are generated from the TRON public blockchain block hash. 100% fair and verifiable on Tronscan.", "All players registered on this platform must bind their bank details before withdrawing."]} />
+        <ModeTabs modes={TRX_WINGO_MODES.map((m) => ({ key: m.key, top: "Trx Win Go", bottom: m.short }))} value={modeKey} onChange={setModeKey} />
 
         {/* TRX Banner Card (Exact PakVIP tf_C: height ~188px, 5 TRON hash boxes) */}
         <div
-          className="mx-3.5 mt-3 rounded-2xl p-3.5 relative overflow-hidden border shadow-lg flex flex-col justify-between"
+          className="mx-[13px] mt-3 rounded-2xl p-3.5 relative overflow-hidden border shadow-lg flex flex-col justify-between"
           style={{
             height: "192px",
-            background: `linear-gradient(135deg, ${C.cyan}, ${C.lime})`,
+            background: `linear-gradient(135deg, ${C.lime}, ${C.cyan})`,
             borderColor: "transparent",
-            color: "#000000",
+            color: "#fff",
           }}
         >
           {/* Subtle Tron Network Watermark */}
@@ -718,13 +624,13 @@ export default function TrxWinGoGame({
           <div className="flex items-center justify-between text-xs font-semibold relative z-10">
             <div className="flex items-center gap-1.5">
               <span className="h-6 px-2.5 rounded border flex items-center text-[11px] font-bold"
-                style={{ borderColor: "rgba(0,0,0,0.5)", color: "#000" }}>
+                style={{ borderColor: "rgba(0,0,0,0.5)", color: "#fff" }}>
                 Period
               </span>
               <button
                 onClick={() => setShowRules("how")}
                 className="h-6 px-2.5 rounded-full flex items-center gap-1 text-[11px] font-bold border hover:brightness-110 active:scale-95 transition"
-                style={{ backgroundColor: "rgba(0,0,0,0.12)", borderColor: "rgba(0,0,0,0.35)", color: "#000" }}
+                style={{ backgroundColor: "rgba(0,0,0,0.12)", borderColor: "rgba(0,0,0,0.35)", color: "#fff" }}
               >
                 <BookOpen className="w-3 h-3" /> How to play
               </button>
@@ -734,7 +640,7 @@ export default function TrxWinGoGame({
               target="_blank"
               rel="noreferrer"
               className="h-6 px-2.5 rounded-full flex items-center gap-1 text-[11px] font-bold border hover:brightness-110 active:scale-95 transition"
-              style={{ backgroundColor: "rgba(0,0,0,0.12)", borderColor: "rgba(0,0,0,0.35)", color: "#000" }}
+              style={{ backgroundColor: "rgba(0,0,0,0.12)", borderColor: "rgba(0,0,0,0.35)", color: "#fff" }}
             >
               Public Chain Query <ExternalLink className="w-3 h-3" />
             </a>
@@ -742,13 +648,13 @@ export default function TrxWinGoGame({
 
           {/* Banner Middle Row: Period Number (left) & Draw Time (right with digit boxes) */}
           <div className="flex items-center justify-between my-1 relative z-10">
-            <div className="font-extrabold text-sm tracking-wider" style={{ color: "#000" }}>
+            <div className="font-extrabold text-sm tracking-wider" style={{ color: "#fff" }}>
               {cur.id}
             </div>
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-bold mr-1" style={{ color: "#000" }}>Draw time</span>
+              <span className="text-[11px] font-bold mr-1" style={{ color: "#fff" }}>Draw time</span>
               {digits.map((d, i) => d === ":" ? (
-                <span key={i} className="font-black text-sm px-0.5" style={{ color: "#000" }}>:</span>
+                <span key={i} className="font-black text-sm px-0.5" style={{ color: "#fff" }}>:</span>
               ) : (
                 <span
                   key={`${i}${d}`}
@@ -796,7 +702,7 @@ export default function TrxWinGoGame({
         </div>
 
         {/* Betting Area (Exact PakVIP bet_body: ~286px, color 35px, 10 balls 55px, big/small 36px) */}
-        <div className="mx-3.5 mt-3 rounded-2xl p-3 relative border shadow-lg"
+        <div className="mx-[13px] mt-3 rounded-2xl p-3 relative border shadow-lg"
           style={{ backgroundColor: C.card, borderColor: C.border }}>
           {/* Color Buttons (h: 35px, green radius 0 10px, red radius 10px 0, violet 5px) */}
           <div className="grid grid-cols-3 gap-2">
@@ -902,16 +808,16 @@ export default function TrxWinGoGame({
         </div>
 
         {/* Tab Navigation: Game history / Chart / My history (h: 36px) */}
-        <div className="mx-3.5 mt-4 grid grid-cols-3 gap-2">
+        <div className="mx-[13px] mt-[14px] grid grid-cols-3 gap-[9px]">
           {([["history", "Game history"], ["chart", "Chart"], ["mine", "My history"]] as const).map(([k, l]) => (
             <button
               key={k}
               onClick={() => setTab(k)}
-              className="h-9 rounded-xl text-xs font-bold transition active:scale-95 flex items-center justify-center"
+              className="h-[36px] rounded-[8px] text-[14px] font-medium transition active:scale-95 flex items-center justify-center"
               style={
                 tab === k
-                  ? { background: `linear-gradient(90deg, ${C.cyan}, ${C.lime})`, color: "#000000" }
-                  : { backgroundColor: C.card, color: C.text2, border: `1px solid ${C.border}` }
+                  ? { background: `linear-gradient(90deg, ${C.lime}, ${C.cyan})`, color: "#fff" }
+                  : { backgroundColor: C.card, color: "#929292" }
               }
             >
               {l}
@@ -921,10 +827,10 @@ export default function TrxWinGoGame({
 
         {/* TAB 1: Game History (Table with Period, Block height, Block time, Hash, Result) */}
         {tab === "history" && (
-          <div className="mx-3.5 mt-3 rounded-2xl overflow-hidden border shadow-md"
+          <div className="mx-[13px] mt-3 rounded-2xl overflow-hidden border shadow-md"
             style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <div className="grid grid-cols-[1.5fr_1fr_.9fr_.8fr_.9fr] text-[11px] font-bold py-2.5 px-2 text-center"
-              style={{ backgroundColor: C.card2, color: C.text2 }}>
+            <div className="grid grid-cols-[1.5fr_1fr_.9fr_.8fr_.9fr] text-[12px] font-medium h-[40px] items-center px-2 text-center"
+              style={{ background: `linear-gradient(90deg, ${C.lime}, ${C.cyan})`, color: "#fff" }}>
               <span>Period</span>
               <span>Block height</span>
               <span>Block time</span>
@@ -983,7 +889,7 @@ export default function TrxWinGoGame({
 
         {/* TAB 2: Trend Chart */}
         {tab === "chart" && (
-          <div className="mx-3.5 mt-3 rounded-2xl overflow-hidden border shadow-md p-3"
+          <div className="mx-[13px] mt-3 rounded-2xl overflow-hidden border shadow-md p-3"
             style={{ backgroundColor: C.card, borderColor: C.border }}>
             <div className="text-xs font-bold mb-2 flex items-center justify-between" style={{ color: C.text2 }}>
               <span>Period</span>
@@ -1013,7 +919,7 @@ export default function TrxWinGoGame({
 
         {/* TAB 3: My History */}
         {tab === "mine" && (
-          <div className="mx-3.5 mt-3 rounded-2xl overflow-hidden border shadow-md p-3 space-y-2.5"
+          <div className="mx-[13px] mt-3 rounded-2xl overflow-hidden border shadow-md p-3 space-y-2.5"
             style={{ backgroundColor: C.card, borderColor: C.border }}>
             {myRows.length === 0 ? (
               <div className="py-8 text-center text-xs" style={{ color: C.text3 }}>No TRX Win Go bets yet. Place a bet to see it here!</div>
@@ -1026,7 +932,7 @@ export default function TrxWinGoGame({
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold"
                       style={
                         !b.settled
-                          ? { backgroundColor: C.gold, color: "#000" }
+                          ? { backgroundColor: C.gold, color: "#fff" }
                           : b.won
                           ? { backgroundColor: C.green, color: "#FFF" }
                           : { backgroundColor: C.card3, color: C.text3 }
@@ -1086,7 +992,7 @@ export default function TrxWinGoGame({
               target="_blank"
               rel="noreferrer"
               className="mt-4 w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 text-black transition active:scale-95"
-              style={{ background: `linear-gradient(90deg, ${C.cyan}, ${C.lime})` }}
+              style={{ background: `linear-gradient(90deg, ${C.lime}, ${C.cyan})` }}
             >
               Verify on Tronscan <ExternalLink className="w-3.5 h-3.5" />
             </a>
@@ -1098,7 +1004,7 @@ export default function TrxWinGoGame({
       {sheetPick && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-xs"
           onClick={() => setSheetPick(null)}>
-          <div className="w-full max-w-md rounded-t-3xl border-t p-4 shadow-2xl animate-[wgdrop_.25s_ease-out]"
+          <div className="w-full rounded-t-3xl border-t p-4 shadow-2xl animate-[wgdrop_.25s_ease-out]"
             style={{ backgroundColor: C.card, borderColor: C.border }}
             onClick={(e) => e.stopPropagation()}>
             <div className="text-center font-black text-base py-1" style={{ color: selColor(sheetPick) }}>
@@ -1272,10 +1178,10 @@ export default function TrxWinGoGame({
             style={{ backgroundColor: C.card, borderColor: C.border }}
             onClick={(e) => e.stopPropagation()}>
             <div className="py-3 text-center font-extrabold text-sm"
-              style={{ background: `linear-gradient(90deg, ${C.cyan}, ${C.lime})`, color: "#000000" }}>
+              style={{ background: `linear-gradient(90deg, ${C.lime}, ${C.cyan})`, color: "#fff" }}>
               {showRules === "how" ? "How to play" : "Pre-sale rules"}
             </div>
-            <div className="p-4 text-xs leading-relaxed space-y-2 max-h-[60vh] overflow-y-auto" style={{ color: C.text2 }}>
+            <div className="p-4 text-xs leading-relaxed space-y-2 max-h-[420px] overflow-y-auto" style={{ color: C.text2 }}>
               {showRules === "how" ? (
                 <>
                   <p><b>{mode.label}</b>: One draw every {mode.sec >= 60 ? `${mode.sec / 60} minute${mode.sec > 60 ? "s" : ""}` : `${mode.sec} seconds`}. Results are derived directly from the TRON blockchain block hash, making it completely decentralized and transparent.</p>
@@ -1313,6 +1219,6 @@ export default function TrxWinGoGame({
         @keyframes wgdrop { 0% { transform: translateY(-15px) scale(.8); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
         @keyframes wgpop { 0% { transform: scale(.7); opacity: 0; } 70% { transform: scale(1.03); opacity: 1; } 100% { transform: scale(1); } }
       `}</style>
-    </div>
+    </LotteryFrame>
   );
 }
