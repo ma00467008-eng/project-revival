@@ -209,7 +209,7 @@ const PROMO_BANNERS: {
   },
 ];
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/$")({
   head: () => ({
     meta: [
       { title: "92 Flash - Pakistan's #1 Online Casino & Gaming Platform" },
@@ -2209,7 +2209,7 @@ function GuestLoginSheet({ open, onLogin, onClose }: { open: boolean; onLogin: (
   );
 }
 
-function AuthScreen({ onAuth, onBack, initialMode = "login" }: { onAuth: (u: { phone: string; balance: number; vip: number; uid?: string; isNew?: boolean }) => void; onBack?: () => void; initialMode?: "login" | "register" }) {
+function AuthScreen({ onAuth, onBack, onMode, initialMode = "login" }: { onAuth: (u: { phone: string; balance: number; vip: number; uid?: string; isNew?: boolean }) => void; onBack?: () => void; onMode?: (m: "login" | "register") => void; initialMode?: "login" | "register" }) {
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -2231,11 +2231,12 @@ function AuthScreen({ onAuth, onBack, initialMode = "login" }: { onAuth: (u: { p
     const pick = (q: string) => { const u = new URLSearchParams(q); return u.get("invitationCode") || u.get("invite") || u.get("code"); };
     const code = pick(hashQuery) || pick(window.location.search);
     const digits = (code || "").replace(/\D/g, "");
-    if (digits || window.location.hash.startsWith("#/register")) { if (digits) setInvite(digits); setMode("register"); }
+    if (digits || window.location.hash.startsWith("#/register") || window.location.pathname === "/register") { if (digits) setInvite(digits); setMode("register"); onMode?.("register"); }
   }, []);
 
   const switchMode = (m: "login" | "register") => {
     setMode(m); setError(""); setConfirm("");
+    onMode?.(m);
     if (m === "register") setPassword("");
   };
 
@@ -3763,6 +3764,89 @@ export function WinzoApp() {
   useUrdu(language.includes("Urdu"));
   type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about" | "settings" | "support" | "vip";
   const [accountPage, _setAccountPage] = useState<AccountPage | null>(null);
+
+  // ---------- Page links: every section has its own address ----------
+  // 92flash11.site/earn, /wallet, /account, /vip, /deposit, /login, /register?invitationCode=123 ...
+  // Guests opening a members-only link go to /login first, then land on that page after signing in.
+  // Signed-in users opening /login or /register go to the home page.
+  const TAB_PATH: Record<typeof activeTab, string> = { home: "/", earn: "/earn", promo: "/promotion", wallet: "/wallet", account: "/account" };
+  const PAGE_PATH: Record<AccountPage, string> = {
+    tx: "/transactions", bets: "/bet-history", notify: "/notification", gift: "/gift", coupons: "/coupons",
+    stats: "/game-statistics", guide: "/guide", about: "/about", settings: "/settings", support: "/customer-service", vip: "/vip",
+  };
+  const currentPath = (() => {
+    if (!user && showAuth) return showAuth === "register" ? "/register" : "/login";
+    if (showDepositModal) return "/deposit";
+    if (showWithdrawModal) return "/withdraw";
+    if (historyView) return `/${historyView}-history`;
+    if (accountPage) return PAGE_PATH[accountPage];
+    return TAB_PATH[activeTab];
+  })();
+  const pendingPath = useRef<string | null>(null);
+  const fromLink = useRef(false);
+  const linkReady = useRef(false);
+  const [linkTick, setLinkTick] = useState(0);
+  const openPath = (raw: string, signedIn: boolean = !!user) => {
+    const path = (raw.replace(/\/+$/, "") || "/").toLowerCase();
+    setLinkTick((n) => n + 1);
+    const tab = (Object.keys(TAB_PATH) as (typeof activeTab)[]).find((k) => TAB_PATH[k] === path);
+    const page = (Object.keys(PAGE_PATH) as AccountPage[]).find((k) => PAGE_PATH[k] === path);
+    const overlay = ["/deposit", "/withdraw", "/deposit-history", "/withdraw-history"].includes(path);
+    const known = path === "/" || path === "/login" || path === "/register" || !!tab || !!page || overlay;
+    if (!known) { fromLink.current = true; _setShowDepositModal(false); _setShowWithdrawModal(false); _setHistoryView(null); _setAccountPage(null); _setActiveTab("home"); setShowAuth(null); window.history.replaceState(window.history.state, "", "/"); return; }
+    fromLink.current = true;
+    if (path === "/login" || path === "/register") {
+      if (signedIn) { setShowAuth(null); _setActiveTab("home"); return; }
+      setShowAuth(path === "/register" ? "register" : "login");
+      return;
+    }
+    const guestOk = path === "/" || tab === "promo";
+    if (!signedIn && !guestOk) { pendingPath.current = path; setShowAuth("login"); return; }
+    setShowAuth(null);
+    setGuestSheet(false);
+    _setShowDepositModal(path === "/deposit");
+    _setShowWithdrawModal(path === "/withdraw");
+    _setHistoryView(path === "/deposit-history" ? "deposit" : path === "/withdraw-history" ? "withdraw" : null);
+    _setAccountPage(page ?? null);
+    if (tab) _setActiveTab(tab);
+    else if (page) _setActiveTab("account");
+    else if (overlay) _setActiveTab("wallet");
+  };
+  // first load: open the page in the address (old #/register?invitationCode= links still work)
+  useEffect(() => {
+    if (!authChecked || linkReady.current) return;
+    linkReady.current = true;
+    const h = window.location.hash;
+    if (h.startsWith("#/")) {
+      const [hp = "/", hq] = h.slice(1).split("?");
+      const q = new URLSearchParams(hq || window.location.search.slice(1));
+      const code = q.get("invitationCode") || q.get("invite") || q.get("code");
+      const target = hp === "/register" || code ? "/register" : hp;
+      window.history.replaceState(window.history.state, "", target + (code ? `?invitationCode=${encodeURIComponent(code)}` : ""));
+      openPath(target);
+    } else {
+      const q = new URLSearchParams(window.location.search);
+      openPath(!user && (q.get("invitationCode") || q.get("invite")) ? "/register" : window.location.pathname);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authChecked]);
+  // keep the address bar in step with the screen
+  useEffect(() => {
+    if (!linkReady.current) return;
+    const replace = fromLink.current;
+    fromLink.current = false;
+    if (window.location.pathname === currentPath) return;
+    const keepQuery = currentPath === "/register" ? window.location.search : "";
+    if (replace) window.history.replaceState(window.history.state, "", currentPath + keepQuery);
+    else window.history.pushState(window.history.state, "", currentPath + keepQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPath, linkTick]);
+  // phone / browser back button
+  useEffect(() => {
+    const onPop = () => openPath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  });
   const aviatorBetId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -4068,7 +4152,8 @@ export function WinzoApp() {
       <AuthScreen
         key={showAuth}
         initialMode={showAuth}
-        onBack={() => setShowAuth(null)}
+        onBack={() => { pendingPath.current = null; setShowAuth(null); }}
+        onMode={(m) => { if (window.location.pathname !== `/${m}`) window.history.replaceState(window.history.state, "", m === "register" ? "/register" + window.location.search : "/login"); }}
         onAuth={(u) => {
           setShowAuth(null);
           saveUser({ phone: u.phone, balance: u.balance, vip: u.vip });
@@ -4080,7 +4165,9 @@ export function WinzoApp() {
           } else if (u.uid) {
             updateProfile({ uid: u.uid });
           }
-          _setActiveTab("home");
+          const next = pendingPath.current;
+          pendingPath.current = null;
+          if (next) openPath(next, true); else _setActiveTab("home");
           triggerToast(u.isNew ? "Registration successful!" : "Login successful!");
           const pops = loadAdminContent();
           if (pops.length > 0) setPopupIdx(0);
@@ -4561,18 +4648,20 @@ export function WinzoApp() {
           const inviteCode = myInviteCode;
           // default directly to the requested domain
           const siteBase = (() => {
-            const LIVE = "https://winzovip11.lovable.app";
+            const LIVE = "https://92flash11.site";
             let base = (readAdmin<string>("winzo_admin_site_url") || "").trim().replace(/\/+$/, "");
+            // the old lovable.app address is retired: links now use 92flash11.site
+            if (/winzovip11|lovable\.app/i.test(base)) base = LIVE;
             if (!base) {
               const o = window.location.origin;
               // preview / editor addresses can't be opened by other people, so use the live site
-              base = /lovableproject\.com|id-preview|localhost|127\.0\.0\.1/i.test(o) ? LIVE : o;
+              base = /lovableproject\.com|lovable\.app|id-preview|localhost|127\.0\.0\.1/i.test(o) ? LIVE : o;
             }
             if (!/^https?:\/\//i.test(base)) base = "https://" + base;
             // lovable.app sites have no "www." address — it gives "site can't be reached"
             return base.replace(/^(https?:\/\/)www\.([^/]+\.lovable\.app)/i, "$1$2");
           })();
-          const inviteLink = `${siteBase}/#/register?invitationCode=${inviteCode}`;
+          const inviteLink = `${siteBase}/register?invitationCode=${inviteCode}`;
           const copy = (text: string, msg: string) => {
             navigator.clipboard.writeText(text);
             triggerToast(msg);
