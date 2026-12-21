@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Volume2, VolumeX, RefreshCw, Wallet, Megaphone, BookOpen, X, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { BookOpen, X, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, GOLD } from "./lottery/LotteryKit";
 
 // ============================================================== //
 // K3 LOTRE (1Min / 3Min / 5Min / 10Min)                           //
@@ -61,23 +62,12 @@ function currentPeriod(mode: Mode) {
 
 // ---------- colors (same palette as your Win Go games) ----------
 const C = {
-  bg: "#15131E",
-  card: "#201D2B",
-  card2: "#282537",
-  card3: "#1A1824",
-  border: "rgba(255,255,255,0.08)",
-  text: "#E6EBF0",
-  text2: "#9EA2A8",
-  text3: "#6B6F78",
-  green: "#18B660",
-  red: "#FD565C",
-  violet: "#B659FE",
-  big: "#FFA82E",
-  small: "#5088D3",
-  cyan: "#21D9CC",
-  lime: "#BED921",
+  bg: "#F7F8FF", card: "#FFFFFF", card2: "#F6F6F6", card3: "#F6F6F6",
+  border: "#EFEFF3", text: "#1E2637", text2: "#768096", text3: "#A8AEBB",
+  green: "#18B660", red: "#FB5B5B", violet: "#C86EFF", big: "#FEAA57", small: "#6EA8F4",
+  cyan: "#B1835A", lime: "#D9AD82", gold: "#FEAA57",
 };
-const GRAD = `linear-gradient(90deg, ${C.cyan}, ${C.lime})`;
+const GRAD = GOLD;
 
 // ---------- odds (PakVIP K3 standard) ----------
 const SUM_ODDS: Record<number, number> = {
@@ -508,69 +498,20 @@ export default function K3Game({
   });
   const Tick = () => (
     <span className="absolute bottom-0 right-0 w-4 h-4 rounded-tl-md flex items-center justify-center" style={{ background: "#fff" }}>
-      <Check className="w-3 h-3" style={{ color: "#000" }} />
+      <Check className="w-3 h-3" style={{ color: "#fff" }} />
     </span>
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto select-none" style={{ backgroundColor: C.bg, color: C.text }}>
-      {/* Top bar */}
-      <div className="sticky top-0 z-30 flex items-center justify-between px-4 py-3 border-b" style={{ backgroundColor: C.card, borderColor: C.border }}>
-        <button onClick={onClose} className="p-2 -ml-2 rounded-full hover:bg-white/10 active:scale-95 transition"><ArrowLeft className="w-5 h-5" /></button>
-        <span className="font-extrabold text-base tracking-wide">K3 Lotre</span>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setSound((s) => !s)} className="p-2 rounded-full hover:bg-white/10" style={{ color: sound ? C.cyan : C.text3 }}>
-            {sound ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
-          </button>
-          <button onClick={fetchFeed} className="p-2 rounded-full hover:bg-white/10" style={{ color: C.cyan }}><RefreshCw className="w-5 h-5" /></button>
-        </div>
-      </div>
-
-      <div className="flex-1 pb-20 max-w-md mx-auto w-full">
-        {/* Wallet */}
-        <div className="mx-3.5 mt-3 rounded-2xl p-4 text-center border shadow-lg" style={{ backgroundColor: C.card, borderColor: C.border }}>
-          <div className="text-3xl font-black tracking-tight">Rs {money(balance)}</div>
-          <div className="flex items-center justify-center gap-1.5 text-xs mt-1 font-semibold" style={{ color: C.text2 }}>
-            <Wallet className="w-3.5 h-3.5" style={{ color: C.cyan }} /> Wallet balance
-          </div>
-          <div className="grid grid-cols-2 gap-3 mt-3.5">
-            <button onClick={onWithdraw} className="h-10 rounded-full font-bold text-sm text-white" style={{ backgroundColor: C.red }}>Withdraw</button>
-            <button onClick={onDeposit} className="h-10 rounded-full font-bold text-sm text-white" style={{ backgroundColor: C.green }}>Deposit</button>
-          </div>
-        </div>
-
-        {/* Notice */}
-        <div className="mx-3.5 mt-3 rounded-full px-3.5 py-2 flex items-center gap-2 overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-          <Megaphone className="w-4 h-4 shrink-0" style={{ color: C.cyan }} />
-          <div className="flex-1 overflow-hidden whitespace-nowrap text-xs" style={{ color: C.text2 }}>
-            <div className="inline-block animate-[k3marquee_20s_linear_infinite]">The player predicts 3 DICE numbers, the winning rate is high, the gameplay is simple, and it is easy to win.</div>
-          </div>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ background: GRAD, color: "#000" }}>Detail</span>
-        </div>
-
-        {/* Mode cards (88px) */}
-        <div className="mx-3.5 mt-3 grid grid-cols-4 gap-1.5 rounded-2xl p-1.5 border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-          {K3_MODES.map((m) => {
-            const on = m.key === modeKey;
-            return (
-              <button key={m.key} onClick={() => setModeKey(m.key)}
-                className="h-[88px] rounded-xl flex flex-col items-center justify-center gap-1 transition-all active:scale-95"
-                style={on ? { background: `linear-gradient(180deg, ${C.cyan}, ${C.lime})`, color: "#000" } : { backgroundColor: C.card3, color: C.text2 }}>
-                <div className="w-10 h-10 rounded-full flex items-center justify-center border"
-                  style={{ borderColor: on ? "rgba(0,0,0,0.35)" : C.border, backgroundColor: on ? "rgba(255,255,255,0.25)" : "transparent" }}>
-                  <svg viewBox="0 0 24 24" className="w-5 h-5">
-                    <circle cx="12" cy="12" r="9" stroke={on ? "#000" : C.text2} strokeWidth="2" fill="none" />
-                    <path d="M12 7v5l3 2" stroke={on ? "#000" : C.text2} strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                </div>
-                <span className="text-[11px] font-bold leading-tight text-center">K3 Lotre<br />{m.short}</span>
-              </button>
-            );
-          })}
-        </div>
+    <LotteryFrame z={50}>
+      <LotteryHeader onBack={onClose} soundOn={sound} onSound={() => setSound((s) => !s)} onSupport={() => setShowRules("how")} />
+      <div className="pb-[30px] w-full">
+        <LotteryTop balance={balance} onDeposit={onDeposit} onWithdraw={onWithdraw} onDetail={() => setShowRules("how")} onRefresh={fetchFeed}
+          notices={["The player predicts 3 DICE numbers, the winning rate is high, the gameplay is simple, and it is easy to win.", "All players registered on this platform must bind their bank details before withdrawing."]} />
+        <ModeTabs modes={K3_MODES.map((m) => ({ key: m.key, top: "K3", bottom: m.short }))} value={modeKey} onChange={setModeKey} />
 
         {/* Period + timer + dice cage */}
-        <div className="mx-3.5 mt-3 rounded-2xl p-3.5 border shadow-lg" style={{ backgroundColor: C.card, borderColor: C.border }}>
+        <div className="mx-[13px] mt-3 rounded-2xl p-3.5 border shadow-lg" style={{ backgroundColor: C.card, borderColor: C.border }}>
           <div className="flex items-center justify-between h-6 text-xs font-semibold" style={{ color: C.text2 }}>
             <div className="flex items-center gap-2">
               <span>Period</span>
@@ -616,12 +557,12 @@ export default function K3Game({
         </div>
 
         {/* Betting area */}
-        <div className="mx-3.5 mt-3 rounded-2xl relative border shadow-lg overflow-hidden" style={{ backgroundColor: C.card, borderColor: C.border }}>
+        <div className="mx-[13px] mt-3 rounded-2xl relative border shadow-lg overflow-hidden" style={{ backgroundColor: C.card, borderColor: C.border }}>
           {/* Bet tabs 40px */}
           <div className="h-10 flex justify-between gap-[3px]">
             {([["total", "Total"], ["two", "2 same"], ["three", "3 same"], ["diff", "Different"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setBetTab(k)} className="flex-1 rounded-t-[5px] text-[11px] font-bold"
-                style={betTab === k ? { background: GRAD, color: "#000" } : { backgroundColor: C.card2, color: C.text2 }}>{l}</button>
+                style={betTab === k ? { background: GRAD, color: "#fff" } : { backgroundColor: C.card2, color: C.text2 }}>{l}</button>
             ))}
           </div>
 
@@ -742,16 +683,16 @@ export default function K3Game({
         </div>
 
         {/* History tabs */}
-        <div className="mx-3.5 mt-4 grid grid-cols-3 gap-2">
+        <div className="mx-[13px] mt-[14px] grid grid-cols-3 gap-[9px]">
           {([["history", "Game history"], ["chart", "Chart"], ["mine", "My history"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className="h-9 rounded-xl text-xs font-bold"
-              style={tab === k ? { background: GRAD, color: "#000" } : { backgroundColor: C.card, color: C.text2, border: `1px solid ${C.border}` }}>{l}</button>
+            <button key={k} onClick={() => setTab(k)} className="h-[36px] rounded-[8px] text-[14px] font-medium"
+              style={tab === k ? { background: GRAD, color: "#fff" } : { backgroundColor: C.card, color: "#929292" }}>{l}</button>
           ))}
         </div>
 
         {tab === "history" && (
-          <div className="mx-3.5 mt-3 rounded-2xl overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <div className="grid grid-cols-[1.6fr_.7fr_.8fr_.8fr_1.4fr] text-[11px] font-bold py-2.5 px-2 text-center" style={{ background: GRAD, color: "#000" }}>
+          <div className="mx-[13px] mt-3 rounded-2xl overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+            <div className="grid grid-cols-[1.6fr_.7fr_.8fr_.8fr_1.4fr] text-[12px] font-medium h-[40px] items-center px-2 text-center" style={{ background: `linear-gradient(90deg, ${C.lime}, ${C.cyan})`, color: "#fff" }}>
               <span>Period</span><span>Sum</span><span>Size</span><span>Parity</span><span>Result</span>
             </div>
             {rows.map((h) => (
@@ -767,14 +708,14 @@ export default function K3Game({
             <div className="flex items-center justify-between p-3 text-xs" style={{ color: C.text2 }}>
               <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ backgroundColor: C.card2 }}><ChevronLeft className="w-4 h-4" /></button>
               <span>{page}/{totalPages}</span>
-              <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ background: GRAD, color: "#000" }}><ChevronRight className="w-4 h-4" /></button>
+              <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ background: GRAD, color: "#fff" }}><ChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
         )}
 
         {tab === "chart" && (
-          <div className="mx-3.5 mt-3 rounded-2xl overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <div className="grid grid-cols-[1.2fr_1.2fr_.6fr_1.6fr] text-[11px] font-bold py-2.5 px-2 text-center" style={{ background: GRAD, color: "#000" }}>
+          <div className="mx-[13px] mt-3 rounded-2xl overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }}>
+            <div className="grid grid-cols-[1.2fr_1.2fr_.6fr_1.6fr] text-[12px] font-medium h-[40px] items-center px-2 text-center" style={{ background: `linear-gradient(90deg, ${C.lime}, ${C.cyan})`, color: "#fff" }}>
               <span>Period</span><span>Results</span><span>Sum</span><span>Type</span>
             </div>
             {rows.map((h) => (
@@ -789,7 +730,7 @@ export default function K3Game({
         )}
 
         {tab === "mine" && (
-          <div className="mx-3.5 mt-3 rounded-2xl border p-3 space-y-2.5" style={{ backgroundColor: C.card, borderColor: C.border }}>
+          <div className="mx-[13px] mt-3 rounded-2xl border p-3 space-y-2.5" style={{ backgroundColor: C.card, borderColor: C.border }}>
             {!myRows.length ? (
               <div className="py-8 text-center text-xs" style={{ color: C.text3 }}>No K3 bets yet.</div>
             ) : mineRows.map((b) => (
@@ -797,7 +738,7 @@ export default function K3Game({
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold">{b.period} <span className="font-medium" style={{ color: C.text3 }}>· {modeOf(b.mode).label}</span></span>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold"
-                    style={!b.settled ? { backgroundColor: C.big, color: "#000" } : b.won ? { backgroundColor: C.green, color: "#fff" } : { backgroundColor: C.card3, color: C.text3 }}>
+                    style={!b.settled ? { backgroundColor: C.big, color: "#fff" } : b.won ? { backgroundColor: C.green, color: "#fff" } : { backgroundColor: C.card3, color: C.text3 }}>
                     {!b.settled ? "Pending" : b.won ? "Won" : "Lost"}
                   </span>
                 </div>
@@ -817,7 +758,7 @@ export default function K3Game({
               <div className="flex items-center justify-center gap-5 pt-2 text-xs" style={{ color: C.text2 }}>
                 <button disabled={minePage <= 1} onClick={() => setMinePage((p) => p - 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ backgroundColor: C.card2 }}><ChevronLeft className="w-4 h-4" /></button>
                 <span>{minePage}/{mineTotal}</span>
-                <button disabled={minePage >= mineTotal} onClick={() => setMinePage((p) => p + 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ background: GRAD, color: "#000" }}><ChevronRight className="w-4 h-4" /></button>
+                <button disabled={minePage >= mineTotal} onClick={() => setMinePage((p) => p + 1)} className="w-9 h-9 rounded-lg flex items-center justify-center disabled:opacity-40" style={{ background: GRAD, color: "#fff" }}><ChevronRight className="w-4 h-4" /></button>
               </div>
             )}
           </div>
@@ -827,7 +768,7 @@ export default function K3Game({
       {/* Bet sheet: shows while something is selected */}
       {picks.length > 0 && !inLock && (
         <div className="fixed inset-x-0 bottom-0 z-[60] flex justify-center">
-          <div className="w-full max-w-md rounded-t-3xl border-t p-4 shadow-2xl animate-[k3up_.2s_ease-out]" style={{ backgroundColor: C.card, borderColor: C.border }}>
+          <div className="w-full rounded-t-3xl border-t p-4 shadow-2xl animate-[k3up_.2s_ease-out]" style={{ backgroundColor: C.card, borderColor: C.border }}>
             <div className="flex items-center justify-between">
               <span className="font-black text-sm">{mode.label}</span>
               <button onClick={clearSel}><X className="w-5 h-5" style={{ color: C.text2 }} /></button>
@@ -840,35 +781,35 @@ export default function K3Game({
               <div className="flex gap-1.5">
                 {[1, 10, 100, 1000].map((u) => (
                   <button key={u} onClick={() => setUnit(u)} className="h-8 px-3 rounded-lg font-bold"
-                    style={unit === u ? { background: GRAD, color: "#000" } : { backgroundColor: C.card2, color: C.text2 }}>{u}</button>
+                    style={unit === u ? { background: GRAD, color: "#fff" } : { backgroundColor: C.card2, color: C.text2 }}>{u}</button>
                 ))}
               </div>
             </div>
             <div className="mt-2 flex items-center justify-between text-xs">
               <span style={{ color: C.text2 }}>Quantity</span>
               <div className="flex items-center gap-2">
-                <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="w-8 h-8 rounded-lg font-black" style={{ background: GRAD, color: "#000" }}>-</button>
+                <button onClick={() => setQty((q) => Math.max(1, q - 1))} className="w-8 h-8 rounded-lg font-black" style={{ background: GRAD, color: "#fff" }}>-</button>
                 <input value={qty} onChange={(e) => setQty(Math.max(1, Math.min(9999, Number(e.target.value.replace(/\D/g, "")) || 1)))}
                   className="w-14 h-8 rounded-lg text-center font-bold outline-none" style={{ backgroundColor: C.card2, color: C.text }} />
-                <button onClick={() => setQty((q) => q + 1)} className="w-8 h-8 rounded-lg font-black" style={{ background: GRAD, color: "#000" }}>+</button>
+                <button onClick={() => setQty((q) => q + 1)} className="w-8 h-8 rounded-lg font-black" style={{ background: GRAD, color: "#fff" }}>+</button>
               </div>
             </div>
             <div className="mt-2 flex gap-1.5">
               {[1, 5, 10, 20, 50, 100].map((m) => (
                 <button key={m} onClick={() => setQty(m)} className="flex-1 h-7 rounded-md text-[11px] font-bold"
-                  style={qty === m ? { background: GRAD, color: "#000" } : { backgroundColor: C.card2, color: C.text2 }}>X{m}</button>
+                  style={qty === m ? { background: GRAD, color: "#fff" } : { backgroundColor: C.card2, color: C.text2 }}>X{m}</button>
               ))}
             </div>
             <div className="mt-3 flex items-center gap-2 text-xs" style={{ color: C.text2 }}>
               <button onClick={() => setAgreed((a) => !a)} className="w-4 h-4 rounded-full border flex items-center justify-center"
                 style={{ borderColor: agreed ? C.cyan : C.text3, background: agreed ? C.cyan : "transparent" }}>
-                {agreed && <Check className="w-3 h-3" style={{ color: "#000" }} />}
+                {agreed && <Check className="w-3 h-3" style={{ color: "#fff" }} />}
               </button>
               I agree <button onClick={() => setShowRules("presale")} className="underline" style={{ color: C.red }}>《Pre-sale rules》</button>
             </div>
             <div className="mt-3 grid grid-cols-[1fr_2fr] gap-2">
               <button onClick={clearSel} className="h-11 rounded-xl font-bold text-xs" style={{ backgroundColor: C.card2, color: C.text2 }}>Cancel</button>
-              <button onClick={confirmBet} className="h-11 rounded-xl font-black text-sm" style={{ background: GRAD, color: "#000" }}>Total amount Rs {money(totalBet)}</button>
+              <button onClick={confirmBet} className="h-11 rounded-xl font-black text-sm" style={{ background: GRAD, color: "#fff" }}>Total amount Rs {money(totalBet)}</button>
             </div>
           </div>
         </div>
@@ -908,8 +849,8 @@ export default function K3Game({
       {showRules && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-5" onClick={() => setShowRules(null)}>
           <div className="w-full max-w-sm rounded-2xl overflow-hidden border" style={{ backgroundColor: C.card, borderColor: C.border }} onClick={(e) => e.stopPropagation()}>
-            <div className="py-3 text-center font-extrabold text-sm" style={{ background: GRAD, color: "#000" }}>{showRules === "how" ? "How to play" : "Pre-sale rules"}</div>
-            <div className="p-4 text-xs leading-relaxed space-y-2 max-h-[60vh] overflow-y-auto" style={{ color: C.text2 }}>
+            <div className="py-3 text-center font-extrabold text-sm" style={{ background: GRAD, color: "#fff" }}>{showRules === "how" ? "How to play" : "Pre-sale rules"}</div>
+            <div className="p-4 text-xs leading-relaxed space-y-2 max-h-[420px] overflow-y-auto" style={{ color: C.text2 }}>
               {showRules === "how" ? (
                 <>
                   <p>{mode.label}: one draw every {mode.sec / 60} minute{mode.sec > 60 ? "s" : ""}. Three dice are rolled; a 2% service fee applies to each bet.</p>
@@ -938,6 +879,6 @@ export default function K3Game({
         @keyframes k3pop { 0% { transform: scale(.7); opacity: 0; } 70% { transform: scale(1.03); opacity: 1; } 100% { transform: scale(1); } }
         @keyframes k3roll { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
       `}</style>
-    </div>
+    </LotteryFrame>
   );
 }
