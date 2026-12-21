@@ -3512,8 +3512,6 @@ export function WinzoApp() {
   // Navigation Tabs: earn | promo | home | wallet | account
   const [activeTab, _setActiveTab] = useState<"earn" | "promo" | "home" | "wallet" | "account">("home");
   const [activeBanner, setActiveBanner] = useState(0);
-  // Each slider picture's own width/height, measured when it loads, so the slider fits it
-  const [slideRatios, setSlideRatios] = useState<Record<string, number>>({});
   const [homeSlides, setHomeSlides] = useState<{ id: string; title: string; imageUrl: string }[]>(DEFAULT_HOME_SLIDES.map((u, i) => ({ id: `d${i}`, title: "Promotion", imageUrl: u })));
   const [promoOverride, setPromoOverride] = useState<AdminBanner[] | null>(null);
   const [loginPopups, setLoginPopups] = useState<AdminPopup[]>([]);
@@ -4277,25 +4275,15 @@ export function WinzoApp() {
             {/* Banner Carousel (pictures set in Admin > Promotions > Home Top Slider) */}
             {homeSlides.length > 0 && (
             <section className="relative -mx-1 rounded-2xl overflow-hidden border shadow-lg" style={{ borderColor: THEME.border }}>
-              <div
-                className="relative w-full bg-[#F2F3F5] overflow-hidden transition-[aspect-ratio] duration-500"
-                style={{ aspectRatio: String(slideRatios[homeSlides[activeBanner % homeSlides.length]?.id ?? ""] ?? 657 / 310) }}
-              >
+              {/* Fixed-size frame: the page never moves. Any picture size fits fully inside,
+                  and empty space is filled with a blurred copy of the same picture. */}
+              <div className="relative aspect-[657/310] w-full bg-[#F2F3F5] overflow-hidden">
                 <div className="flex h-full transition-transform duration-500 ease-out" style={{ transform: `translateX(-${(activeBanner % homeSlides.length) * 100}%)` }}>
                   {homeSlides.map((sl) => (
-                    <img
-                      key={sl.id}
-                      src={sl.imageUrl}
-                      alt={sl.title}
-                      className="w-full h-full object-contain flex-shrink-0"
-                      onLoad={(e) => {
-                        const im = e.currentTarget;
-                        if (im.naturalWidth && im.naturalHeight) {
-                          const r = im.naturalWidth / im.naturalHeight;
-                          setSlideRatios((prev) => (prev[sl.id] === r ? prev : { ...prev, [sl.id]: r }));
-                        }
-                      }}
-                    />
+                    <div key={sl.id} className="relative w-full h-full flex-shrink-0 overflow-hidden">
+                      <img src={sl.imageUrl} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-md opacity-70" />
+                      <img src={sl.imageUrl} alt={sl.title} className="relative w-full h-full object-contain" />
+                    </div>
                   ))}
                 </div>
               </div>
