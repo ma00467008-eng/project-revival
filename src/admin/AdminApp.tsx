@@ -786,7 +786,7 @@ export default function AdminApp() {
             </Button>
 
             <div className="text-center pt-2">
-              <Link to="/" className="text-xs text-[#8290aa] hover:text-white flex items-center justify-center gap-1">
+              <Link to="/$" params={{ _splat: "" }} className="text-xs text-[#8290aa] hover:text-white flex items-center justify-center gap-1">
                 <ArrowLeft className="w-3.5 h-3.5" /> Return to Player Site
               </Link>
             </div>
@@ -873,7 +873,7 @@ export default function AdminApp() {
             <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-full font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Live Server Online
             </span>
-            <Link to="/" className="topbar-site-link">
+            <Link to="/$" params={{ _splat: "" }} className="topbar-site-link">
               <ExternalLink className="w-3.5 h-3.5" /> Player Website
             </Link>
             <button
