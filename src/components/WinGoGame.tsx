@@ -612,7 +612,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
       {/* Bet sheet */}
       {sheet && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60" onClick={() => setSheet(null)}>
-          <div className="w-full rounded-t-[16px] overflow-hidden bg-white" style={{ color: C.text }} onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-[375px] rounded-t-[16px] overflow-hidden bg-white" style={{ color: C.text }} onClick={(e) => e.stopPropagation()}>
             <div className="relative h-[95px] pt-[15px] text-center text-white" style={{ background: selColor(sheet) }}>
               <div className="font-bold h-[22px]" style={{ fontSize: 18 }}>{mode.label}</div>
               <div className="mx-auto mt-[8px] w-[280px] h-[25px] rounded-[5px] bg-white flex items-center justify-center font-medium" style={{ fontSize: 13, color: C.text }}>Select&nbsp;&nbsp;{selLabel(sheet)}</div>
