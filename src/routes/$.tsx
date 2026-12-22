@@ -3887,10 +3887,20 @@ export function WinzoApp() {
   // Transactions Log
   const [transactions, setTransactions] = useState<
     { id: string; type: "Deposit" | "Withdraw" | "Win"; amount: number; time: string; status: string }[]
-  >([
-    { id: "TX984102", type: "Deposit", amount: 1000, time: "2026-11-25 15:40", status: "Success" },
-    { id: "TX984101", type: "Win", amount: 2400, time: "2026-11-25 14:12", status: "Completed" },
-  ]);
+  >([]);
+
+  // Wallet totals: real numbers from the database (successful deposits, paid withdrawals)
+  const [walletTotals, setWalletTotals] = useState({ deposit: 0, withdraw: 0 });
+  useEffect(() => {
+    if (activeTab !== "wallet" || !user) return;
+    return SW.poll(async () => {
+      const [deps, wds] = await Promise.all([SW.myDeposits(), SW.myWithdrawals()]);
+      setWalletTotals({
+        deposit: deps.filter((d) => d.status === "Completed").reduce((a, d) => a + (Number(d.amount) || 0), 0),
+        withdraw: wds.filter((w) => w.status === "Approved").reduce((a, w) => a + (Number(w.amount) || 0), 0),
+      });
+    }, 10000);
+  }, [activeTab, user?.phone]);
 
   useRegisterAppWorker();
   const triggerToast = (msg: string) => {
@@ -4824,8 +4834,8 @@ export function WinzoApp() {
             <WalletMain
               mainBalance={user?.balance ?? 0}
               thirdParty={0}
-              totalDeposit={transactions.filter((t) => t.type === "Deposit").reduce((a, t) => a + t.amount, 0)}
-              totalWithdraw={transactions.filter((t) => t.type === "Withdraw").reduce((a, t) => a + t.amount, 0)}
+              totalDeposit={walletTotals.deposit}
+              totalWithdraw={walletTotals.withdraw}
               money={(n) => `Rs${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               onTransfer={async () => { if (SW.getToken()) await SW.refreshMe(); triggerToast("All 3rd party balances moved to your Main wallet"); }}
               onDeposit={() => { setWalletSubTab("deposit"); setShowDepositModal(true); }}
