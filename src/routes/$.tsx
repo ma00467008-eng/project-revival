@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsPage } from "@/components/SettingsPage";
 import VipPage from "@/components/VipPage";
@@ -85,6 +85,9 @@ import {
   FileText,
   Percent,
   ChevronLeft as ChevronLeftIcon,
+  ScanLine,
+  AlertTriangle,
+  Image as ImageIcon,
 } from "lucide-react";
 
 // ============================================================== //
@@ -501,7 +504,7 @@ function BrandBanner({ id, title, sub, withdraw }: { id: DepositMethodId; title:
 // Simple deposit loader: dark site background with one spinning circle
 function BlackSpinner(_p: { id?: DepositMethodId; text?: string }) {
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center" style={{ background: "#F2F3F5" }}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center" style={{ background: "#FFFFFF" }}>
       <style>{"@keyframes bkSpin{to{transform:rotate(360deg)}}"}</style>
       <span
         className="w-11 h-11 rounded-full"
@@ -586,7 +589,7 @@ function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; t
   );
 }
 
-function FakeQr({ seed }: { seed: string }) {
+function FakeQr({ seed, tag }: { seed: string; tag?: boolean }) {
   // Placeholder pattern until a real QR image is set in DEPOSIT_METHODS.
   let h = 0;
   for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -608,19 +611,67 @@ function FakeQr({ seed }: { seed: string }) {
     return -1;
   };
   return (
-    <svg viewBox={`0 0 ${n} ${n}`} className="w-full h-full" shapeRendering="crispEdges">
+    <svg viewBox={`0 0 ${n} ${n}`} className="w-full h-full" shapeRendering="crispEdges" data-qr={tag ? "1" : undefined}>
       <rect width={n} height={n} fill="#fff" />
       {cells.map((on, i) => {
         const x = i % n, y = Math.floor(i / n);
         const f = finder(x, y);
         const fill = f === -1 ? on : f === 1;
-        return fill ? <rect key={i} x={x} y={y} width="1" height="1" fill="#F2F3F5" /> : null;
+        return fill ? <rect key={i} x={x} y={y} width="1" height="1" fill="#111111" /> : null;
       })}
     </svg>
   );
 }
 
-function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: () => void; toast: (m: string) => void }) {
+// Simple drawings used in the 3-step "How to pay" guide
+function GuideArt({ step, small, qr }: { step: 1 | 2 | 3; small?: boolean; qr?: React.ReactNode }) {
+  if (step === 1)
+    return (
+      <div className={small ? "w-[56px] h-[56px]" : "w-[150px] h-[150px] rounded-[14px] border border-[#E4E8EE] p-2.5"}>
+        {qr ?? <FakeQr seed="guide" />}
+      </div>
+    );
+  if (step === 2)
+    return (
+      <svg viewBox="0 0 300 170" className="w-full h-full">
+        <rect width="300" height="170" fill="#1F3A3A" />
+        <circle cx="40" cy="38" r="16" fill="none" stroke="#fff" strokeWidth="2.5" />
+        <rect x="32" y="30" width="12" height="10" rx="1.5" fill="none" stroke="#fff" strokeWidth="2" />
+        <rect x="36" y="34" width="12" height="10" rx="1.5" fill="#1F3A3A" stroke="#fff" strokeWidth="2" />
+        <rect x="70" y="24" width="120" height="28" rx="14" fill="none" stroke="#fff" strokeWidth="2" />
+        <text x="130" y="43" textAnchor="middle" fontSize="13" fill="#fff" fontFamily="Arial">Enter Till ID</text>
+        <rect x="0" y="80" width="300" height="90" rx="14" fill="#fff" />
+        <text x="16" y="108" fontSize="15" fontWeight="700" fill="#1E2637" fontFamily="Arial">Recent Scans</text>
+        {[30, 85, 195, 250].map((x) => <circle key={x} cx={x} cy="145" r="9" fill="none" stroke="#98A2B3" strokeWidth="2" />)}
+        <rect x="124" y="122" width="52" height="44" rx="8" fill="#5A0F14" />
+        <rect x="136" y="132" width="28" height="24" rx="3" fill="none" stroke="#fff" strokeWidth="2" strokeDasharray="6 4" />
+        <path d="M100 118 L128 138" stroke="#E5322D" strokeWidth="3" markerEnd="url(#ga)" />
+        <path d="M90 70 L52 52" stroke="#E5322D" strokeWidth="3" markerEnd="url(#ga)" />
+        <defs><marker id="ga" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#E5322D" /></marker></defs>
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 300 170" className="w-full h-full">
+      <rect width="300" height="170" fill="#fff" />
+      <circle cx="150" cy="20" r="11" fill="#5A0F14" />
+      <text x="150" y="46" textAnchor="middle" fontSize="11" fontWeight="700" fill="#8B1A1A" fontFamily="Arial">Transaction Successful</text>
+      <rect x="80" y="56" width="140" height="104" rx="6" fill="#fff" stroke="#E4E8EE" />
+      <text x="150" y="78" textAnchor="middle" fontSize="13" fontWeight="700" fill="#1E2637" fontFamily="Arial">Rs. 10.00</text>
+      <line x1="88" y1="92" x2="212" y2="92" stroke="#E4E8EE" strokeDasharray="3 3" />
+      <text x="88" y="108" fontSize="8" fill="#667085" fontFamily="Arial">Transaction Amount</text>
+      <text x="212" y="108" textAnchor="end" fontSize="8" fill="#667085" fontFamily="Arial">Rs. 10.00</text>
+      <text x="88" y="124" fontSize="8" fill="#667085" fontFamily="Arial">Transaction Fee</text>
+      <text x="212" y="124" textAnchor="end" fontSize="8" fill="#10894E" fontFamily="Arial">Free</text>
+      <text x="88" y="142" fontSize="8" fill="#667085" fontFamily="Arial">TID</text>
+      <rect x="150" y="133" width="64" height="13" fill="none" stroke="#E5322D" strokeWidth="1.5" />
+      <text x="182" y="143" textAnchor="middle" fontSize="8" fill="#1E2637" fontFamily="Arial">72691212xxxx</text>
+      <path d="M70 165 L146 144" stroke="#E5322D" strokeWidth="2.5" markerEnd="url(#gb)" />
+      <defs><marker id="gb" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#E5322D" /></marker></defs>
+    </svg>
+  );
+}
+
+function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number; onClose: () => void; onSubmitted?: () => void; toast: (m: string) => void }) {
   const bonusCfg = getBonusConfig();
   const DEPOSIT_BONUS = bonusCfg.depositBonusEnabled ? bonusCfg.depositBonusPct / 100 : 0;
   const bonusPct = bonusCfg.depositBonusEnabled ? bonusCfg.depositBonusPct : 0;
@@ -638,6 +689,8 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
   const [secondsLeft, setSecondsLeft] = useState(600);
   const [txId, setTxId] = useState("");
   const [shot, setShot] = useState<string>("");
+  const [guide, setGuide] = useState<0 | 1 | 2 | 3>(0);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [orders, setOrders] = useState<DepositOrder[]>([]);
   const [loadMs, setLoadMs] = useState(15000);
   const [usdtAmount, setUsdtAmount] = useState<number>(10);
@@ -682,7 +735,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
 
   // 10-minute QR countdown
   useEffect(() => {
-    if (step !== "qr" && step !== "proof") return;
+    if (step !== "account" && step !== "qr" && step !== "proof") return;
     if (secondsLeft <= 0) {
       toast("Order expired. Please create a new deposit.");
       setStep("form");
@@ -726,23 +779,67 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
     }
     if (!valid) return toast(`Amount must be between Rs ${DEPOSIT_MIN} and Rs ${DEPOSIT_MAX.toLocaleString()}`);
     setFromAccount("");
-    const ms = 10000 + Math.floor(Math.random() * 10000);
+    const ms = 3000 + Math.floor(Math.random() * 2001); // 3-5s
     setLoadMs(ms);
     setStep("loading");
-    setTimeout(() => setStep("account"), ms);
+    setTimeout(() => {
+      setOrderNo(newOrderNo());
+      setSecondsLeft(600);
+      setTxId("");
+      setShot("");
+      setGuide(0);
+      setStep("account");
+    }, ms);
   };
 
   const submitAccount = () => {
-    if (fromAccount.trim().length < 6) return toast(`Please enter a valid ${m.accountLabel.toLowerCase()}`);
-    setOrderNo(newOrderNo());
-    setSecondsLeft(600);
-    setTxId("");
-    setShot("");
+    if (!/^03\d{9}$/.test(fromAccount.trim())) return toast(`Please enter your ${b.name} number, e.g. 03XXXXXXXXX`);
     setStep("qr");
   };
 
+  // Save the order's QR as a PNG (goes to Downloads / Gallery on phones)
+  const saveQr = async () => {
+    const name = `${b.name}-QR-${orderNo || "order"}.png`;
+    const download = (href: string) => {
+      const a = document.createElement("a");
+      a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    };
+    try {
+      let blob: Blob;
+      if (m.qrImage) {
+        blob = await (await fetch(m.qrImage)).blob();
+      } else {
+        const svg = scrollRef.current?.querySelector("svg[data-qr]") as SVGSVGElement | null;
+        if (!svg) throw new Error("no qr");
+        const xml = new XMLSerializer().serializeToString(svg);
+        const img = new Image();
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml.includes("xmlns=") ? xml : xml.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
+        await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; });
+        const c = document.createElement("canvas");
+        c.width = 600; c.height = 600;
+        const ctx = c.getContext("2d")!;
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 600, 600);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 30, 30, 540, 540);
+        blob = await new Promise<Blob>((ok, bad) => c.toBlob((b2) => (b2 ? ok(b2) : bad(new Error("png"))), "image/png"));
+      }
+      const file = new File([blob], name, { type: "image/png" });
+      const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
+      if (nav.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+        try { await navigator.share({ files: [file], title: name }); return; } catch {}
+      }
+      const url = URL.createObjectURL(blob);
+      download(url);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast("QR saved to your gallery");
+    } catch {
+      if (m.qrImage) window.open(m.qrImage, "_blank");
+      toast("Long-press the QR code to save it");
+    }
+  };
+
   const submitProof = async () => {
-    if (txId.trim().length < 4) return toast("Please enter the transaction ID");
+    if (!/^\d{11,12}$/.test(txId.trim())) return toast("Enter the full 11 or 12-digit Transaction ID");
     if (!shot) return toast("Please upload the payment screenshot");
     setStep("submitting");
     const started = Date.now();
@@ -753,8 +850,12 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
       return toast(r.message || "Could not submit the order. Please try again.");
     }
     loadMyDeposits().then(setOrders);
-    const wait = Math.max(0, 10000 - (Date.now() - started));
-    setTimeout(() => setStep("done"), wait);
+    const wait = Math.max(0, 1500 - (Date.now() - started));
+    setTimeout(() => {
+      toast("Your deposit request has been received");
+      if (onSubmitted) onSubmitted();
+      else setStep("done");
+    }, wait);
   };
 
   const statusColor = (s: DepositOrder["status"]) => (s === "Completed" ? "#17B15E" : s === "Rejected" ? "#F2554F" : "#FFB300");
@@ -962,7 +1063,7 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
                     <div className="rec-i" key={o.orderNo}>
                       <div className="rec-h">
                         <span className="tg">Deposit</span>
-                        <span className={o.status === "Completed" ? "ok" : o.status === "Rejected" ? "no" : "pd"}>{o.status === "Processing" ? "To Be Paid" : o.status}</span>
+                        <span className={o.status === "Completed" ? "ok" : o.status === "Rejected" ? "no" : "pd"}>{o.status}</span>
                       </div>
                       <div className="rec-r money"><span>Balance</span><span>Rs{money(o.amount)}</span></div>
                       <div className="rec-r"><span>Type</span><span>{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span></div>
@@ -1000,171 +1101,233 @@ function DepositFlow({ balance, onClose, toast }: { balance: number; onClose: ()
 
         {step === "loading" && <BlackSpinner />}
 
-        {step === "account" && (
-          <>
-            <TopBar title={b.name} onBack={() => setStep("form")} brand />
-            <div className="p-3 space-y-3.5 pb-10 dp-fade">
-              <BrandBanner id={method} title={`Deposit with ${b.name}`} sub="Step 1 of 3 · Enter your sending account" />
-
-              {/* Progress steps */}
-              <div className="flex items-center gap-1.5 px-1">
-                {["Account", "Pay", "Confirm"].map((s, i) => (
-                  <div key={s} className="flex-1">
-                    <div className="h-1.5 rounded-full" style={{ background: i === 0 ? b.grad : "rgba(177,131,90,0.18)" }} />
-                    <div className={`mt-1 text-[10px] font-bold ${i === 0 ? "text-[#1E2637]" : "text-[#7D8597]"}`}>{i + 1}. {s}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="p-4 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: b.main + "55" }}>
-                <div className="text-[12px] text-[#768096]">Deposit amount</div>
-                <div className="text-[30px] font-black text-[#1E2637]"><span className="text-base mr-1" style={{ color: b.main === "#ED1C24" ? "#FF6B70" : b.main }}>Rs</span>{money(amount)}</div>
-                <div className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-[#FF5C5C]/15 text-[11px] font-bold text-[#FF6B6B]"><Gift className="w-3 h-3" /> Bonus +Rs {money(amount * DEPOSIT_BONUS + firstBonus(amount))}</div>
-              </div>
-
-              <div className="p-4 rounded-2xl border" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <label className="text-[13px] font-black text-[#1E2637] flex items-center gap-2"><Smartphone className="w-4 h-4" style={{ color: b.main === "#ED1C24" ? "#FF6B70" : b.main }} /> {m.accountLabel}</label>
-                <p className="text-[11px] text-[#768096] mt-1">Enter the {b.name} account you will send the payment from. It must match the sender on your receipt.</p>
-                <div className="mt-3 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#F7F3EE] focus-within:border-white/40 transition" style={{ borderColor: b.main + "66" }}>
-                  <MethodLogo id={method} size={24} />
-                  <input
-                    value={fromAccount}
-                    onChange={(e) => setFromAccount(isWallet ? e.target.value.replace(/\D/g, "").slice(0, 11) : e.target.value.trim())}
-                    inputMode={isWallet ? "numeric" : "text"}
-                    placeholder={isWallet ? "03XXXXXXXXX" : "Wallet address"}
-                    className="dp-input flex-1 min-w-0 bg-transparent text-[#1E2637] outline-none placeholder:text-[#A0A7B6]"
-                  />
-                </div>
-                <button onClick={submitAccount} className="mt-4 w-full py-3.5 rounded-full text-[15px] font-black text-[#1E2637] active:scale-[0.98] transition shadow-lg" style={{ background: b.grad }}>
-                  Submit
+        {(step === "account" || step === "qr" || step === "proof") && (
+          <div className="min-h-full pb-8 dp-fade" style={{ background: "#EEF1F4" }}>
+            <div className="mx-3 mt-3 rounded-[18px] bg-white p-3.5 shadow-[0_1px_6px_rgba(16,24,40,.06)] border border-[#E4E8EE]">
+              {/* header */}
+              <div className="flex items-center gap-2.5">
+                <button onClick={() => (step === "account" ? setStep("form") : setStep("account"))} aria-label="Back" className="w-8 h-8 -ml-1 flex items-center justify-center text-[#1E2637]">
+                  <ChevronRight className="w-5 h-5 rotate-180" />
                 </button>
+                <ScanLine className="w-7 h-7 text-[#10894E]" strokeWidth={2.2} />
+                <h2 className="text-[19px] font-black text-[#14202E]">Scan-to-pay</h2>
               </div>
 
-              <StepsCard />
-            </div>
-          </>
-        )}
-
-        {(step === "qr" || step === "proof") && (
-          <>
-            <TopBar title={b.name} onBack={() => setStep("form")} brand />
-            <div className="p-3 space-y-3.5 pb-10 dp-fade">
-              <BrandBanner id={method} title={`Scan & pay with ${b.name}`} sub="Step 2 of 3 · Send the exact amount" />
-
-              <div className="flex items-center gap-1.5 px-1">
-                {["Account", "Pay", "Confirm"].map((s, i) => (
-                  <div key={s} className="flex-1">
-                    <div className="h-1.5 rounded-full" style={{ background: i <= 1 ? b.grad : "rgba(177,131,90,0.18)" }} />
-                    <div className={`mt-1 text-[10px] font-bold ${i <= 1 ? "text-[#1E2637]" : "text-[#7D8597]"}`}>{i + 1}. {s}</div>
+              {/* amount + expiry */}
+              <div className="mt-3 rounded-[16px] px-4 py-3.5 flex items-stretch text-white" style={{ background: "#183C56" }}>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[12px] text-white/70">Amount to pay</div>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="text-[24px] font-black leading-none">PKR {amount.toLocaleString()}</span>
+                    <button onClick={() => copy(String(amount), "Amount copied")} aria-label="Copy amount" className="w-7 h-7 rounded-md bg-white/10 flex items-center justify-center"><Copy className="w-3.5 h-3.5" /></button>
                   </div>
-                ))}
+                </div>
+                <div className="w-px bg-white/15 mx-3" />
+                <div className="flex-1 text-center">
+                  <div className="text-[12px] text-white/70">Expires in</div>
+                  <div className={`mt-1 text-[24px] font-black leading-none tracking-wider ${secondsLeft < 60 ? "text-[#FF8A85]" : ""}`}>{mm}:{ss}</div>
+                  <div className="mt-2 h-[5px] rounded-full bg-white/15 overflow-hidden">
+                    <div className="h-full rounded-full transition-[width] duration-1000 ease-linear" style={{ width: `${timePct}%`, background: "#2DD4BF" }} />
+                  </div>
+                </div>
               </div>
 
-              <div className="p-4 rounded-2xl border text-center" style={{ backgroundColor: C.card, borderColor: b.main + "55" }}>
-                <div className="text-[11px] text-[#768096]">Send exactly</div>
-                <button onClick={() => copy(String(amount), "Amount copied")} className="inline-flex items-center gap-1.5 text-[30px] font-black text-[#FFB300]">
-                  Rs {money(amount)} <Copy className="w-4 h-4 text-[#768096]" />
-                </button>
-
-                <div className="relative mx-auto mt-3 w-56 h-56 p-[3px] rounded-[22px]" style={{ background: b.grad, animation: "dpGlow 2.4s ease-in-out infinite" }}>
-                  <div className="relative w-full h-full rounded-[19px] bg-white p-3">
-                    {m.qrImage ? <img src={m.qrImage} alt="Payment QR" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />}
+              {step === "account" ? (
+                <>
+                  <h3 className="mt-5 text-[22px] font-black text-[#14202E]">Your payment details</h3>
+                  <div className="mt-2 text-[13px] text-[#667085]">Payment wallet</div>
+                  <div className="mt-2 rounded-[12px] px-3 py-2.5 text-[12.5px] font-semibold text-[#5B4A2E]" style={{ background: "#FFF6E5" }}>
+                    Use your own {b.name} wallet number, e.g. 03XXXXXXXXX.
                   </div>
-                </div>
-
-                {/* Countdown */}
-                <div className="mt-3.5 mx-auto max-w-[240px]">
-                  <div className={`flex items-center justify-center gap-1.5 text-[13px] font-black ${secondsLeft < 60 ? "text-[#F2554F]" : "text-[#1E2637]"}`}>
-                    <Clock className="w-4 h-4" /> Expires in {mm}:{ss}
+                  <div className="mt-3 rounded-[16px] p-3.5 border-2" style={{ borderColor: "#BFEBD3", background: "#F1FBF5" }}>
+                    <div className="flex items-center gap-3">
+                      <MethodLogo id={method} size={44} />
+                      <span className="flex-1 text-[15px] font-black text-[#14202E]">{b.name}</span>
+                      <span className="w-6 h-6 rounded-full border-[6px] border-[#10894E] bg-white" />
+                    </div>
+                    <div className="my-3 h-px bg-[#D6EFE0]" />
+                    <label className="text-[13px] font-bold text-[#14202E]">Your wallet mobile number</label>
+                    <input
+                      value={fromAccount}
+                      onChange={(e) => setFromAccount(e.target.value.replace(/\D/g, "").slice(0, 11))}
+                      inputMode="numeric"
+                      placeholder="03XXXXXXXXX"
+                      className="dp-input mt-2 w-full h-12 px-3.5 rounded-[12px] border-2 border-[#D0D5DD] bg-white text-[#14202E] outline-none focus:border-[#10894E] placeholder:text-[#98A2B3] tracking-wider"
+                    />
                   </div>
-                  <div className="mt-1.5 h-2 rounded-full bg-[#F7F3EE] overflow-hidden">
-                    <div className="h-full rounded-full transition-[width] duration-1000 ease-linear" style={{ width: `${timePct}%`, background: secondsLeft < 60 ? "#F2554F" : b.grad }} />
+                  <div className="mt-4 rounded-[14px] bg-white border border-[#EEF0F3] border-l-[4px] p-3.5" style={{ borderLeftColor: "#F0A020" }}>
+                    <div className="flex items-center gap-2 text-[14px] font-black text-[#14202E]"><AlertTriangle className="w-4 h-4 text-[#E07A00]" /> Payment notes</div>
+                    <ol className="mt-2.5 space-y-2">
+                      {["One order, one QR. Never reuse a saved QR.", `Pay exactly PKR ${amount.toLocaleString()}. No extra or less.`, "Complete payment before the countdown ends.", "New payment? New platform order, fresh QR."].map((t, i) => (
+                        <li key={t} className="flex items-start gap-2.5 text-[12.5px] text-[#344054]">
+                          <span className="w-5 h-5 rounded-full bg-[#EEF1F4] flex items-center justify-center text-[11px] font-bold flex-shrink-0">{i + 1}</span>
+                          <span className="pt-px">{t}</span>
+                        </li>
+                      ))}
+                    </ol>
                   </div>
-                </div>
-
-                <div className="mt-4 space-y-2 text-[12px] text-left">
-                  {([
-                    ["Account name", m.receiveName],
-                    ["Account", m.receiveAccount],
-                    ["Order number", orderNo],
-                    ["Your account", fromAccount],
-                  ] as [string, string][]).map(([k, v]) => (
-                    <div key={k} className="flex justify-between items-center gap-3 px-3 py-2.5 rounded-xl bg-[#F7F3EE] border-l-[3px]" style={{ borderColor: b.main }}>
-                      <span className="text-[#768096] flex-shrink-0">{k}</span>
-                      <button onClick={() => copy(v, `${k} copied`)} className="flex items-center gap-1 text-[#1E2637] font-semibold max-w-[60%] truncate">
-                        <span className="truncate">{v}</span><Copy className="w-3 h-3 text-[#768096] flex-shrink-0" />
+                  <button onClick={submitAccount} className="mt-4 w-full h-[50px] rounded-[12px] text-[16px] font-black text-white active:scale-[0.98] transition" style={{ background: "#10894E" }}>
+                    Continue to payment
+                  </button>
+                  <p className="mt-2 text-center text-[11.5px] text-[#98A2B3]">Your payment QR will appear next.</p>
+                </>
+              ) : (
+                <>
+                  {/* wallet row */}
+                  <div className="mt-3 rounded-[14px] border border-[#E4E8EE] px-3 py-2.5 flex items-center gap-3">
+                    <MethodLogo id={method} size={36} />
+                    <span className="text-[14px] font-black text-[#14202E]">{b.name}</span>
+                    <span className="flex-1 text-[14px] font-semibold text-[#344054] tracking-wide">{fromAccount}</span>
+                    <button onClick={() => setStep("account")} className="text-[14px] font-bold text-[#10894E] underline">Edit</button>
+                  </div>
+                  {/* warning */}
+                  <div className="mt-3 rounded-[14px] px-3.5 py-3 text-white" style={{ background: "#A5161D" }}>
+                    <div className="text-[13.5px] font-black">One QR · One payment only · Repeat payment = lost funds.</div>
+                    <div className="mt-1 text-[12px] text-white/85">New deposit? New QR. Pay now. No old-QR reuse or private transfers. Losses are yours; no compensation.</div>
+                  </div>
+                  {/* stepper */}
+                  <div className="mt-3 flex items-center gap-1.5 text-[12px]">
+                    {["Save QR", "Scan & pay", "Add details"].map((s, i) => (
+                      <Fragment key={s}>
+                        {i > 0 && <span className="flex-1 h-px bg-[#D0D5DD]" />}
+                        <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${i === 0 ? "bg-[#183C56] text-white" : "bg-[#EEF1F4] text-[#667085]"}`}>{i + 1}</span>
+                        <span className={i === 0 ? "font-bold text-[#14202E]" : "text-[#98A2B3]"}>{s}</span>
+                      </Fragment>
+                    ))}
+                  </div>
+                  {/* QR card */}
+                  <div className="mt-3 rounded-[16px] border border-[#E4E8EE] p-3 flex gap-3">
+                    <div className="w-[118px] h-[118px] flex-shrink-0 rounded-[12px] border border-[#E4E8EE] bg-white p-2">
+                      {m.qrImage ? <img src={m.qrImage} alt="Payment QR" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} tag />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[17px] font-black text-[#14202E]">Scan &amp; Pay</div>
+                      <div className="mt-1 text-[12.5px] text-[#667085]">Save QR, then scan in your wallet.</div>
+                      <button onClick={saveQr} className="mt-2.5 w-full h-[42px] rounded-[10px] text-white text-[14px] font-bold flex items-center justify-center gap-2 active:scale-[0.98]" style={{ background: "#183C56" }}>
+                        <Download className="w-4 h-4" /> Save QR
                       </button>
+                      <div className="mt-1.5 text-center text-[11px] text-[#98A2B3]">Long-press the QR code to save it</div>
                     </div>
-                  ))}
-                </div>
-                <div className="mt-3 p-2.5 rounded-xl bg-[#F2554F]/10 border border-[#F2554F]/30 text-[11px] text-[#FF8A85] text-left flex gap-2">
-                  <Info className="w-4 h-4 flex-shrink-0 mt-px" />
-                  <span>Send the exact amount only, no more and no less. This QR is valid for this order only and expires in 10 minutes.</span>
-                </div>
-                <button onClick={() => setStep("proof")} className="mt-4 w-full py-3.5 rounded-full text-[15px] font-black text-[#1E2637] active:scale-[0.98] transition shadow-lg" style={{ background: b.grad }}>
-                  I paid
-                </button>
-              </div>
-
-              <StepsCard />
+                  </div>
+                  {/* app guide */}
+                  <div className="mt-4 flex items-center justify-between">
+                    <span className="text-[14px] font-black text-[#14202E]">{b.name} · app guide</span>
+                    <button onClick={() => setGuide(1)} className="text-[13px] font-bold text-[#10894E]">How to pay ›</button>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {["Tap Scan", "Gallery icon", "Copy TID"].map((t, i) => (
+                      <button key={t} onClick={() => setGuide((i + 1) as 1 | 2 | 3)} className="rounded-[12px] border border-[#E4E8EE] p-1.5 bg-white">
+                        <div className="h-[70px] rounded-[8px] overflow-hidden bg-[#F5F6F8] flex items-center justify-center"><GuideArt step={(i + 1) as 1 | 2 | 3} small qr={m.qrImage ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />} /></div>
+                        <div className="mt-1.5 flex items-center justify-center gap-1 text-[11.5px] font-semibold text-[#344054]">
+                          <span className="w-4 h-4 rounded-full bg-[#EEF1F4] text-[10px] flex items-center justify-center">{i + 1}</span>{t}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  <button onClick={() => setGuide(1)} className="mt-4 w-full h-[50px] rounded-[12px] text-[16px] font-black text-white flex items-center justify-center gap-2 active:scale-[0.98]" style={{ background: "#10894E" }}>
+                    <CheckCircle2 className="w-5 h-5" /> I paid
+                  </button>
+                  <div className="mt-2 flex items-center justify-between text-[12px]">
+                    <span className="text-[#98A2B3]">Pay exactly PKR {amount.toLocaleString()} · Before expiry</span>
+                    <button onClick={() => setNotesOpen(true)} className="font-bold text-[#10894E]">Payment notes ›</button>
+                  </div>
+                </>
+              )}
             </div>
 
-            {step === "proof" && (
-              <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/75">
-                <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden dp-fade" style={{ backgroundColor: C.card }}>
-                  <div className="relative px-5 py-4 flex items-center gap-3 text-[#1E2637]" style={{ background: b.grad }}>
-                    <MethodLogo id={method} size={34} />
-                    <div className="flex-1">
-                      <h3 className="text-[15px] font-black">Payment proof</h3>
-                      <div className="text-[11px] text-[#1E2637]/85">Step 3 of 3 · {b.name} · Rs {money(amount)}</div>
-                    </div>
-                    <button onClick={() => setStep("qr")} className="w-8 h-8 rounded-full bg-black/20 flex items-center justify-center" aria-label="Close">
-                      <X className="w-4 h-4 text-[#1E2637]" />
+            {/* 3-step guide */}
+            {guide > 0 && (
+              <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 px-4" onClick={() => setGuide(0)}>
+                <div className="w-full max-w-[380px] rounded-[22px] bg-white p-4 dp-fade" onClick={(e) => e.stopPropagation()}>
+                  <div className="relative flex justify-center">
+                    <span className="px-5 py-1.5 rounded-full text-[15px] font-black text-[#10894E]" style={{ background: "#E8F8EF" }}>{guide} / 3</span>
+                    <button onClick={() => setGuide(0)} aria-label="Close" className="absolute right-0 top-0 w-[46px] h-[34px] rounded-full bg-[#EEF1F4] flex items-center justify-center"><X className="w-4 h-4 text-[#344054]" /></button>
+                  </div>
+                  <div className="mt-3 flex items-center justify-center gap-2">
+                    <MethodLogo id={method} size={26} /><span className="text-[17px] font-black text-[#14202E]">{b.name}</span>
+                  </div>
+                  <div className="mt-3 h-[200px] rounded-[14px] border border-[#E4E8EE] bg-white overflow-hidden flex items-center justify-center">
+                    <GuideArt step={guide as 1 | 2 | 3} qr={m.qrImage ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />} />
+                  </div>
+                  <div className="mt-2 text-center text-[11.5px] text-[#98A2B3]">
+                    {guide === 1 ? "This order's QR · one payment only" : guide === 2 ? "Example screens only · scan this order's saved QR." : "Example receipt only · use your own payment's ID."}
+                  </div>
+                  <h4 className="mt-3 text-center text-[19px] font-black text-[#14202E]">
+                    {guide === 1 ? "1. Save this payment QR" : guide === 2 ? `2. Scan in ${b.name}` : `3. Copy your ${b.name} TID`}
+                  </h4>
+                  <p className="mt-1.5 text-center text-[12.5px] text-[#667085] px-2">
+                    {guide === 1 ? `Save this order's QR to your gallery. Pay exactly PKR ${amount.toLocaleString()}.` : guide === 2 ? `Open ${b.name} → tap the bottom Scan icon → tap the gallery icon and pick the saved QR.` : "After paying, copy the full Transaction ID (TID) from your receipt."}
+                  </p>
+                  {guide === 1 && (
+                    <button onClick={saveQr} className="mt-2 mx-auto flex items-center gap-1.5 text-[12.5px] font-bold text-[#183C56]"><Download className="w-4 h-4" /> Save QR to gallery</button>
+                  )}
+                  <div className="mt-3 flex justify-center gap-1.5">
+                    {[1, 2, 3].map((i) => <span key={i} className="h-[5px] rounded-full" style={{ width: 22, background: i === guide ? "#10894E" : "#E4E8EE" }} />)}
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <button disabled={guide === 1} onClick={() => setGuide((g) => (g > 1 ? ((g - 1) as 1 | 2 | 3) : g))} className={`h-[48px] rounded-[12px] border text-[15px] font-black ${guide === 1 ? "border-[#EEF0F3] text-[#B0B7C3]" : "border-[#D0D5DD] text-[#344054]"}`}>Previous</button>
+                    <button onClick={() => (guide < 3 ? setGuide((guide + 1) as 2 | 3) : (setGuide(0), setStep("proof")))} className="h-[48px] rounded-[12px] text-[15px] font-black text-white leading-tight" style={{ background: "#10894E" }}>
+                      {guide < 3 ? "Next step" : "Enter payment details"}
                     </button>
                   </div>
-                  <div className="p-5 space-y-3.5">
-                    <div>
-                      <label className="text-[12px] font-bold text-[#1E2637]">Transaction ID (TID)</label>
-                      <input
-                        value={txId}
-                        onChange={(e) => setTxId(e.target.value.trim())}
-                        placeholder={`Enter ${b.name} transaction ID`}
-                        className="dp-input mt-1.5 w-full h-12 px-3 rounded-xl border-2 bg-[#F7F3EE] text-[#1E2637] outline-none placeholder:text-[#A0A7B6]"
-                        style={{ borderColor: b.main + "55" }}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[12px] font-bold text-[#1E2637]">Payment screenshot</label>
-                      <label className="mt-1.5 flex flex-col items-center justify-center h-40 rounded-xl border-2 border-dashed bg-[#F7F3EE] cursor-pointer overflow-hidden" style={{ borderColor: b.main + "77" }}>
-                        {shot ? (
-                          <img src={shot} alt="Payment screenshot" className="w-full h-full object-contain" />
-                        ) : (
-                          <>
-                            <span className="w-11 h-11 rounded-full flex items-center justify-center" style={{ background: b.soft }}>
-                              <Download className="w-5 h-5 rotate-180" style={{ color: b.main === "#ED1C24" ? "#FF6B70" : b.main }} />
-                            </span>
-                            <span className="mt-2 text-[12px] text-[#768096]">Tap to upload your {b.name} receipt</span>
-                          </>
-                        )}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) SW.imageToDataUrl(f).then(setShot).catch(() => toast("Could not read this image. Please choose another one."));
-                          }}
-                        />
-                      </label>
-                    </div>
-                    <button onClick={submitProof} className="w-full py-3.5 rounded-full text-[15px] font-black text-[#1E2637] active:scale-[0.98] transition shadow-lg" style={{ background: b.grad }}>
-                      Submit
-                    </button>
-                  </div>
+                  <button onClick={() => setGuide(0)} className="mt-3 w-full text-center text-[13.5px] font-semibold text-[#475467] underline">Close guide</button>
                 </div>
               </div>
             )}
-          </>
+
+            {/* payment notes */}
+            {notesOpen && (
+              <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setNotesOpen(false)}>
+                <div className="w-full max-w-md rounded-t-[22px] bg-white p-5 dp-fade" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-[18px] font-black text-[#14202E]">Payment notes</h4>
+                    <button onClick={() => setNotesOpen(false)} aria-label="Close" className="w-[46px] h-[34px] rounded-full bg-[#EEF1F4] flex items-center justify-center"><X className="w-4 h-4" /></button>
+                  </div>
+                  <ol className="mt-3 space-y-2.5">
+                    {["One order, one QR. Never reuse a saved QR.", `Pay exactly PKR ${amount.toLocaleString()}. No extra or less.`, "Complete payment before the countdown ends.", "New payment? New platform order, fresh QR."].map((t, i) => (
+                      <li key={t} className="flex items-start gap-2.5 text-[13px] text-[#344054]"><span className="w-5 h-5 rounded-full bg-[#EEF1F4] flex items-center justify-center text-[11px] font-bold flex-shrink-0">{i + 1}</span>{t}</li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            )}
+
+            {/* Transaction ID + screenshot */}
+            {step === "proof" && (
+              <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setStep("qr")}>
+                <div className="w-full max-w-md rounded-t-[22px] bg-white p-5 pb-6 dp-fade max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-[19px] font-black text-[#14202E]">Enter your Transaction ID</h4>
+                    <button onClick={() => setStep("qr")} aria-label="Close" className="w-[46px] h-[34px] rounded-full bg-[#EEF1F4] flex items-center justify-center"><X className="w-4 h-4" /></button>
+                  </div>
+                  <p className="mt-2 text-[13px] text-[#667085]">Already paid? Enter the full 11/12-digit Transaction ID from your receipt and upload the payment screenshot.</p>
+                  <input
+                    value={txId}
+                    onChange={(e) => setTxId(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                    inputMode="numeric"
+                    placeholder="Full 11/12-digit Transaction ID"
+                    className="dp-input mt-3 w-full h-[52px] px-4 rounded-[12px] border-2 border-[#D0D5DD] bg-white text-[#14202E] outline-none focus:border-[#10894E] placeholder:text-[#98A2B3] tracking-wider"
+                  />
+                  <p className="mt-1.5 text-[12px] text-[#98A2B3]">Only the full ID is accepted · 11 or 12 digits.</p>
+                  <label className="mt-3 flex flex-col items-center justify-center h-36 rounded-[12px] border-2 border-dashed border-[#D0D5DD] bg-[#F8F9FB] cursor-pointer overflow-hidden">
+                    {shot ? (
+                      <img src={shot} alt="Payment screenshot" className="w-full h-full object-contain" />
+                    ) : (
+                      <>
+                        <ImageIcon className="w-7 h-7 text-[#98A2B3]" />
+                        <span className="mt-2 text-[12.5px] text-[#667085]">Tap to upload your payment screenshot</span>
+                      </>
+                    )}
+                    <input type="file" accept="image/*" className="hidden"
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) SW.imageToDataUrl(f).then(setShot).catch(() => toast("Could not read this image. Please choose another one.")); }} />
+                  </label>
+                  <button onClick={submitProof} className="mt-4 w-full h-[50px] rounded-[12px] text-[16px] font-black text-white active:scale-[0.98]" style={{ background: "#10894E" }}>
+                    Submit
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {step === "submitting" && <BlackSpinner />}
@@ -1225,7 +1388,7 @@ const WITHDRAW_METHODS: { id: WithdrawMethodId; label: string; logo: DepositMeth
 // to two game accounts on different phones, this check must also run on your server.
 const BIND_REGISTRY_KEY = "winzo_bind_registry"; // { "easypaisa:03001234567": "<uid>" }
 
-function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: number; uid: string; onClose: () => void; onWithdraw: (amount: number, method: WithdrawMethodId) => void; toast: (m: string) => void }) {
+function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }: { balance: number; uid: string; onClose: () => void; onWithdraw: (amount: number, method: WithdrawMethodId) => void; onSubmitted?: () => void; toast: (m: string) => void }) {
   const C = { card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)", grad: "linear-gradient(90deg, #B1835A 0%, #D9AD82 100%)" };
   const srvMe = useServerMe();
 
@@ -1345,12 +1508,15 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
       return toast(r.error === "WAGER_LEFT" ? `Complete your betting requirement first. Rs ${money(Number(r.left) || 0)} left to bet` : (r.message || "Withdrawal failed"));
     }
     loadMyWithdrawals().then(setOrders);
+    // short 1-2s spinner, then straight to the withdrawal history (status: Processing)
     setTimeout(() => {
       onWithdraw(amount, method);
       setLastOrder(order);
       setAmountStr("");
-      setScreen("done");
-    }, Math.max(0, 6000 - (Date.now() - started)));
+      toast("Your withdrawal request has been received");
+      if (onSubmitted) onSubmitted();
+      else setScreen("done");
+    }, Math.max(0, 1000 + Math.floor(Math.random() * 1000) - (Date.now() - started)));
   };
 
   const TopBar = ({ title, onBack, brand }: { title: string; onBack: () => void; brand?: boolean }) => (
@@ -1588,17 +1754,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, toast }: { balance: n
           </>
         )}
 
-        {screen === "loading" && (
-          <>
-            <TopBar title={pm.label} onBack={() => {}} brand />
-            <DepositLoader
-              id={pm.logo}
-              duration={6000}
-              title="Submitting withdrawal"
-              stages={["Checking balance", "Verifying bound account", "Creating payout order", "Sending to finance"]}
-            />
-          </>
-        )}
+        {screen === "loading" && <BlackSpinner />}
 
         {screen === "done" && lastOrder && (
           <>
@@ -1865,7 +2021,7 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
                 <div className="rec-i" key={o.orderNo}>
                   <div className="rec-h">
                     <span className="tg">Deposit</span>
-                    <span className={o.status === "Completed" ? "ok" : o.status === "Rejected" ? "no" : "pd"}>{o.status === "Processing" ? "To Be Paid" : o.status}</span>
+                    <span className={o.status === "Completed" ? "ok" : o.status === "Rejected" ? "no" : "pd"}>{o.status}</span>
                   </div>
                   <div className="rec-r money"><span>Balance</span><span>Rs{money(o.amount)}</span></div>
                   <div className="rec-r"><span>Type</span><span>{DEPOSIT_METHODS.find((x) => x.id === o.method)?.label}</span></div>
@@ -5105,7 +5261,7 @@ export function WinzoApp() {
       {/* 5. DEPOSIT MODAL (JazzCash & EasyPaisa & Bank & USDT)           */}
       {/* ============================================================== */}
       {showDepositModal && (
-        <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} toast={triggerToast} />
+        <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} onSubmitted={() => { setShowDepositModal(false); _setHistoryView("deposit"); }} toast={triggerToast} />
       )}
 
       {pageLoading && <PageLoader />}
@@ -5196,6 +5352,7 @@ export function WinzoApp() {
           balance={user?.balance ?? 0}
           uid={profile.uid || "guest"}
           onClose={() => setShowWithdrawModal(false)}
+          onSubmitted={() => { setShowWithdrawModal(false); _setHistoryView("withdraw"); }}
           toast={triggerToast}
           onWithdraw={(amt, method) => {
             if (!user) return;
