@@ -1194,6 +1194,119 @@ export default function AdminApp() {
 // -------------------------------------------------------------
 // 1. DASHBOARD VIEW
 // -------------------------------------------------------------
+// ================================================================== //
+// DASHBOARD NUMBERS EDITOR – the admin can set any dashboard number   //
+// (or all of them to 0). We save the difference from the real number, //
+// so new deposits, users etc. keep counting up from the chosen value.  //
+// "Today" numbers go back to the real count at midnight.               //
+// ================================================================== //
+const STATS_ADJUST_KEY = "winzo_admin_dashboard_adjust";
+type StatKey = "depToday" | "depTodayCount" | "wdToday" | "wdTodayCount" | "depAll" | "wdAll" | "users" | "newUsersToday" | "balances" | "bets" | "payouts";
+const STAT_FIELDS: { key: StatKey; label: string; money: boolean; today?: boolean }[] = [
+  { key: "depToday", label: "Deposits today (Rs)", money: true, today: true },
+  { key: "depTodayCount", label: "Deposits approved today (count)", money: false, today: true },
+  { key: "wdToday", label: "Withdrawals today (Rs)", money: true, today: true },
+  { key: "wdTodayCount", label: "Withdrawals paid today (count)", money: false, today: true },
+  { key: "depAll", label: "Total deposits, all time (Rs)", money: true },
+  { key: "wdAll", label: "Total withdrawals, all time (Rs)", money: true },
+  { key: "users", label: "Registered users", money: false },
+  { key: "newUsersToday", label: "New users today", money: false, today: true },
+  { key: "balances", label: "Player balances (Rs)", money: true },
+  { key: "bets", label: "Total bets (Rs)", money: true },
+  { key: "payouts", label: "Total payouts (Rs)", money: true },
+];
+type StatsAdjust = { day: string; adj: Partial<Record<StatKey, number>> };
+function readStatsAdjust(): StatsAdjust {
+  try {
+    const v = JSON.parse(localStorage.getItem(STATS_ADJUST_KEY) || "null");
+    if (v && typeof v === "object" && v.adj) return v as StatsAdjust;
+  } catch {}
+  return { day: "", adj: {} };
+}
+// Saved in the database through admin-only functions (see dashboard-stats.sql),
+// so players can never read or change these numbers.
+async function saveStatsAdjust(v: StatsAdjust, pin: string): Promise<boolean> {
+  try { localStorage.setItem(STATS_ADJUST_KEY, JSON.stringify(v)); } catch {}
+  const r = await SW.rpc("admin_set_stats_adjust", { p_token: SW.getAdminToken(), p_pin: pin, p_value: v });
+  return !!r.ok;
+}
+
+function StatsEditor({ real, shown, onClose, onSaved }: {
+  real: Record<StatKey, number>;
+  shown: Record<StatKey, number>;
+  onClose: () => void;
+  onSaved: (v: StatsAdjust) => void;
+}) {
+  const [vals, setVals] = useState<Record<StatKey, string>>(() => {
+    const o = {} as Record<StatKey, string>;
+    STAT_FIELDS.forEach((f) => { o[f.key] = String(shown[f.key]); });
+    return o;
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const setAll = (fn: (k: StatKey) => number) => {
+    const o = {} as Record<StatKey, string>;
+    STAT_FIELDS.forEach((f) => { o[f.key] = String(fn(f.key)); });
+    setVals(o);
+  };
+  const save = async () => {
+    setErr("");
+    if (!(await requireActionPin("Change dashboard statistics"))) return;
+    setBusy(true);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const d = new Date();
+    const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const adj: Partial<Record<StatKey, number>> = {};
+    STAT_FIELDS.forEach((f) => {
+      const n = Math.max(0, Number(String(vals[f.key]).replace(/[^\d.]/g, "")) || 0);
+      const diff = n - real[f.key];
+      if (diff !== 0) adj[f.key] = diff;
+    });
+    const next: StatsAdjust = { day, adj };
+    const ok = await saveStatsAdjust(next, lastPin);
+    setBusy(false);
+    onSaved(next);
+    if (!ok) setErr("Saved on this device only. Run dashboard-stats.sql in your database once so every admin device shows the same numbers.");
+    else onClose();
+  };
+  return (
+    <div className="fixed inset-0 z-[200] bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#111a2e] border border-[#263047] rounded-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold text-white">Edit dashboard statistics</h3>
+          <button onClick={onClose} className="text-[#8290aa] hover:text-white"><X className="w-5 h-5" /></button>
+        </div>
+        <p className="text-xs text-[#8290aa]">These numbers only change what the dashboard shows. Player balances, deposits and withdrawals in the database are not touched. New activity keeps adding on top of the numbers you set. "Today" numbers go back to real at 12 AM.</p>
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={() => setAll(() => 0)} className="text-xs font-bold px-3 py-2 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30">Set all to 0</button>
+          <button onClick={() => setAll((k) => real[k])} className="text-xs font-bold px-3 py-2 rounded-lg bg-[#17223b] text-white border border-[#263047] hover:bg-[#1f2d4e]">Use real numbers</button>
+        </div>
+        <div className="space-y-2">
+          {STAT_FIELDS.map((f) => (
+            <div key={f.key} className="flex items-center justify-between gap-3 p-2.5 bg-[#17223b] rounded-lg border border-[#263047]">
+              <div>
+                <div className="text-xs font-semibold text-white">{f.label}</div>
+                <div className="text-[10px] text-[#8290aa]">Real: {f.money ? `Rs ${real[f.key].toLocaleString()}` : real[f.key]}</div>
+              </div>
+              <input
+                inputMode="decimal"
+                value={vals[f.key]}
+                onChange={(e) => setVals((v) => ({ ...v, [f.key]: e.target.value }))}
+                className="w-36 bg-[#0c1424] border border-[#263047] rounded-md px-2 py-1.5 text-sm text-white text-right"
+              />
+            </div>
+          ))}
+        </div>
+        {err && <div className="text-xs text-red-400">{err}</div>}
+        <div className="flex justify-end gap-2">
+          <button onClick={onClose} className="text-xs font-bold px-4 py-2 rounded-lg bg-[#17223b] text-white border border-[#263047]">Cancel</button>
+          <button onClick={save} disabled={busy} className="text-xs font-bold px-4 py-2 rounded-lg bg-amber-400 text-black hover:bg-amber-300 disabled:opacity-60">{busy ? "Saving..." : "Save (PIN)"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DashboardView({
   users: allUsers,
   deposits: allDeposits,
@@ -1231,6 +1344,32 @@ function DashboardView({
   const pendingDeposits = deposits.filter((d) => d.status === "Pending").length;
   const pendingWithdrawals = withdrawals.filter((w) => w.status === "Pending").length;
 
+  // admin-chosen numbers (see StatsEditor)
+  const [statsAdj, setStatsAdj] = useState<StatsAdjust>(() => readStatsAdjust());
+  const [editStats, setEditStats] = useState(false);
+  useEffect(() => {
+    SW.rpc("admin_get_stats_adjust", { p_token: SW.getAdminToken() }, true).then((r: any) => {
+      const v = r?.ok ? r.value : null;
+      if (v && v.adj) {
+        setStatsAdj(v);
+        try { localStorage.setItem(STATS_ADJUST_KEY, JSON.stringify(v)); } catch {}
+      }
+    });
+  }, []);
+  const real: Record<StatKey, number> = {
+    depToday: totalDepositToday, depTodayCount: depToday.length,
+    wdToday: totalWithdrawToday, wdTodayCount: wdToday.length,
+    depAll: totalDepositAll, wdAll: totalWithdrawAll,
+    users: users.length, newUsersToday, balances: totalBalance, bets: 0, payouts: 0,
+  };
+  const shown = {} as Record<StatKey, number>;
+  STAT_FIELDS.forEach((f) => {
+    const a = f.today && statsAdj.day !== today ? 0 : statsAdj.adj[f.key] || 0;
+    shown[f.key] = Math.max(0, Math.round((real[f.key] + a) * 100) / 100);
+  });
+  const netShown = shown.depAll - shown.wdAll;
+  const edited = STAT_FIELDS.some((f) => shown[f.key] !== real[f.key]);
+
   const activity = [
     ...deposits.map((d) => ({ id: d.id, time: d.createdAt, kind: "dep" as const, status: d.status, text: `Deposit ${d.status.toLowerCase()}: ${d.userPhone} (${d.id}) Rs ${d.amount.toLocaleString()}` })),
     ...withdrawals.map((w) => ({ id: w.id, time: w.createdAt, kind: "wd" as const, status: w.status, text: `Withdrawal ${w.status.toLowerCase()}: ${w.userPhone} (${w.id}) Rs ${w.amount.toLocaleString()}` })),
@@ -1253,13 +1392,20 @@ function DashboardView({
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <span className="text-xs text-[#8290aa]">{edited ? "Showing your edited numbers. New activity is added on top." : "Showing real numbers."}</span>
+        <button onClick={() => setEditStats(true)} className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500">
+          <Edit3 className="w-3.5 h-3.5" /> Edit statistics
+        </button>
+      </div>
+      {editStats && <StatsEditor real={real} shown={shown} onClose={() => setEditStats(false)} onSaved={setStatsAdj} />}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card icon={ArrowDownToLine} tone="bg-emerald-500/15 border-emerald-500/30 text-emerald-400" label="Deposits Today" value={`Rs ${totalDepositToday.toLocaleString()}`} sub={`${depToday.length} approved today`} />
-        <Card icon={ArrowUpFromLine} tone="bg-blue-500/15 border-blue-500/30 text-blue-400" label="Withdrawals Today" value={`Rs ${totalWithdrawToday.toLocaleString()}`} sub={`${wdToday.length} paid today`} />
-        <Card icon={TrendingUp} tone="bg-amber-500/15 border-amber-500/30 text-amber-400" label="Net Revenue (all time)" value={`Rs ${netRevenue.toLocaleString()}`} sub={`Rs ${totalDepositAll.toLocaleString()} in · Rs ${totalWithdrawAll.toLocaleString()} out`} />
-        <Card icon={Users} tone="bg-purple-500/15 border-purple-500/30 text-purple-400" label="Registered Users" value={`${users.length}`} sub={`${newUsersToday} new today`} />
-        <Card icon={Wallet} tone="bg-cyan-500/15 border-cyan-500/30 text-cyan-400" label="Player Balances" value={`Rs ${totalBalance.toLocaleString()}`} sub="Total held in player wallets" />
-        <Card icon={Gamepad2} tone="bg-rose-500/15 border-rose-500/30 text-rose-400" label="Total Bets / Payouts" value="Rs 0" sub="No bet records yet" />
+        <Card icon={ArrowDownToLine} tone="bg-emerald-500/15 border-emerald-500/30 text-emerald-400" label="Deposits Today" value={`Rs ${shown.depToday.toLocaleString()}`} sub={`${shown.depTodayCount} approved today`} />
+        <Card icon={ArrowUpFromLine} tone="bg-blue-500/15 border-blue-500/30 text-blue-400" label="Withdrawals Today" value={`Rs ${shown.wdToday.toLocaleString()}`} sub={`${shown.wdTodayCount} paid today`} />
+        <Card icon={TrendingUp} tone="bg-amber-500/15 border-amber-500/30 text-amber-400" label="Net Revenue (all time)" value={`Rs ${netShown.toLocaleString()}`} sub={`Rs ${shown.depAll.toLocaleString()} in · Rs ${shown.wdAll.toLocaleString()} out`} />
+        <Card icon={Users} tone="bg-purple-500/15 border-purple-500/30 text-purple-400" label="Registered Users" value={`${shown.users}`} sub={`${shown.newUsersToday} new today`} />
+        <Card icon={Wallet} tone="bg-cyan-500/15 border-cyan-500/30 text-cyan-400" label="Player Balances" value={`Rs ${shown.balances.toLocaleString()}`} sub="Total held in player wallets" />
+        <Card icon={Gamepad2} tone="bg-rose-500/15 border-rose-500/30 text-rose-400" label="Total Bets / Payouts" value={`Rs ${shown.bets.toLocaleString()}`} sub={`Rs ${shown.payouts.toLocaleString()} paid out`} />
         <Card icon={Clock3} tone="bg-amber-500/15 border-amber-500/30 text-amber-400" label="Pending Deposits" value={`${pendingDeposits} Orders`} sub="Click to review →" onClick={() => onNavigate("Deposits")} />
         <Card icon={Wallet} tone="bg-rose-500/15 border-rose-500/30 text-rose-400" label="Pending Withdrawals" value={`${pendingWithdrawals} Requests`} sub="Click to review →" onClick={() => onNavigate("Withdrawals")} />
       </div>
