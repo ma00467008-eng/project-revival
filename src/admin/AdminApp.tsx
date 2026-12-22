@@ -327,9 +327,46 @@ const navigation: { label: string; items: NavItem[] }[] = [
 // Edits are saved on this device first and marked as "unpublished".
 // Pressing Publish pushes every setting to the shared cloud database so all
 // players (existing and new accounts) and every admin login get the same data.
+// Publish is only needed for website content (banners, popups, gift codes,
+// bonuses & wager, games, payment methods, agency, VIP). User, deposit and
+// withdrawal actions go to the server instantly and never need Publish.
+// We keep a copy of what was last published and compare it with the current
+// settings, so Publish stays locked until something really changed.
 const DIRTY_EVENT = "winzo-admin-dirty";
+const PUBLISHED_SNAPSHOT_KEY = "winzo_admin_published_snapshot";
+const PUBLISH_KEYS = [
+  PAYMENT_METHODS_KEY,
+  `${PROMOS_KEY}_home`,
+  `${PROMOS_KEY}_promo`,
+  POPUPS_KEY,
+  GIFT_CODES_KEY,
+  "winzo_admin_bonus_config",
+  GAMES_CONFIG_KEY,
+  ...AGENCY_KEYS,
+  VIP_CONFIG_KEY,
+];
+const normJSON = (raw: string | null): string | null => {
+  if (raw == null) return null;
+  try { return JSON.stringify(JSON.parse(raw)); } catch { return raw; }
+};
+function readSnapshot(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(PUBLISHED_SNAPSHOT_KEY) || "{}") || {}; } catch { return {}; }
+}
+function writeSnapshot(next: Record<string, string>) {
+  try { localStorage.setItem(PUBLISHED_SNAPSHOT_KEY, JSON.stringify(next)); } catch {}
+}
+/** True when this setting has edits that are not published yet. */
+function isKeyChanged(key: string, snap = readSnapshot()): boolean {
+  const local = normJSON(localStorage.getItem(key));
+  if (local == null) return false;
+  return local !== (snap[key] ?? null);
+}
+/** Settings that differ from what players currently see. */
+function changedPublishKeys(): string[] {
+  const snap = readSnapshot();
+  return PUBLISH_KEYS.filter((k) => isKeyChanged(k, snap));
+}
 const syncToCloud = (_key: string, _value: any) => {
-  try { localStorage.setItem("winzo_admin_unpublished", "1"); } catch {}
   window.dispatchEvent(new Event(DIRTY_EVENT));
 };
 
@@ -483,17 +520,23 @@ export default function AdminApp() {
   };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const supportBadge = useLiveSupportBadge();
-  const [hasUnpublished, setHasUnpublished] = useState(false);
+  const [changedCount, setChangedCount] = useState(0);
+  const hasUnpublished = changedCount > 0;
   const [publishState, setPublishState] = useState<"idle" | "publishing" | "done" | "error">("idle");
   const [publishMsg, setPublishMsg] = useState("");
 
   useEffect(() => {
-    try { setHasUnpublished(localStorage.getItem("winzo_admin_unpublished") === "1"); } catch {}
-    const mark = () => { setHasUnpublished(true); setPublishState("idle"); try { localStorage.setItem("winzo_admin_unpublished", "1"); } catch {} };
+    try { localStorage.removeItem("winzo_admin_unpublished"); } catch {}
+    const mark = () => {
+      const n = changedPublishKeys().length;
+      setChangedCount(n);
+      if (n > 0) { setPublishState("idle"); setPublishMsg(""); }
+    };
+    mark();
     window.addEventListener(DIRTY_EVENT, mark);
     window.addEventListener("winzo-games-config", mark);
     const warn = (e: BeforeUnloadEvent) => {
-      if (localStorage.getItem("winzo_admin_unpublished") === "1") { e.preventDefault(); e.returnValue = ""; }
+      if (changedPublishKeys().length > 0) { e.preventDefault(); e.returnValue = ""; }
     };
     window.addEventListener("beforeunload", warn);
     return () => {
@@ -505,28 +548,28 @@ export default function AdminApp() {
 
   const handlePublish = async () => {
     if (publishState === "publishing") return;
+    const keys = changedPublishKeys();
+    if (!keys.length) { setChangedCount(0); return; }
     setPublishState("publishing");
     setPublishMsg("");
     try {
-      const { ok, failed } = await publishAllSettings([
-        PAYMENT_METHODS_KEY,
-        `${PROMOS_KEY}_home`,
-        `${PROMOS_KEY}_promo`,
-        POPUPS_KEY,
-        GIFT_CODES_KEY,
-        "winzo_admin_bonus_config",
-        GAMES_CONFIG_KEY,
-        ...AGENCY_KEYS,
-        VIP_CONFIG_KEY,
-      ]);
+      const { ok, failed } = await publishAllSettings(keys);
+      // remember what is now live, so unchanged settings stay locked
+      const snap = readSnapshot();
+      const failedKeys = failed.map((f) => f.split(":")[0]);
+      keys.forEach((k) => {
+        if (failedKeys.includes(k)) return;
+        const v = normJSON(localStorage.getItem(k));
+        if (v != null) snap[k] = v;
+      });
+      writeSnapshot(snap);
+      setChangedCount(changedPublishKeys().length);
       if (failed.length) {
         setPublishState("error");
         setPublishMsg(`Publish failed for ${failed.length} setting(s): ${failed.join(" | ")}`);
       } else {
         setPublishState("done");
-        setHasUnpublished(false);
-        try { localStorage.removeItem("winzo_admin_unpublished"); } catch {}
-        setPublishMsg(`Published ${ok} setting group(s) to all users at ${new Date().toLocaleTimeString()}`);
+        setPublishMsg(`Published ${ok} changed setting${ok === 1 ? "" : "s"} to all users at ${new Date().toLocaleTimeString()}`);
         setTimeout(() => setPublishState((s) => (s === "done" ? "idle" : s)), 4000);
       }
     } catch (err: any) {
@@ -640,8 +683,19 @@ export default function AdminApp() {
         .select("*")
         .then(({ data }: any) => {
           if (data && Array.isArray(data)) {
+            const prevSnap = readSnapshot();
+            const nextSnap = { ...prevSnap };
+            // a setting with unpublished edits on this device keeps those edits
+            const keepLocal = (key: string) => key in prevSnap && isKeyChanged(key, prevSnap);
+            data = data.filter((row: any) => {
+              if (!PUBLISH_KEYS.includes(row.key)) return true;
+              const live = JSON.stringify(row.value);
+              nextSnap[row.key] = live;
+              return !keepLocal(row.key);
+            });
+            writeSnapshot(nextSnap);
             data.forEach((row: any) => {
-              if ((AGENCY_KEYS.includes(row.key) || row.key === VIP_CONFIG_KEY) && !localStorage.getItem("winzo_admin_unpublished")) {
+              if (AGENCY_KEYS.includes(row.key) || row.key === VIP_CONFIG_KEY) {
                 try { localStorage.setItem(row.key, JSON.stringify(row.value)); } catch {}
               }
               if (row.key === "winzo_admin_bonus_config" || row.key === GAMES_CONFIG_KEY) {
@@ -669,6 +723,7 @@ export default function AdminApp() {
                 localStorage.setItem(GIFT_CODES_KEY, JSON.stringify(row.value));
               }
             });
+            window.dispatchEvent(new Event(DIRTY_EVENT));
           }
         });
     } catch (e) {
@@ -912,17 +967,17 @@ export default function AdminApp() {
             </Link>
             <button
               onClick={handlePublish}
-              disabled={publishState === "publishing"}
-              title="Push all admin changes to every user's website"
-              className={`inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg transition disabled:opacity-60 ${
+              disabled={publishState === "publishing" || (!hasUnpublished && publishState !== "done")}
+              title={hasUnpublished ? "Send your content changes to every user's website" : "Nothing to publish. Edit banners, popups, gift codes, bonuses & wager, games, payment, agency or VIP settings first."}
+              className={`inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-lg transition disabled:cursor-not-allowed ${
                 publishState === "done"
                   ? "bg-emerald-500 text-white"
-                  : hasUnpublished || publishState === "error"
+                  : hasUnpublished
                     ? "bg-amber-400 text-black hover:bg-amber-300 animate-pulse"
-                    : "bg-indigo-600 text-white hover:bg-indigo-500"
+                    : "bg-slate-600/60 text-slate-300 opacity-70"
               }`}
             >
-              {publishState === "publishing" ? "Publishing..." : publishState === "done" ? "Published ✓" : hasUnpublished ? "Publish changes" : "Publish"}
+              {publishState === "publishing" ? "Publishing..." : publishState === "done" ? "Published ✓" : hasUnpublished ? `Publish changes (${changedCount})` : "🔒 Nothing to publish"}
             </button>
           </div>
         </header>
