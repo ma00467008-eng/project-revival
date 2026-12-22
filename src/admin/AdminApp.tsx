@@ -1486,44 +1486,104 @@ function AgentStatsGrid({ title, s }: { title: string; s: SW.AgentStats }) {
   );
 }
 
+type AgentRow = SW.AdminAgent & { advance_balance: number; agent_marked: boolean; total_salary: number };
+type WalletLogItem = { type: string; amount: number; detail: string; time: string };
+const AGENT_ERR: Record<string, string> = {
+  LOW_ADVANCE: "Amount is more than the advance balance",
+  LOW_SALARY: "Amount is more than the salary wallet",
+  BAD_AMOUNT: "Enter a valid amount",
+  BAD_ACTION: "Unknown action",
+};
+const agentErr = (r: any) => (r?.error && AGENT_ERR[r.error]) || r?.message || SW.errorText(r?.error) || "Failed";
+const pkDay = (offset = 0) => {
+  const d = new Date(Date.now() + 5 * 3600 * 1000 + offset * 86400000);
+  return d.toISOString().slice(0, 10);
+};
+async function loadAgentRows(): Promise<{ day: string; items: AgentRow[] } | null> {
+  const r: any = await SW.rpc("admin_agents", { p_token: SW.getAdminToken() });
+  if (!r.ok) return null;
+  return {
+    day: String(r.day || ""),
+    items: ((r.items as any[]) || []).map((a) => ({
+      ...a,
+      rank: a.rank === "head" ? "head" : "agent",
+      balance: Number(a.balance) || 0, salary_balance: Number(a.salary_balance) || 0,
+      advance_balance: Number(a.advance_balance) || 0, agent_marked: !!a.agent_marked,
+      total_salary: Number(a.total_salary) || 0,
+      direct_count: Number(a.direct_count) || 0, team_count: Number(a.team_count) || 0,
+      yesterday: SW.normAgentStats(a.yesterday), today: SW.normAgentStats(a.today),
+      yesterday_commission: Number(a.yesterday_commission) || 0, total_commission: Number(a.total_commission) || 0,
+    })),
+  };
+}
+async function loadWalletLog(phone: string) {
+  const r: any = await SW.rpc("admin_agent_wallet_log", { p_token: SW.getAdminToken(), p_phone: phone }, true);
+  if (!r.ok) return null;
+  return {
+    salary: Number(r.salary_balance) || 0,
+    advance: Number(r.advance_balance) || 0,
+    rank: (r.rank === "head" ? "head" : "agent") as "agent" | "head",
+    marked: !!r.marked,
+    items: ((r.items as any[]) || []).map((x) => ({ ...x, amount: Number(x.amount) || 0 })) as WalletLogItem[],
+  };
+}
+
 function AgentsView() {
-  const [data, setData] = useState<{ day: string; items: SW.AdminAgent[] } | null>(null);
+  const [data, setData] = useState<{ day: string; items: AgentRow[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "head" | "agent">("all");
   const [manage, setManage] = useState<string | null>(null);
-  const load = () => SW.adminAgents().then((d) => { if (d) setData(d); setLoading(false); });
+  const load = () => loadAgentRows().then((d) => { if (d) setData(d); setLoading(false); });
   useEffect(() => SW.poll(load, 20000), []);
 
-  const items = (data?.items ?? []).filter((a) => a.phone.includes(search.trim()) || a.uid.includes(search.trim()));
+  const q = search.trim();
+  const items = (data?.items ?? [])
+    .filter((a) => (filter === "all" ? true : a.rank === filter))
+    .filter((a) => !q || a.uid.includes(q) || a.phone.includes(q));
+  const exact = q ? (data?.items ?? []).find((a) => a.uid === q) : undefined;
   const totals = (data?.items ?? []).reduce(
-    (t, a) => ({ agents: t.agents + 1, comm: t.comm + a.yesterday_commission, dep: t.dep + a.yesterday.team.deposit, sal: t.sal + a.salary_balance }),
-    { agents: 0, comm: 0, dep: 0, sal: 0 },
+    (t, a) => ({ agents: t.agents + 1, comm: t.comm + a.yesterday_commission, sal: t.sal + a.salary_balance, adv: t.adv + a.advance_balance }),
+    { agents: 0, comm: 0, sal: 0, adv: 0 },
   );
   const current = data?.items.find((a) => a.phone === manage) || null;
 
   return (
     <div className="space-y-4">
       <div className="admin-panel p-5 space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div>
-            <h3 className="text-base font-bold text-white">Agents</h3>
-            <p className="text-xs text-[#8290aa]">Players who invited people with their link. Showing yesterday's stats{data?.day ? ` (${data.day})` : ""}; they refresh every night at 12:00 AM.</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="w-4 h-4 text-[#8290aa] absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search phone or UID" className="pl-8 bg-[#17223b] border-[#263047] text-white h-9 w-52" />
-            </div>
-            <Button onClick={load} className="bg-[#17223b] hover:bg-[#1e2a44] text-white text-xs h-9"><RefreshCw className="w-3.5 h-3.5 mr-1" />Refresh</Button>
-          </div>
+        <div>
+          <h3 className="text-base font-bold text-white">Agents</h3>
+          <p className="text-xs text-[#8290aa]">Players marked as Agent / Head agent from the Users section, plus anyone who invited people with their link. Stats close every night at 12:00 AM{data?.day ? ` (yesterday = ${data.day})` : ""}.</p>
         </div>
+
+        {/* big UID search */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-[#8290aa] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value.trim())} placeholder="Search agent by UID (or phone)" inputMode="numeric" className="pl-9 bg-[#17223b] border-[#263047] text-white h-11 text-base" />
+          </div>
+          {exact && (
+            <Button onClick={() => setManage(exact.phone)} className="bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold h-11">Open UID {exact.uid}</Button>
+          )}
+          <div className="flex gap-1">
+            {(["all", "head", "agent"] as const).map((f) => (
+              <Button key={f} onClick={() => setFilter(f)} className={`text-xs h-11 ${filter === f ? "bg-[#21d9cc] text-[#0b1021] font-bold" : "bg-[#17223b] text-white hover:bg-[#1e2a44]"}`}>
+                {f === "all" ? "All" : f === "head" ? "Head agents" : "Agents"}
+              </Button>
+            ))}
+          </div>
+          <Button onClick={load} className="bg-[#17223b] hover:bg-[#1e2a44] text-white text-xs h-11"><RefreshCw className="w-3.5 h-3.5 mr-1" />Refresh</Button>
+        </div>
+        {q && !loading && items.length === 0 && (
+          <div className="text-xs text-amber-300">No agent with UID/phone “{q}”. To add a user: Users section → open the user → Agent role → Agent or Head agent.</div>
+        )}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[
             ["Agents", String(totals.agents), "text-white"],
-            ["Yesterday's commission paid", agentRs(totals.comm), "text-emerald-400"],
-            ["Yesterday's team deposits", agentRs(totals.dep), "text-amber-400"],
-            ["Salary wallets (unpaid out)", agentRs(totals.sal), "text-sky-400"],
+            ["Yesterday's commission", agentRs(totals.comm), "text-emerald-400"],
+            ["Salary wallets (withdraw only)", agentRs(totals.sal), "text-sky-400"],
+            ["Advance (locked)", agentRs(totals.adv), "text-amber-400"],
           ].map(([l, v, c]) => (
             <div key={l} className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
               <div className="text-[11px] text-[#8290aa]">{l}</div>
@@ -1535,49 +1595,39 @@ function AgentsView() {
         {loading ? (
           <div className="py-10 text-center text-sm text-[#8290aa]">Loading agents…</div>
         ) : !data ? (
-          <div className="py-10 text-center text-sm text-red-400">Could not load agents. Make sure the agent SQL has been run in the database.</div>
+          <div className="py-10 text-center text-sm text-red-400">Could not load agents. Make sure agent-advance.sql has been run in the database.</div>
         ) : items.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[#8290aa]">No agents yet. A player shows up here once someone registers with their invite link.</div>
+          <div className="py-10 text-center text-sm text-[#8290aa]">No agents yet. Mark a user as Agent from the Users section.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-[11px] text-[#8290aa] border-b border-[#263047]">
-                  <th className="py-2 pr-3">Agent</th>
-                  <th className="py-2 pr-3">Rank</th>
-                  <th className="py-2 pr-3">Direct / Team</th>
-                  <th className="py-2 pr-3">Yesterday team bets</th>
-                  <th className="py-2 pr-3">Yesterday commission</th>
-                  <th className="py-2 pr-3">Yesterday team deposits</th>
-                  <th className="py-2 pr-3">Salary wallet</th>
-                  <th className="py-2"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((a) => (
-                  <tr key={a.id} className="border-b border-[#263047]/60 text-white">
-                    <td className="py-2.5 pr-3">
-                      <div className="font-semibold">{a.phone}{a.is_admin && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Staff</span>}</div>
-                      <div className="text-[11px] text-[#8290aa]">UID {a.uid}</div>
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <span className={`text-[11px] px-2 py-0.5 rounded-full ${a.rank === "head" ? "bg-violet-500/20 text-violet-300" : "bg-sky-500/20 text-sky-300"}`}>{a.rank === "head" ? "Head agent · 12%" : "Agent · 7%"}</span>
-                    </td>
-                    <td className="py-2.5 pr-3">{a.direct_count} / {a.team_count}</td>
-                    <td className="py-2.5 pr-3">{agentRs(a.yesterday.team_bet)}</td>
-                    <td className="py-2.5 pr-3 text-emerald-400 font-semibold">{agentRs(a.yesterday_commission)}</td>
-                    <td className="py-2.5 pr-3 text-amber-300">{agentRs(a.yesterday.team.deposit)}</td>
-                    <td className="py-2.5 pr-3">
-                      {agentRs(a.salary_balance)}
-                      {a.salary_paid_yesterday && <div className="text-[10px] text-emerald-400">Salary paid for yesterday</div>}
-                    </td>
-                    <td className="py-2.5 text-right">
-                      <Button onClick={() => setManage(a.phone)} className="bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold text-xs h-8">Manage</Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid gap-2">
+            {items.map((a) => (
+              <button key={a.id} onClick={() => setManage(a.phone)} className="text-left p-3 rounded-xl bg-[#17223b] border border-[#263047] hover:border-[#21d9cc]/60 transition-colors">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-white font-bold">UID {a.uid}</span>
+                    <span className="text-[11px] text-[#8290aa]">{a.phone}</span>
+                    <span className={`text-[11px] px-2 py-0.5 rounded-full ${a.rank === "head" ? "bg-violet-500/20 text-violet-300" : "bg-sky-500/20 text-sky-300"}`}>{a.rank === "head" ? "Head agent" : "Agent"}</span>
+                    {a.is_admin && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Staff</span>}
+                  </div>
+                  <span className="text-xs font-bold text-[#21d9cc]">Manage →</span>
+                </div>
+                <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mt-2 text-[11px]">
+                  {[
+                    ["Team", `${a.direct_count} direct / ${a.team_count}`, "text-white"],
+                    ["Yest. team deposit", agentRs(a.yesterday.team.deposit), "text-amber-300"],
+                    ["Yest. commission", agentRs(a.yesterday_commission), "text-emerald-400"],
+                    ["Game balance", agentRs(a.balance), "text-white"],
+                    ["Salary wallet", agentRs(a.salary_balance), "text-sky-300"],
+                    ["Advance", agentRs(a.advance_balance), "text-amber-400"],
+                  ].map(([l, v, c]) => (
+                    <div key={l}>
+                      <div className="text-[#8290aa]">{l}</div>
+                      <div className={`font-semibold ${c}`}>{v}</div>
+                    </div>
+                  ))}
+                </div>
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -1587,68 +1637,257 @@ function AgentsView() {
   );
 }
 
-function AgentManageModal({ agent, day, onClose, onChanged }: { agent: SW.AdminAgent; day: string; onClose: () => void; onChanged: () => void }) {
+function AgentManageModal({ agent, day, onClose, onChanged }: { agent: AgentRow; day: string; onClose: () => void; onChanged: () => void }) {
   const [detail, setDetail] = useState<SW.AdminAgentDetail | null>(null);
-  const [rate, setRate] = useState<7 | 12>(agent.rank === "head" ? 12 : 7);
-  const [payDay, setPayDay] = useState(day);
-  const [override, setOverride] = useState("");
-  const [msg, setMsg] = useState("");
+  const [wallet, setWallet] = useState<Awaited<ReturnType<typeof loadWalletLog>>>(null);
+  const [tab, setTab] = useState<"salary" | "advance" | "stats" | "team">("salary");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"stats" | "salary" | "team">("stats");
+  const yest = day || pkDay(-1);
+
+  // salary form
+  const [from, setFrom] = useState(yest);
+  const [to, setTo] = useState(yest);
+  const [rate, setRate] = useState<number>(agent.rank === "head" ? 12 : 7);
+  const [rateText, setRateText] = useState("");
+  const [base, setBase] = useState<number>(0);
+  const [baseText, setBaseText] = useState("");
+  const [amountText, setAmountText] = useState("");
+  const [salNote, setSalNote] = useState("");
+  const [baseLoading, setBaseLoading] = useState(false);
+
+  // advance form
+  const [advAmount, setAdvAmount] = useState("");
+  const [advNote, setAdvNote] = useState("");
+
   const loadDetail = () => SW.adminAgentDetail(agent.phone).then(setDetail);
-  useEffect(() => { loadDetail(); }, [agent.phone]);
-
-  const days = Array.from(new Set([day, ...(detail?.history.map((h) => h.day) ?? [])])).filter(Boolean);
-  const dayRow = detail?.history.find((h) => h.day === payDay);
-  const base = dayRow ? dayRow.team_deposit : payDay === day ? agent.yesterday.team.deposit : 0;
-  const calc = Math.round(base * rate) / 100;
-  const amount = Number(override) > 0 ? Number(override) : calc;
-  const paid = detail?.salaries.some((x) => x.day === payDay);
-
-  const setRank = async (rank: "agent" | "head") => {
-    const r = await SW.adminAgentSetRank(agent.phone, rank);
-    if (!r.ok) return setMsg(r.message || "Failed");
-    setRate(rank === "head" ? 12 : 7);
-    setMsg(rank === "head" ? "Marked as Head agent (12%)" : "Marked as Agent (7%)");
-    onChanged();
-  };
-  const pay = () =>
-    withPin(`Add ${agentRs(amount)} salary to ${agent.phone}`, async (pin) => {
-      setBusy(true);
-      const r = await SW.adminAgentPaySalary(pin, agent.phone, payDay, rate, Number(override) > 0 ? Number(override) : 0);
-      setBusy(false);
-      if (!r.ok) return setMsg(r.message || "Failed");
-      setMsg(`Salary of ${agentRs(Number(r.amount) || amount)} added to the salary wallet`);
-      setOverride("");
-      loadDetail();
-      onChanged();
+  const loadWallet = () => loadWalletLog(agent.phone).then(setWallet);
+  useEffect(() => { loadDetail(); loadWallet(); }, [agent.phone]);
+  useEffect(() => {
+    let live = true;
+    setBaseLoading(true);
+    SW.rpc("admin_agent_salary_base", { p_token: SW.getAdminToken(), p_phone: agent.phone, p_from: from, p_to: to }, true).then((r: any) => {
+      if (!live) return;
+      setBaseLoading(false);
+      setBase(r?.ok ? Number(r.team_deposit) || 0 : 0);
+      setBaseText("");
+      setAmountText("");
     });
+    return () => { live = false; };
+  }, [agent.phone, from, to]);
+
+  const salaryBal = wallet?.salary ?? agent.salary_balance;
+  const advanceBal = wallet?.advance ?? agent.advance_balance;
+  const usedBase = baseText !== "" ? Number(baseText) || 0 : base;
+  const usedRate = rateText !== "" ? Number(rateText) || 0 : rate;
+  const suggested = Math.round(usedBase * usedRate) / 100;
+  const amount = amountText !== "" ? Number(amountText) || 0 : suggested;
+  const alreadyPaid = (detail?.salaries ?? []).filter((x) => x.day === to);
+
+  const refreshAll = () => { loadDetail(); loadWallet(); onChanged(); SW.adminRefreshNow(); };
+
+  const setRank = async (rank: "agent" | "head" | "none") => {
+    if (rank === "none" && !window.confirm(`Remove ${agent.phone} from the Agents section? Their balances stay as they are.`)) return;
+    const r: any = await SW.rpc("admin_agent_set_rank", { p_token: SW.getAdminToken(), p_phone: agent.phone, p_rank: rank });
+    if (!r.ok) return setMsg({ ok: false, text: agentErr(r) });
+    if (rank !== "none") { setRate(rank === "head" ? 12 : 7); setRateText(""); }
+    setMsg({ ok: true, text: rank === "head" ? "Marked as Head agent (12%)" : rank === "agent" ? "Marked as Agent (7%)" : "Removed from agents" });
+    onChanged();
+    if (rank === "none") onClose();
+  };
+
+  const quick = (k: "y" | "7" | "m") => {
+    if (k === "y") { setFrom(yest); setTo(yest); }
+    if (k === "7") { setFrom(pkDay(-7)); setTo(yest); }
+    if (k === "m") { setFrom(pkDay(0).slice(0, 8) + "01"); setTo(pkDay(0)); }
+  };
+
+  const paySalary = async () => {
+    if (amount <= 0) return setMsg({ ok: false, text: "Salary amount must be more than 0" });
+    if (alreadyPaid.length > 0 && !window.confirm(`Salary was already added for ${to} (${alreadyPaid.map((x) => agentRs(x.amount)).join(", ")}). Add ${agentRs(amount)} again?`)) return;
+    setBusy(true);
+    const note = salNote.trim() || `Agent salary ${usedRate}% of team deposits ${from === to ? from : `${from} to ${to}`}`;
+    const r: any = await SW.rpc("admin_agent_add_salary", {
+      p_token: SW.getAdminToken(), p_phone: agent.phone, p_day: to, p_rate: usedRate, p_base: usedBase, p_amount: amount, p_note: note,
+    });
+    setBusy(false);
+    if (!r.ok) return setMsg({ ok: false, text: agentErr(r) });
+    setMsg({ ok: true, text: `${agentRs(amount)} salary added. Salary wallet is now ${agentRs(Number(r.salary_balance) || 0)} (withdraw only).` });
+    setAmountText(""); setSalNote("");
+    refreshAll();
+  };
+
+  const walletAction = async (action: "advance_add" | "advance_release" | "advance_remove" | "salary_deduct") => {
+    const amt = Number(advAmount) || 0;
+    if (amt <= 0) return setMsg({ ok: false, text: "Enter an amount first" });
+    const label = {
+      advance_add: `Add ${agentRs(amt)} advance (locked)`,
+      advance_release: `Release ${agentRs(amt)} from advance to the salary wallet (becomes withdrawable)`,
+      advance_remove: `Remove ${agentRs(amt)} from advance`,
+      salary_deduct: `Deduct ${agentRs(amt)} from the salary wallet`,
+    }[action];
+    if (!window.confirm(`${label} for UID ${agent.uid}?`)) return;
+    setBusy(true);
+    const r: any = await SW.rpc("admin_agent_wallet", { p_token: SW.getAdminToken(), p_phone: agent.phone, p_action: action, p_amount: amt, p_note: advNote.trim() });
+    setBusy(false);
+    if (!r.ok) return setMsg({ ok: false, text: agentErr(r) });
+    setMsg({ ok: true, text: `Done. Advance ${agentRs(Number(r.advance_balance) || 0)} · Salary wallet ${agentRs(Number(r.salary_balance) || 0)}` });
+    setAdvAmount(""); setAdvNote("");
+    refreshAll();
+  };
+
+  const card = (l: string, v: string, c: string, s?: string) => (
+    <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+      <div className="text-[11px] text-[#8290aa]">{l}</div>
+      <div className={`text-lg font-bold ${c}`}>{v}</div>
+      {s && <div className="text-[10px] text-[#8290aa]">{s}</div>}
+    </div>
+  );
+  const field = "w-full h-10 rounded-md bg-[#0f1830] border border-[#263047] text-white text-sm px-2";
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-3" onClick={onClose}>
       <div className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[#0f1830] border border-[#263047] rounded-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-white">Manage agent {agent.phone}</h3>
-            <p className="text-xs text-[#8290aa]">UID {agent.uid} · {agent.direct_count} direct · {agent.team_count} in team · Game balance {agentRs(agent.balance)} · Salary wallet {agentRs(agent.salary_balance)} · Total commission {agentRs(agent.total_commission)}</p>
+            <h3 className="text-base font-bold text-white">UID {agent.uid} · {agent.phone}</h3>
+            <p className="text-xs text-[#8290aa]">{agent.direct_count} direct · {agent.team_count} in team · Total commission {agentRs(agent.total_commission)} · Total salary paid {agentRs(agent.total_salary)}</p>
           </div>
           <Button onClick={onClose} className="bg-[#17223b] hover:bg-[#1e2a44] text-white text-xs h-8">Close</Button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          {card("Game balance", agentRs(agent.balance), "text-white", "Playable")}
+          {card("Salary wallet", agentRs(salaryBal), "text-sky-300", "Withdraw only")}
+          {card("Advance", agentRs(advanceBal), "text-amber-400", "Locked until released")}
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs text-[#8290aa]">Rank:</span>
           <Button onClick={() => setRank("agent")} className={`text-xs h-8 ${agent.rank === "agent" ? "bg-sky-500 text-white" : "bg-[#17223b] text-white hover:bg-[#1e2a44]"}`}>Agent · 7%</Button>
           <Button onClick={() => setRank("head")} className={`text-xs h-8 ${agent.rank === "head" ? "bg-violet-500 text-white" : "bg-[#17223b] text-white hover:bg-[#1e2a44]"}`}>Head agent · 12%</Button>
-          {msg && <span className="text-xs text-emerald-400 ml-2">{msg}</span>}
+          {agent.agent_marked && <Button onClick={() => setRank("none")} className="text-xs h-8 bg-red-600/15 hover:bg-red-600 text-red-300 hover:text-white">Remove from agents</Button>}
         </div>
+        {msg && <div className={`text-xs p-2 rounded-lg ${msg.ok ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}>{msg.text}</div>}
 
         <div className="flex gap-1 border-b border-[#263047]">
-          {(["stats", "salary", "team"] as const).map((t) => (
+          {(["salary", "advance", "stats", "team"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={`px-3 py-2 text-xs font-semibold ${tab === t ? "text-[#21d9cc] border-b-2 border-[#21d9cc]" : "text-[#8290aa]"}`}>
-              {t === "stats" ? "Statistics" : t === "salary" ? "Salary" : `Team (${detail?.members.length ?? agent.team_count})`}
+              {t === "salary" ? "Salary" : t === "advance" ? "Advance & release" : t === "stats" ? "Earn statistics" : `Team (${detail?.members.length ?? agent.team_count})`}
             </button>
           ))}
         </div>
+
+        {tab === "salary" && (
+          <div className="space-y-3">
+            <div className="p-4 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
+              <div className="text-sm font-bold text-white">Add salary <span className="text-[11px] font-normal text-[#8290aa]">· goes to the salary wallet: withdraw only, can't play games · no PIN needed</span></div>
+              <div className="flex gap-1 flex-wrap">
+                <Button onClick={() => quick("y")} className="text-xs h-8 bg-[#0f1830] text-white hover:bg-[#1e2a44]">Yesterday</Button>
+                <Button onClick={() => quick("7")} className="text-xs h-8 bg-[#0f1830] text-white hover:bg-[#1e2a44]">Last 7 days</Button>
+                <Button onClick={() => quick("m")} className="text-xs h-8 bg-[#0f1830] text-white hover:bg-[#1e2a44]">This month</Button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block"><span className="block text-[11px] font-semibold text-[#8290aa] mb-1">From</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={field} /></label>
+                <label className="block"><span className="block text-[11px] font-semibold text-[#8290aa] mb-1">To</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={field} /></label>
+              </div>
+              <div className="grid md:grid-cols-3 gap-3">
+                <label className="block">
+                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Team deposits (direct + indirect)</span>
+                  <Input value={baseText !== "" ? baseText : baseLoading ? "" : String(base)} placeholder={baseLoading ? "Loading…" : "0"} onChange={(e) => { setBaseText(e.target.value.replace(/[^\d.]/g, "")); setAmountText(""); }} inputMode="decimal" className="bg-[#0f1830] border-[#263047] text-white h-10" />
+                  {baseText !== "" && <button onClick={() => setBaseText("")} className="text-[10px] text-[#21d9cc] mt-1">Use real: {agentRs(base)}</button>}
+                </label>
+                <label className="block">
+                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Salary %</span>
+                  <div className="flex gap-1">
+                    {[7, 12].map((r) => (
+                      <Button key={r} onClick={() => { setRate(r); setRateText(""); setAmountText(""); }} className={`flex-1 text-xs h-10 ${rateText === "" && rate === r ? "bg-[#21d9cc] text-[#0b1021] font-bold" : "bg-[#0f1830] text-white hover:bg-[#1e2a44]"}`}>{r}%</Button>
+                    ))}
+                    <Input value={rateText} onChange={(e) => { setRateText(e.target.value.replace(/[^\d.]/g, "")); setAmountText(""); }} placeholder="Other %" inputMode="decimal" className="bg-[#0f1830] border-[#263047] text-white h-10 w-20" />
+                  </div>
+                </label>
+                <label className="block">
+                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Salary amount (you can edit)</span>
+                  <Input value={amountText !== "" ? amountText : String(suggested)} onChange={(e) => setAmountText(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" className="bg-[#0f1830] border-[#263047] text-emerald-300 font-bold h-10" />
+                  {amountText !== "" && <button onClick={() => setAmountText("")} className="text-[10px] text-[#21d9cc] mt-1">Use calculated: {agentRs(suggested)}</button>}
+                </label>
+              </div>
+              <Input value={salNote} onChange={(e) => setSalNote(e.target.value)} placeholder="Note (optional)" className="bg-[#0f1830] border-[#263047] text-white h-9" />
+              <div className="flex items-center justify-between flex-wrap gap-3 text-sm">
+                <div className="text-[#8290aa]">{agentRs(usedBase)} × {usedRate}% = <b className="text-emerald-400">{agentRs(suggested)}</b>{alreadyPaid.length > 0 && <span className="ml-2 text-amber-300 text-xs">Already added for {to}: {alreadyPaid.map((x) => agentRs(x.amount)).join(", ")}</span>}</div>
+                <Button disabled={busy || amount <= 0} onClick={paySalary} className="bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold text-sm h-10 px-5 disabled:opacity-50">
+                  {busy ? "Adding…" : `Add ${agentRs(amount)} salary`}
+                </Button>
+              </div>
+            </div>
+            <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+              <div className="text-xs font-bold text-white mb-2">Salary history</div>
+              {(detail?.salaries.length ?? 0) === 0 ? (
+                <div className="text-xs text-[#8290aa]">No salary added yet.</div>
+              ) : (
+                <table className="w-full text-[12px]">
+                  <thead><tr className="text-[#8290aa] text-left"><th className="py-1">For day</th><th>%</th><th>Team deposits</th><th className="text-right">Salary</th></tr></thead>
+                  <tbody>
+                    {detail!.salaries.map((x, i) => (
+                      <tr key={i} className="border-t border-[#263047]/60 text-white">
+                        <td className="py-1">{x.day}</td><td>{x.rate}%</td><td>{agentRs(x.base)}</td><td className="text-right text-emerald-400">{agentRs(x.amount)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "advance" && (
+          <div className="space-y-3">
+            <div className="p-4 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
+              <div className="text-sm font-bold text-white">Advance</div>
+              <p className="text-[11px] text-[#8290aa]">Advance is locked: it can't be played or withdrawn. When you release part of it, that part moves to the salary wallet and becomes withdrawable (still not playable). Example: advance Rs 50,000 → release Rs 2,000 → advance Rs 48,000, salary wallet +Rs 2,000.</p>
+              <div className="grid md:grid-cols-2 gap-3">
+                <Input value={advAmount} onChange={(e) => setAdvAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="Amount (Rs)" inputMode="decimal" className="bg-[#0f1830] border-[#263047] text-white h-10 text-base" />
+                <Input value={advNote} onChange={(e) => setAdvNote(e.target.value)} placeholder="Note (optional)" className="bg-[#0f1830] border-[#263047] text-white h-10" />
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <Button disabled={busy} onClick={() => walletAction("advance_add")} className="bg-amber-500 hover:bg-amber-400 text-[#0b1021] font-bold text-xs h-10">+ Add advance</Button>
+                <Button disabled={busy} onClick={() => walletAction("advance_release")} className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs h-10">Release to salary</Button>
+                <Button disabled={busy} onClick={() => walletAction("advance_remove")} className="bg-[#0f1830] hover:bg-[#1e2a44] text-white text-xs h-10">− Remove advance</Button>
+                <Button disabled={busy} onClick={() => walletAction("salary_deduct")} className="bg-[#0f1830] hover:bg-[#1e2a44] text-white text-xs h-10">− Deduct salary</Button>
+              </div>
+              {advanceBal > 0 && (
+                <div className="flex gap-1 flex-wrap text-[11px]">
+                  <span className="text-[#8290aa] mr-1 self-center">Quick release:</span>
+                  {[1000, 2000, 5000].filter((v) => v <= advanceBal).map((v) => (
+                    <button key={v} onClick={() => setAdvAmount(String(v))} className="px-2 py-1 rounded bg-[#0f1830] text-white">{agentRs(v)}</button>
+                  ))}
+                  <button onClick={() => setAdvAmount(String(advanceBal))} className="px-2 py-1 rounded bg-[#0f1830] text-white">All {agentRs(advanceBal)}</button>
+                </div>
+              )}
+            </div>
+            <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+              <div className="text-xs font-bold text-white mb-2">Salary & advance history</div>
+              {(wallet?.items.length ?? 0) === 0 ? (
+                <div className="text-xs text-[#8290aa]">{wallet ? "Nothing yet." : "Loading… (if this stays empty, run agent-advance.sql)"}</div>
+              ) : (
+                <div className="max-h-72 overflow-y-auto">
+                  <table className="w-full text-[12px]">
+                    <tbody>
+                      {wallet!.items.map((x, i) => (
+                        <tr key={i} className="border-t border-[#263047]/60 text-white">
+                          <td className="py-1.5 text-[#8290aa] whitespace-nowrap pr-2">{new Date(x.time).toLocaleString()}</td>
+                          <td className="pr-2 font-semibold">{x.type}</td>
+                          <td className="pr-2 text-[11px] text-[#8290aa]">{x.detail}</td>
+                          <td className={`text-right font-bold ${x.amount >= 0 ? "text-emerald-400" : "text-red-400"}`}>{x.amount >= 0 ? "+" : "−"}{agentRs(Math.abs(x.amount))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {tab === "stats" && (
           <div className="space-y-3">
@@ -1667,58 +1906,6 @@ function AgentManageModal({ agent, day, onClose, onChanged }: { agent: SW.AdminA
                     {detail!.history.map((h) => (
                       <tr key={h.day} className="border-t border-[#263047]/60 text-white">
                         <td className="py-1">{h.day}</td><td>{agentRs(h.team_bet)}</td><td>{agentRs(h.team_deposit)}</td><td className="text-right text-emerald-400">{agentRs(h.commission)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </div>
-        )}
-
-        {tab === "salary" && (
-          <div className="space-y-3">
-            <div className="p-4 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
-              <div className="text-sm font-bold text-white">Add salary</div>
-              <p className="text-[11px] text-[#8290aa]">Salary = 7% (agent) or 12% (head agent) of the day's total deposits by all direct and indirect members. It goes to the salary wallet: the agent can withdraw it but can't play games with it.</p>
-              <div className="grid md:grid-cols-3 gap-3">
-                <label className="block">
-                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Day</span>
-                  <select value={payDay} onChange={(e) => setPayDay(e.target.value)} className="w-full h-9 rounded-md bg-[#0f1830] border border-[#263047] text-white text-sm px-2">
-                    {days.map((d) => <option key={d} value={d}>{d}{d === day ? " (yesterday)" : ""}</option>)}
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Salary type</span>
-                  <div className="flex gap-2">
-                    {([7, 12] as const).map((r) => (
-                      <Button key={r} onClick={() => setRate(r)} className={`flex-1 text-xs h-9 ${rate === r ? "bg-[#21d9cc] text-[#0b1021] font-bold" : "bg-[#0f1830] text-white hover:bg-[#1e2a44]"}`}>{r === 12 ? "Head agent 12%" : "Agent 7%"}</Button>
-                    ))}
-                  </div>
-                </label>
-                <label className="block">
-                  <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">Custom amount (optional)</span>
-                  <Input value={override} onChange={(e) => setOverride(e.target.value.replace(/[^\d.]/g, ""))} placeholder={String(calc)} inputMode="decimal" className="bg-[#0f1830] border-[#263047] text-white h-9" />
-                </label>
-              </div>
-              <div className="flex items-center justify-between flex-wrap gap-3 text-sm">
-                <div className="text-[#8290aa]">Team deposits on {payDay}: <b className="text-white">{agentRs(base)}</b> × {rate}% = <b className="text-emerald-400">{agentRs(calc)}</b></div>
-                <Button disabled={busy || paid || amount <= 0} onClick={pay} className="bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold text-xs h-9 disabled:opacity-50">
-                  {paid ? "Already paid for this day" : busy ? "Adding…" : `Add ${agentRs(amount)} salary`}
-                </Button>
-              </div>
-            </div>
-            <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
-              <div className="text-xs font-bold text-white mb-2">Salary history</div>
-              {(detail?.salaries.length ?? 0) === 0 ? (
-                <div className="text-xs text-[#8290aa]">No salary added yet.</div>
-              ) : (
-                <table className="w-full text-[12px]">
-                  <thead><tr className="text-[#8290aa] text-left"><th className="py-1">For day</th><th>Type</th><th>Team deposits</th><th className="text-right">Salary</th></tr></thead>
-                  <tbody>
-                    {detail!.salaries.map((x, i) => (
-                      <tr key={i} className="border-t border-[#263047]/60 text-white">
-                        <td className="py-1">{x.day}</td><td>{x.rate === 12 ? "Head agent 12%" : "Agent 7%"}</td><td>{agentRs(x.base)}</td><td className="text-right text-emerald-400">{agentRs(x.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1747,6 +1934,39 @@ function AgentManageModal({ agent, day, onClose, onChanged }: { agent: SW.AdminA
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/* Agent role box inside the user profile (Users section). Marking a user  */
+/* copies them into the Agents section; they stay in Users as well.       */
+function UserAgentRole({ phone }: { phone: string }) {
+  const [info, setInfo] = useState<Awaited<ReturnType<typeof loadWalletLog>>>(null);
+  const [msg, setMsg] = useState("");
+  const load = () => loadWalletLog(phone).then(setInfo);
+  useEffect(() => { load(); }, [phone]);
+  const role = !info?.marked ? "none" : info.rank;
+  const set = async (rank: "agent" | "head" | "none") => {
+    const r: any = await SW.rpc("admin_agent_set_rank", { p_token: SW.getAdminToken(), p_phone: phone, p_rank: rank });
+    if (!r.ok) return setMsg(agentErr(r));
+    setMsg(rank === "none" ? "Removed from Agents section" : `Added to Agents section as ${rank === "head" ? "Head agent" : "Agent"}`);
+    load();
+    SW.adminRefreshNow();
+  };
+  return (
+    <div className="p-4 bg-[#141d33] rounded-xl border border-[#263047] space-y-3">
+      <h4 className="text-xs font-bold text-white flex items-center gap-1.5"><UserCheck className="w-4 h-4 text-violet-400" /> Agent role</h4>
+      <div className="grid grid-cols-3 gap-2">
+        {([["none", "Not agent"], ["agent", "Agent · 7%"], ["head", "Head agent · 12%"]] as const).map(([k, l]) => (
+          <Button key={k} onClick={() => set(k)} className={`text-xs h-9 ${role === k ? (k === "head" ? "bg-violet-500 text-white" : k === "agent" ? "bg-sky-500 text-white" : "bg-[#263047] text-white") : "bg-[#1b253d] text-[#8290aa] hover:text-white"}`}>{l}</Button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-[11px]">
+        <div className="p-2 rounded-lg bg-[#1b253d]"><div className="text-[#8290aa]">Salary wallet (withdraw only)</div><div className="font-bold text-sky-300">{agentRs(info?.salary ?? 0)}</div></div>
+        <div className="p-2 rounded-lg bg-[#1b253d]"><div className="text-[#8290aa]">Advance (locked)</div><div className="font-bold text-amber-400">{agentRs(info?.advance ?? 0)}</div></div>
+      </div>
+      <div className="text-[10px] text-[#8290aa]">Money added with “Add Balance” above is playable. Salary and advance are added from the Agents section.</div>
+      {msg && <div className="text-[11px] text-emerald-400">{msg}</div>}
     </div>
   );
 }
@@ -2051,6 +2271,9 @@ function UserDetailModal({
               </Button>
             </div>
           </div>
+
+          {/* Agent role: copies the user into the Agents section */}
+          <UserAgentRole phone={currentUser.phone} />
 
           {/* Status & Restrictions Toggles */}
           <div className="p-4 bg-[#141d33] rounded-xl border border-[#263047] space-y-4">
