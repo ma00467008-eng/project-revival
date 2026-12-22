@@ -2045,6 +2045,8 @@ function SlideCaptcha({ onSuccess, onClose }: { onSuccess: () => void; onClose: 
   const startRef = useRef<{ clientX: number; x: number } | null>(null);
   const bg = makePuzzleScene(p.seed);
   const max = PUZZLE_W - PIECE;
+  // grow the puzzle to fill most of the phone width (max 1.35x)
+  const zoom = typeof window === "undefined" ? 1 : Math.max(1, Math.min(1.35, ((window.innerWidth || 320) - 32) / PUZZLE_W));
 
   const refresh = () => { setP(newPuzzle()); setX(0); setState("idle"); };
 
@@ -2056,7 +2058,7 @@ function SlideCaptcha({ onSuccess, onClose }: { onSuccess: () => void; onClose: 
   };
   const onMove = (e: React.PointerEvent) => {
     if (!dragging || !startRef.current) return;
-    const nx = Math.max(0, Math.min(max, startRef.current.x + (e.clientX - startRef.current.clientX)));
+    const nx = Math.max(0, Math.min(max, startRef.current.x + (e.clientX - startRef.current.clientX) / zoom));
     setX(nx);
   };
   const onUp = () => {
@@ -2073,17 +2075,20 @@ function SlideCaptcha({ onSuccess, onClose }: { onSuccess: () => void; onClose: 
   };
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 px-4" style={{ fontFamily: COCO_FONT }}>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50" style={{ fontFamily: COCO_FONT }} onClick={onClose}>
       <style>{`@keyframes wzShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
-      <div className="rounded-[10px] bg-white shadow-[0_8px_30px_rgba(0,0,0,.25)] p-[14px]" style={{ width: PUZZLE_W + 28 }}>
-        <p className="text-[14px] text-[#1e2637] mb-[10px]">Please complete the security verification</p>
-        <div className="relative rounded-[4px] overflow-hidden" style={{ width: PUZZLE_W, height: PUZZLE_H, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px` }}>
+      {/* Only the picture and the slider: no white card, title or footer */}
+      <div style={{ width: PUZZLE_W, zoom: zoom } as React.CSSProperties} onClick={(e) => e.stopPropagation()}>
+        <div className="relative overflow-hidden" style={{ width: PUZZLE_W, height: PUZZLE_H, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px` }}>
           {/* hole */}
           <div className="absolute" style={{ left: p.tx, top: p.ty, width: PIECE, height: PIECE, clipPath: PIECE_PATH, background: "rgba(255,255,255,0.55)", boxShadow: "inset 0 0 8px rgba(0,0,0,0.35)" }} />
           {/* piece */}
           <div className="absolute" style={{ left: x, top: p.ty, width: PIECE, height: PIECE, filter: "drop-shadow(0 0 2px rgba(255,255,255,.9)) drop-shadow(0 2px 4px rgba(0,0,0,0.5))", transition: dragging ? "none" : "left .25s" }}>
             <div style={{ width: PIECE, height: PIECE, clipPath: PIECE_PATH, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px`, backgroundPosition: `-${p.tx}px -${p.ty}px` }} />
           </div>
+          <button onClick={refresh} aria-label="Refresh puzzle" className="absolute top-[6px] right-[6px] w-[24px] h-[24px] rounded-full bg-black/30 text-white flex items-center justify-center">
+            <RefreshCw className="w-[14px] h-[14px]" />
+          </button>
           {state !== "idle" && (
             <div className={`absolute bottom-0 inset-x-0 py-1.5 text-center text-[12px] text-white ${state === "ok" ? "bg-[#17B15E]/90" : "bg-[#D23838]/90"}`}>
               {state === "ok" ? "Verification passed" : "Verification failed, please try again"}
@@ -2091,27 +2096,22 @@ function SlideCaptcha({ onSuccess, onClose }: { onSuccess: () => void; onClose: 
           )}
         </div>
 
-        {/* slider track */}
-        <div className="relative mt-[12px] h-[40px] rounded-[4px] bg-[#f2f3f7] border border-[#e3e6ee] select-none touch-none" style={{ width: PUZZLE_W, animation: state === "fail" ? "wzShake .35s" : undefined }}>
-          <div className="absolute inset-y-0 left-0 rounded-l-[4px]" style={{ width: x + 20, background: state === "fail" ? "rgba(210,56,56,0.18)" : "rgba(177,131,90,0.18)", borderRight: x > 0 ? "1px solid #d9ad82" : undefined, transition: dragging ? "none" : "width .25s" }} />
+        {/* slider track, directly under the picture */}
+        <div className="relative h-[40px] bg-[#f2f3f7] select-none touch-none" style={{ width: PUZZLE_W, animation: state === "fail" ? "wzShake .35s" : undefined }}>
+          <div className="absolute inset-y-0 left-0" style={{ width: x + 20, background: state === "fail" ? "rgba(210,56,56,0.18)" : "rgba(177,131,90,0.18)", transition: dragging ? "none" : "width .25s" }} />
           {x === 0 && state === "idle" && (
-            <span className="absolute inset-0 flex items-center justify-center pl-10 text-[13px] text-[#9aa1b2]">Hold and slide to complete the puzzle</span>
+            <span className="absolute inset-0 flex items-center justify-center pl-10 text-[12px] text-[#9aa1b2]">Hold and slide</span>
           )}
           <div
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
-            className="absolute -top-px h-[40px] w-[44px] rounded-[4px] flex items-center justify-center cursor-grab active:cursor-grabbing shadow-[0_1px_4px_rgba(0,0,0,.2)]"
-            style={{ left: x, background: state === "fail" ? "#D23838" : state === "ok" ? "#17B15E" : "linear-gradient(90deg,#d9ad82,#b1835a)", transition: dragging ? "none" : "left .25s" }}
+            className="absolute top-0 h-[40px] w-[44px] flex items-center justify-center cursor-grab active:cursor-grabbing"
+            style={{ left: x, background: state === "fail" ? "#D23838" : state === "ok" ? "#17B15E" : "#fff", transition: dragging ? "none" : "left .25s" }}
           >
-            {state === "ok" ? <Check className="w-5 h-5 text-white" strokeWidth={3} /> : state === "fail" ? <X className="w-5 h-5 text-white" /> : <ChevronsRight className="w-5 h-5 text-white" strokeWidth={2.5} />}
+            {state === "ok" ? <Check className="w-5 h-5 text-white" strokeWidth={3} /> : state === "fail" ? <X className="w-5 h-5 text-white" /> : <ChevronsRight className="w-5 h-5 text-[#1e2637]" strokeWidth={2} />}
           </div>
-        </div>
-
-        <div className="mt-[12px] pt-[10px] border-t border-[#eef0f4] flex items-center gap-4 text-[#9aa1b2]">
-          <button onClick={onClose} aria-label="Close"><X className="w-[20px] h-[20px]" /></button>
-          <button onClick={refresh} aria-label="Refresh puzzle"><RefreshCw className="w-[18px] h-[18px]" /></button>
         </div>
       </div>
     </div>
