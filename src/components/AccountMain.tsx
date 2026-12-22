@@ -20,6 +20,10 @@ export type AccountMainProps = {
   vip: number;
   lastLogin: string;
   balance: number;
+  /** salary wallet: withdraw only, can't be used in games */
+  salaryBalance?: number | undefined;
+  /** advance: locked until the admin releases it */
+  advanceBalance?: number | undefined;
   avatar: ReactNode;
   avatarBg?: string | undefined;
   language: string;
@@ -54,7 +58,11 @@ export default function AccountMain(p: AccountMainProps) {
   const [spin, setSpin] = useState(0);
   const [askLogout, setAskLogout] = useState(false);
   const vip = Math.max(0, Math.min(10, Math.floor(p.vip || 0)));
-  const money = `Rs${(p.balance || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (n: number) => `Rs${(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const salary = p.salaryBalance || 0;
+  const advance = p.advanceBalance || 0;
+  const hasExtra = salary > 0 || advance > 0;
+  const money = fmt((p.balance || 0) + salary + advance);
 
   const settings = [
     { icon: "notification", title: "Notification", badge: p.unreadNotifications || 0, go: p.onNotifications },
@@ -109,6 +117,21 @@ export default function AccountMain(p: AccountMainProps) {
                     <Icon key={spin} name="refreshBalance" className={spin ? "spin" : ""} />
                   </button>
                 </p>
+                {hasExtra && (
+                  <div style={{ marginTop: "calc(var(--r)*.26667)", display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "calc(var(--r)*.2)", fontSize: "calc(var(--r)*.32)", lineHeight: 1.3 }}>
+                    {[
+                      ["Game balance", fmt(p.balance || 0), "Playable", "#1E2637"],
+                      ["Salary", fmt(salary), "Withdraw only", "#17B15E"],
+                      ["Advance", fmt(advance), "Locked", "#DD9138"],
+                    ].map(([t, v, s, c]) => (
+                      <div key={t} style={{ background: "#F7F3EE", borderRadius: "calc(var(--r)*.16)", padding: "calc(var(--r)*.16) calc(var(--r)*.13)", textAlign: "center" }}>
+                        <div style={{ color: "#768096" }}>{t}</div>
+                        <div style={{ color: c, fontWeight: 700, fontSize: "calc(var(--r)*.34667)" }}>{v}</div>
+                        <div style={{ color: "#9DA5B5", fontSize: "calc(var(--r)*.26667)" }}>{s}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
