@@ -991,7 +991,7 @@ export default function TrxWinGoGame({
       {sheetPick && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-xs"
           onClick={() => setSheetPick(null)}>
-          <div className="w-full rounded-t-3xl border-t p-4 shadow-2xl animate-[wgdrop_.25s_ease-out]"
+          <div className="w-full max-w-[375px] rounded-t-3xl border-t p-4 shadow-2xl animate-[wgdrop_.25s_ease-out]"
             style={{ backgroundColor: C.card, borderColor: C.border }}
             onClick={(e) => e.stopPropagation()}>
             <div className="text-center font-black text-base py-1" style={{ color: selColor(sheetPick) }}>
