@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Headphones, Music2, VolumeX, RefreshCw, Wallet, Volume2, Flame } from "lucide-react";
 
 // ============================================================== //
@@ -36,9 +36,28 @@ export function useLotteryScale() {
 
 /** Full-screen game page. Children are laid out at 375px and scaled to fit. */
 export function LotteryFrame({ children, z = 60 }: { children: ReactNode; z?: number }) {
-  const s = useLotteryScale();
+  const fallback = useLotteryScale();
+  const outer = useRef<HTMLDivElement>(null);
+  const [s, setS] = useState(fallback);
+  // Scale to the real visible width of the game area (excludes the scrollbar and any
+  // parent container), so nothing is pushed off the right edge on phones or laptops.
+  useEffect(() => {
+    const el = outer.current;
+    if (!el) return;
+    const fit = () => {
+      const w = el.clientWidth || window.innerWidth || DESIGN;
+      setS(Math.min(w, MAX) / DESIGN);
+    };
+    fit();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", fit);
+    window.addEventListener("orientationchange", fit);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", fit); window.removeEventListener("orientationchange", fit); };
+  }, []);
   return (
-    <div className="fixed inset-0 overflow-y-auto overflow-x-hidden select-none" style={{ zIndex: z, backgroundColor: LC.bg, WebkitTapHighlightColor: "transparent" }}>
+    <div ref={outer} className="lk-frame fixed inset-0 overflow-y-auto overflow-x-hidden select-none" style={{ zIndex: z, backgroundColor: LC.bg, WebkitTapHighlightColor: "transparent", scrollbarWidth: "none" }}>
+      <style>{`.lk-frame::-webkit-scrollbar{display:none}`}</style>
       <div className="relative mx-auto min-h-full" style={{ width: DESIGN, zoom: s, color: LC.text, backgroundColor: LC.bg, fontSize: 14, lineHeight: 1.3, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" } as CSSProperties}>
         {children}
         <style>{`@keyframes lknotice { 0%, 40% { transform: translateY(0); } 50%, 90% { transform: translateY(-32px); } 100% { transform: translateY(-64px); } }`}</style>
