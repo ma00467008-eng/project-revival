@@ -3730,6 +3730,19 @@ export function WinzoApp() {
   const [salaryMethod, setSalaryMethod] = useState("");
   const [salaryAmount, setSalaryAmount] = useState("");
   const [salaryBusy, setSalaryBusy] = useState(false);
+  // salary wallet (withdraw only) and advance (locked) shown apart from the game balance
+  const [extraBal, setExtraBal] = useState<{ salary: number; advance: number }>({ salary: 0, advance: 0 });
+  const loadExtraBal = () => {
+    if (!SW.getToken()) return;
+    SW.rpc("player_extra_balances", { p_token: SW.getToken() }, true).then((r: any) => {
+      if (r?.ok) setExtraBal({ salary: Number(r.salary_balance) || 0, advance: Number(r.advance_balance) || 0 });
+    });
+  };
+  useEffect(() => {
+    if (!user) { setExtraBal({ salary: 0, advance: 0 }); return; }
+    if (activeTab !== "account" && activeTab !== "wallet" && activeTab !== "earn") return;
+    return SW.poll(loadExtraBal, 15000);
+  }, [activeTab, user?.phone]);
   useEffect(() => {
     if (activeTab !== "earn" || !user) return;
     return SW.poll(() => { SW.agentMe().then((a) => { if (a) setAgent(a); }); }, 30000);
@@ -3750,7 +3763,7 @@ export function WinzoApp() {
     const amt = Number(salaryAmount) || 0;
     if (!salaryMethod) return triggerToast("Please bind a withdrawal account first (Wallet → Withdraw)");
     if (amt < 500 || amt > 50000) return triggerToast("Salary withdrawal must be Rs 500 - Rs 50,000");
-    if (amt > (agent?.salary_balance ?? 0)) return triggerToast("Not enough salary balance");
+    if (amt > Math.max(agent?.salary_balance ?? 0, extraBal.salary)) return triggerToast("Not enough salary balance");
     setSalaryBusy(true);
     const r = await SW.withdrawSalary(`SAL${Date.now()}${Math.floor(Math.random() * 1000)}`, salaryMethod, amt);
     setSalaryBusy(false);
@@ -3758,6 +3771,7 @@ export function WinzoApp() {
     triggerToast("Salary withdrawal submitted. It will be processed soon.");
     setSalaryOpen(false);
     SW.agentMe().then((a) => { if (a) setAgent(a); });
+    loadExtraBal();
   };
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [language, setLanguage] = useState("English");
@@ -4719,7 +4733,8 @@ export function WinzoApp() {
               open={earnOpen}
               setOpen={setEarnOpen}
               history={ag?.history ?? []}
-              salaryBalance={ag?.salary_balance ?? 0}
+              salaryBalance={Math.max(ag?.salary_balance ?? 0, extraBal.salary)}
+              advanceBalance={extraBal.advance}
               headAgent={ag?.rank === "head"}
               onSalaryWithdraw={openSalaryWithdraw}
             />
@@ -4739,7 +4754,7 @@ export function WinzoApp() {
                     <h3 className="text-[15px] font-black text-[#1E2637]">Withdraw salary</h3>
                     <button onClick={() => setSalaryOpen(false)} className="text-[#768096] text-sm">Close</button>
                   </div>
-                  <div className="text-[12px] text-[#768096]">Salary balance <b className="text-[#FFB300]">Rs {rs(ag?.salary_balance ?? 0)}</b></div>
+                  <div className="text-[12px] text-[#768096]">Salary balance <b className="text-[#FFB300]">Rs {rs(Math.max(ag?.salary_balance ?? 0, extraBal.salary))}</b></div>
                   {salaryAccounts.length === 0 ? (
                     <div className="text-[12px] text-[#F2554F]">No withdrawal account bound. Bind one in Wallet → Withdraw first.</div>
                   ) : (
@@ -4834,10 +4849,13 @@ export function WinzoApp() {
             <WalletMain
               mainBalance={user?.balance ?? 0}
               thirdParty={0}
+              salaryBalance={extraBal.salary}
+              advanceBalance={extraBal.advance}
+              onSalaryWithdraw={() => { setActiveTab("earn"); openSalaryWithdraw(); }}
               totalDeposit={walletTotals.deposit}
               totalWithdraw={walletTotals.withdraw}
               money={(n) => `Rs${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-              onTransfer={async () => { if (SW.getToken()) await SW.refreshMe(); triggerToast("All 3rd party balances moved to your Main wallet"); }}
+              onTransfer={async () => { if (SW.getToken()) { await SW.refreshMe(); loadExtraBal(); } triggerToast("All 3rd party balances moved to your Main wallet"); }}
               onDeposit={() => { setWalletSubTab("deposit"); setShowDepositModal(true); }}
               onWithdraw={() => setShowWithdrawModal(true)}
               onDepositHistory={() => setHistoryView("deposit")}
@@ -4858,12 +4876,14 @@ export function WinzoApp() {
               vip={user?.vip || 0}
               lastLogin={profile.lastLogin}
               balance={user?.balance ?? 0}
+              salaryBalance={extraBal.salary}
+              advanceBalance={extraBal.advance}
               avatar={<img src={(AVATARS[profile.avatar] ?? AVATARS[0])?.img} alt="Avatar" className="w-full h-full object-cover" draggable={false} />}
               avatarBg={(AVATARS[profile.avatar] ?? AVATARS[0])?.bg}
               language={language}
               onAvatar={() => setShowAvatarPicker(true)}
               onCopyUid={() => { navigator.clipboard.writeText(srvMe?.uid || profile.uid); triggerToast("UID copied!"); }}
-              onRefresh={async () => { if (SW.getToken()) await SW.refreshMe(); triggerToast("Balance refreshed"); }}
+              onRefresh={async () => { if (SW.getToken()) { await SW.refreshMe(); loadExtraBal(); } triggerToast("Balance refreshed"); }}
               onWallet={() => setActiveTab("wallet")}
               onDeposit={() => setShowDepositModal(true)}
               onWithdraw={() => setShowWithdrawModal(true)}
