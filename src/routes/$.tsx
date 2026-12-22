@@ -66,6 +66,7 @@ import {
   Search,
   Crown,
   ChevronDown,
+  ChevronsRight,
   Check,
   Eye,
   EyeOff,
@@ -1672,13 +1673,14 @@ function NavIcon({ kind, active }: { kind: "earn" | "promo" | "wallet" | "accoun
   );
 }
 
+// Center tab icon drawn like 92coco's: dark-brown game controller on a light-gold pill
 function NavHomeIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="w-7 h-7" aria-hidden="true">
-      <path d="M5.8 5.5h3.4l1 1.1h3.6l1-1.1h3.4a2 2 0 012 2v10.6a2 2 0 01-2 2H5.8a2 2 0 01-2-2V7.5a2 2 0 012-2z" fill="#FFFFFF" />
-      <circle cx="8.7" cy="11.2" r="1.9" fill="none" stroke="#B1835A" strokeWidth="1.5" />
-      <path d="M15.2 9v4.4M13 11.2h4.4" stroke="#B1835A" strokeWidth="1.5" strokeLinecap="round" />
-      <rect x="10.3" y="15.6" width="3.4" height="1.9" rx="0.5" fill="#B1835A" />
+    <svg viewBox="0 0 32 24" className="w-[31px] h-[23px]" aria-hidden="true">
+      <path d="M9.2 4.2h13.6c3.6 0 6.2 2.6 6.9 6.3l1 5.6c.5 2.9-1.6 5.2-4.2 5.2-1.7 0-3-.9-3.9-2.3l-1.3-2H10.7l-1.3 2c-.9 1.4-2.2 2.3-3.9 2.3-2.6 0-4.7-2.3-4.2-5.2l1-5.6c.7-3.7 3.3-6.3 6.9-6.3z" fill="#432d06" />
+      <path d="M9.4 8.6v5.2M6.8 11.2H12" stroke="#f2d5b2" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="21.6" cy="9.4" r="1.45" fill="#f2d5b2" /><circle cx="24.6" cy="12.3" r="1.45" fill="#f2d5b2" />
+      <circle cx="18.7" cy="12.3" r="1.45" fill="#f2d5b2" /><circle cx="21.6" cy="15.2" r="1.45" fill="#f2d5b2" />
     </svg>
   );
 }
@@ -2071,82 +2073,94 @@ function SlideCaptcha({ onSuccess, onClose }: { onSuccess: () => void; onClose: 
   };
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-sm px-4">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 px-4" style={{ fontFamily: COCO_FONT }}>
       <style>{`@keyframes wzShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}`}</style>
-      <div className="w-full max-w-[320px] rounded-2xl bg-[#FFFFFF] border border-[#EADFD3] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[#EADFD3]">
-          <span className="text-[14px] font-black text-[#1E2637]">Security verification</span>
-          <button onClick={onClose} className="w-7 h-7 rounded-full bg-[#F7F3EE] flex items-center justify-center text-[#768096] hover:text-[#1E2637]">
-            <X className="w-4 h-4" />
-          </button>
+      <div className="rounded-[10px] bg-white shadow-[0_8px_30px_rgba(0,0,0,.25)] p-[14px]" style={{ width: PUZZLE_W + 28 }}>
+        <p className="text-[14px] text-[#1e2637] mb-[10px]">Please complete the security verification</p>
+        <div className="relative rounded-[4px] overflow-hidden" style={{ width: PUZZLE_W, height: PUZZLE_H, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px` }}>
+          {/* hole */}
+          <div className="absolute" style={{ left: p.tx, top: p.ty, width: PIECE, height: PIECE, clipPath: PIECE_PATH, background: "rgba(255,255,255,0.55)", boxShadow: "inset 0 0 8px rgba(0,0,0,0.35)" }} />
+          {/* piece */}
+          <div className="absolute" style={{ left: x, top: p.ty, width: PIECE, height: PIECE, filter: "drop-shadow(0 0 2px rgba(255,255,255,.9)) drop-shadow(0 2px 4px rgba(0,0,0,0.5))", transition: dragging ? "none" : "left .25s" }}>
+            <div style={{ width: PIECE, height: PIECE, clipPath: PIECE_PATH, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px`, backgroundPosition: `-${p.tx}px -${p.ty}px` }} />
+          </div>
+          {state !== "idle" && (
+            <div className={`absolute bottom-0 inset-x-0 py-1.5 text-center text-[12px] text-white ${state === "ok" ? "bg-[#17B15E]/90" : "bg-[#D23838]/90"}`}>
+              {state === "ok" ? "Verification passed" : "Verification failed, please try again"}
+            </div>
+          )}
         </div>
-        <div className="p-4">
-          <p className="text-[12px] text-[#768096] mb-3">Drag the slider to complete the puzzle</p>
-          <div className="relative mx-auto rounded-lg overflow-hidden" style={{ width: PUZZLE_W, height: PUZZLE_H, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px` }}>
-            {/* hole */}
-            <div className="absolute" style={{ left: p.tx, top: p.ty, width: PIECE, height: PIECE, clipPath: PIECE_PATH, background: "rgba(0,0,0,0.55)", boxShadow: "inset 0 0 6px rgba(177,131,90,0.18)" }} />
-            {/* piece */}
-            <div className="absolute" style={{ left: x, top: p.ty, width: PIECE, height: PIECE, filter: "drop-shadow(0 0 3px rgba(177,131,90,0.18)) drop-shadow(0 2px 4px rgba(0,0,0,0.6))", transition: dragging ? "none" : "left .25s" }}>
-              <div style={{ width: PIECE, height: PIECE, clipPath: PIECE_PATH, backgroundImage: bg, backgroundSize: `${PUZZLE_W}px ${PUZZLE_H}px`, backgroundPosition: `-${p.tx}px -${p.ty}px` }} />
-            </div>
-            <button onClick={refresh} className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 flex items-center justify-center text-white" aria-label="Refresh puzzle">
-              <RefreshCw className="w-3.5 h-3.5" />
-            </button>
-            {state !== "idle" && (
-              <div className={`absolute bottom-0 inset-x-0 py-1.5 text-center text-[12px] font-bold text-white ${state === "ok" ? "bg-[#17B15E]/90" : "bg-[#D23838]/90"}`}>
-                {state === "ok" ? "Verification passed" : "Verification failed, please try again"}
-              </div>
-            )}
-          </div>
 
-          {/* slider track */}
-          <div className="relative mx-auto mt-4 h-11 rounded-full bg-[#F2F3F5] border border-[#EADFD3] select-none touch-none" style={{ width: PUZZLE_W, animation: state === "fail" ? "wzShake .35s" : undefined }}>
-            <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: x + PIECE, background: state === "fail" ? "rgba(210,56,56,0.35)" : "rgba(177,131,90,0.25)", transition: dragging ? "none" : "width .25s" }} />
-            {x === 0 && state === "idle" && (
-              <span className="absolute inset-0 flex items-center justify-center text-[12px] text-[#768096] pl-10">Slide to fill the puzzle</span>
-            )}
-            <div
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={onUp}
-              className="absolute top-0 h-11 w-11 rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing shadow-lg"
-              style={{ left: x, background: state === "fail" ? "#D23838" : state === "ok" ? "#17B15E" : "linear-gradient(135deg,#B1835A,#D9AD82)", transition: dragging ? "none" : "left .25s" }}
-            >
-              {state === "ok" ? <CheckCircle2 className="w-5 h-5 text-[#1E2637]" /> : state === "fail" ? <X className="w-5 h-5 text-[#1E2637]" /> : <ChevronRight className="w-5 h-5 text-[#FFFFFF]" strokeWidth={3} />}
-            </div>
+        {/* slider track */}
+        <div className="relative mt-[12px] h-[40px] rounded-[4px] bg-[#f2f3f7] border border-[#e3e6ee] select-none touch-none" style={{ width: PUZZLE_W, animation: state === "fail" ? "wzShake .35s" : undefined }}>
+          <div className="absolute inset-y-0 left-0 rounded-l-[4px]" style={{ width: x + 20, background: state === "fail" ? "rgba(210,56,56,0.18)" : "rgba(177,131,90,0.18)", borderRight: x > 0 ? "1px solid #d9ad82" : undefined, transition: dragging ? "none" : "width .25s" }} />
+          {x === 0 && state === "idle" && (
+            <span className="absolute inset-0 flex items-center justify-center pl-10 text-[13px] text-[#9aa1b2]">Hold and slide to complete the puzzle</span>
+          )}
+          <div
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            className="absolute -top-px h-[40px] w-[44px] rounded-[4px] flex items-center justify-center cursor-grab active:cursor-grabbing shadow-[0_1px_4px_rgba(0,0,0,.2)]"
+            style={{ left: x, background: state === "fail" ? "#D23838" : state === "ok" ? "#17B15E" : "linear-gradient(90deg,#d9ad82,#b1835a)", transition: dragging ? "none" : "left .25s" }}
+          >
+            {state === "ok" ? <Check className="w-5 h-5 text-white" strokeWidth={3} /> : state === "fail" ? <X className="w-5 h-5 text-white" /> : <ChevronsRight className="w-5 h-5 text-white" strokeWidth={2.5} />}
           </div>
+        </div>
+
+        <div className="mt-[12px] pt-[10px] border-t border-[#eef0f4] flex items-center gap-4 text-[#9aa1b2]">
+          <button onClick={onClose} aria-label="Close"><X className="w-[20px] h-[20px]" /></button>
+          <button onClick={refresh} aria-label="Refresh puzzle"><RefreshCw className="w-[18px] h-[18px]" /></button>
         </div>
       </div>
     </div>
   );
 }
 
-function AuthField({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
+const COCO_FONT = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, "Segoe UI", Arial, Roboto, "PingFang SC", "Microsoft YaHei", sans-serif';
+
+// Gold "filled" label icons like 92coco's login form
+function CocoIcon({ kind }: { kind: "phone" | "lock" | "invite" }) {
+  if (kind === "phone") return (
+    <svg viewBox="0 0 24 24" className="w-[23px] h-[23px]" aria-hidden><rect x="5" y="2" width="14" height="20" rx="3" fill="#D9AD82" /><rect x="5" y="12" width="14" height="10" rx="3" fill="#B1835A" /><rect x="10" y="16" width="4" height="1.6" rx=".8" fill="#fff" /></svg>
+  );
+  if (kind === "lock") return (
+    <svg viewBox="0 0 24 24" className="w-[23px] h-[23px]" aria-hidden><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" stroke="#B1835A" strokeWidth="2.2" fill="none" /><rect x="4" y="9.5" width="16" height="12.5" rx="3" fill="#B1835A" /><circle cx="12" cy="15.5" r="2" fill="#fff" /></svg>
+  );
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2 text-[13px] font-semibold text-[#1E2637]">
-        <span className="text-[#A0703F]">{icon}</span>
+    <svg viewBox="0 0 24 24" className="w-[23px] h-[23px]" aria-hidden><rect x="5" y="2.5" width="14" height="12" rx="2" fill="#D9AD82" /><path d="M8 6.5h8M8 9.5h8" stroke="#fff" strokeWidth="1.4" /><path d="M3 11l9 5 9-5v8.5A2.5 2.5 0 0 1 18.5 22h-13A2.5 2.5 0 0 1 3 19.5z" fill="#B1835A" /></svg>
+  );
+}
+
+function AuthField({ icon, label, children, hint }: { icon: React.ReactNode; label: string; children: React.ReactNode; hint?: React.ReactNode }) {
+  return (
+    <div>
+      <div className="flex items-center gap-[9px] mb-[13px] text-[15px] text-[#1e2637] leading-none">
+        {icon}
         {label}
       </div>
       {children}
+      {hint}
     </div>
   );
 }
+
+const COCO_INPUT = "h-[47px] rounded-[10.7px] bg-white outline-none text-[14px] text-[#1e2637] placeholder:text-[#b7bccb] px-[15px]";
 
 function PasswordInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   const [show, setShow] = useState(false);
   return (
-    <div className="flex items-center h-12 rounded-xl bg-[#F7F3EE] border border-[#EADFD3] focus-within:border-[#B1835A]/60 px-3">
+    <div className="flex items-center h-[47px] rounded-[10.7px] bg-white pl-[15px] pr-3">
       <input
         type={show ? "text" : "password"}
         value={value}
         onChange={(e) => onChange(e.target.value.slice(0, 16))}
         placeholder={placeholder}
-        className="flex-1 bg-transparent outline-none text-[14px] text-[#1E2637] placeholder:text-[#A0A7B6]"
+        className="flex-1 min-w-0 bg-transparent outline-none text-[14px] text-[#1e2637] placeholder:text-[#b7bccb]"
       />
-      <button type="button" onClick={() => setShow((s) => !s)} className="text-[#768096] hover:text-[#1E2637]" aria-label={show ? "Hide password" : "Show password"}>
-        {show ? <Eye className="w-5 h-5" /> : <EyeOff className="w-5 h-5" />}
+      <button type="button" onClick={() => setShow((s) => !s)} className="text-[#b7bccb] p-1" aria-label={show ? "Hide password" : "Show password"}>
+        {show ? <Eye className="w-[21px] h-[21px]" strokeWidth={1.7} /> : <EyeOff className="w-[21px] h-[21px]" strokeWidth={1.7} />}
       </button>
     </div>
   );
@@ -2154,9 +2168,10 @@ function PasswordInput({ value, onChange, placeholder }: { value: string; onChan
 
 function PhoneInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="flex items-center gap-2">
-      <div className="h-12 px-3 rounded-xl bg-[#F7F3EE] border border-[#EADFD3] flex items-center gap-1 text-[14px] font-bold text-[#1E2637]">
+    <div className="flex items-center gap-[7px]">
+      <div className="h-[47px] w-[99px] shrink-0 rounded-[10.7px] bg-white flex items-center justify-between pl-[18px] pr-[14px] text-[15px] text-[#768096]">
         +92
+        <ChevronDown className="w-[17px] h-[17px] text-[#768096]" strokeWidth={2} />
       </div>
       <input
         type="tel"
@@ -2164,8 +2179,8 @@ function PhoneInput({ value, onChange }: { value: string; onChange: (v: string) 
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10))}
         maxLength={10}
-        placeholder="3XXXXXXXXX"
-        className="flex-1 min-w-0 h-12 px-3 rounded-xl bg-[#F7F3EE] border border-[#EADFD3] focus:border-[#B1835A]/60 outline-none text-[14px] text-[#1E2637] placeholder:text-[#A0A7B6]"
+        placeholder="Please enter the phone number"
+        className={`flex-1 min-w-0 ${COCO_INPUT}`}
       />
     </div>
   );
@@ -2280,122 +2295,127 @@ function AuthScreen({ onAuth, onBack, onMode, initialMode = "login" }: { onAuth:
   };
 
   const isLogin = mode === "login";
+  const ready = /^3\d{9}$/.test(phone) && password.length >= 6 && (isLogin || (confirm.length >= 6 && agree));
 
   return (
-    <div className="min-h-screen w-full bg-[#F2F3F5]">
-      <div className="relative mx-auto w-full max-w-md min-h-screen text-[#1E2637] font-sans antialiased md:border-x md:border-[#EADFD3]" style={{ backgroundColor: "#F2F3F5" }}>
+    <div className="min-h-screen w-full bg-[#eef0f5]">
+      <div className="relative mx-auto w-full max-w-[400px] min-h-screen text-[#1e2637] antialiased" style={{ backgroundColor: "#f7f8ff", fontFamily: COCO_FONT }}>
         {loading && <PageLoader />}
         {showCaptcha && <SlideCaptcha onSuccess={finish} onClose={() => setShowCaptcha(false)} />}
 
-        {/* Top bar with brand */}
-        <div className="relative h-14 px-4 flex items-center justify-center border-b border-[#EADFD3]" style={{ background: "linear-gradient(90deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.96) 50%, rgba(255,255,255,0.96) 100%)" }}>
-          {onBack && (
-            <button onClick={onBack} className="absolute left-2 top-1/2 -translate-y-1/2 p-2 text-[#1E2637]" aria-label="Back">
-              <ChevronLeftIcon className="w-6 h-6" />
-            </button>
-          )}
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl p-[2px] bg-gradient-to-br from-[#F2D5B2] via-[#D9AD82] to-[#B1835A]">
-              <div className="w-full h-full rounded-[10px] bg-white flex items-center justify-center p-0.5">
-                <img src="/logo-92flash.png" alt="92 Flash" className="w-full h-full object-contain" />
-              </div>
+        {/* Gold header: back, logo, then the page title */}
+        <div className="relative text-white" style={{ background: "linear-gradient(90deg,#d9ad82 0%,#b1835a 100%)" }}>
+          <div className="relative h-[49px] flex items-center justify-center">
+            {onBack && (
+              <button onClick={onBack} className="absolute left-[14px] top-1/2 -translate-y-1/2 p-1" aria-label="Back">
+                <ChevronLeftIcon className="w-[24px] h-[24px] text-white" strokeWidth={2} />
+              </button>
+            )}
+            <div className="flex items-center gap-1.5">
+              <img src="/logo-92flash.png" alt="" className="h-[30px] w-[30px] object-contain drop-shadow" />
+              <span className="text-[21px] font-extrabold italic tracking-wide" style={{ color: "#fff6dc", textShadow: "0 1px 0 #8a5a2b, 0 2px 4px rgba(90,50,10,.45)" }}>92 Flash</span>
             </div>
-            <span className="font-black text-[20px] tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-[#C4935F] via-[#A0703F] to-[#7A5230]">92 Flash</span>
           </div>
-        </div>
-
-        {/* Heading banner */}
-        <div className="px-5 pt-6 pb-5" style={{ background: "linear-gradient(180deg, rgba(177,131,90,0.18) 0%, rgba(242,243,245,0) 100%)" }}>
-          <h1 className="text-[22px] font-black text-[#1E2637]">{isLogin ? "Log in" : "Register"}</h1>
-          <p className="mt-1 text-[12px] text-[#768096]">
-            {isLogin ? "Please log in with your phone number. If you forget your password, please contact customer service." : "Please register by phone number"}
-          </p>
+          <div className="px-[21px] pt-[18px] pb-[40px]">
+            <h1 className="text-[17px] font-bold leading-[1.2]">{isLogin ? "Log in" : "Register"}</h1>
+            <p className="mt-[16px] text-[11.7px] leading-[1.4] text-white/95">
+              {isLogin ? <>Please log in with your phone number<br />If you forget your password, please contact customer service</> : "Please register by phone number"}
+            </p>
+          </div>
         </div>
 
         {/* Tab */}
-        <div className="px-5">
-          <div className="flex flex-col items-center pb-2 border-b-2 border-[#B1835A]">
-            <Smartphone className="w-6 h-6 text-[#A0703F]" />
-            <span className="mt-1 text-[14px] font-bold text-[#A0703F]">{isLogin ? "Phone number" : "Register your phone"}</span>
+        <div className="px-[21px]">
+          <div className="flex flex-col items-center pt-[10px] pb-[9px] border-b-[2px] border-[#b1835a]">
+            <CocoIcon kind="phone" />
+            <span className="mt-[9px] text-[15px] font-bold text-[#b1835a]">{isLogin ? "Phone Number" : "Register your phone"}</span>
           </div>
         </div>
 
-        <div className="px-5 pt-5 space-y-5 pb-10">
-          <AuthField icon={<Smartphone className="w-4 h-4" />} label="Phone number">
-            <PhoneInput value={phone} onChange={setPhone} />
-          </AuthField>
+        <div className="px-[21px] pt-[32px] pb-[110px]">
+          <div className="space-y-[29px]">
+            <AuthField
+              icon={<CocoIcon kind="phone" />}
+              label="Phone number"
+              hint={!isLogin ? <p className="mt-[8px] -mb-[12px] text-[11.7px] leading-[1.35] text-[#b1835a]">The phone number cannot start with 0 when registering!<br />Example: 3001234567</p> : undefined}
+            >
+              <PhoneInput value={phone} onChange={setPhone} />
+            </AuthField>
 
-          <AuthField icon={<Lock className="w-4 h-4" />} label={isLogin ? "Password" : "Set password"}>
-            <PasswordInput value={password} onChange={setPassword} placeholder={isLogin ? "Password" : "Set password (6-16 characters)"} />
-          </AuthField>
+            <AuthField icon={<CocoIcon kind="lock" />} label={isLogin ? "Password" : "Set password"}>
+              <PasswordInput value={password} onChange={setPassword} placeholder={isLogin ? "Password" : "Set password"} />
+            </AuthField>
 
-          {!isLogin && (
-            <>
-              <AuthField icon={<Lock className="w-4 h-4" />} label="Confirm password">
-                <PasswordInput value={confirm} onChange={setConfirm} placeholder="Confirm password" />
-              </AuthField>
-              <AuthField icon={<Gift className="w-4 h-4" />} label="Invite code">
-                <input
-                  value={invite}
-                  onChange={(e) => setInvite(e.target.value.replace(/\D/g, "").slice(0, 11))}
-                  placeholder="Please enter the invitation code"
-                  className="w-full h-12 px-3 rounded-xl bg-[#F7F3EE] border border-[#EADFD3] focus:border-[#B1835A]/60 outline-none text-[14px] text-[#1E2637] placeholder:text-[#A0A7B6]"
-                />
-              </AuthField>
-            </>
-          )}
+            {!isLogin && (
+              <>
+                <AuthField icon={<CocoIcon kind="lock" />} label="Confirm password">
+                  <PasswordInput value={confirm} onChange={setConfirm} placeholder="Confirm password" />
+                </AuthField>
+                <AuthField icon={<CocoIcon kind="invite" />} label="Invite code">
+                  <input
+                    value={invite}
+                    onChange={(e) => setInvite(e.target.value.replace(/\D/g, "").slice(0, 11))}
+                    placeholder="Optional"
+                    className={`w-full ${COCO_INPUT}`}
+                  />
+                </AuthField>
+              </>
+            )}
+          </div>
 
           {/* Remember / agree */}
           {isLogin ? (
-            <div className="flex items-center justify-between">
-              <button type="button" onClick={() => setRemember((r) => !r)} className="flex items-center gap-2 text-[13px] text-[#4A5060]">
-                <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${remember ? "border-[#B1835A] bg-[#B1835A]" : "border-[#D8CBBE]"}`}>
-                  {remember && <Check className="w-3 h-3 text-[#FFFFFF]" strokeWidth={4} />}
+            <div className="mt-[24px] flex items-center justify-between">
+              <button type="button" onClick={() => setRemember((r) => !r)} className="flex items-center gap-[10px] text-[12.5px] text-[#768096]">
+                <span className={`w-[20px] h-[20px] rounded-full flex items-center justify-center ${remember ? "bg-[#b1835a]" : "border border-[#c4c8d3]"}`}>
+                  {remember && <Check className="w-3 h-3 text-white" strokeWidth={4} />}
                 </span>
                 Remember password
               </button>
-              <button type="button" onClick={() => setError("Please contact customer service to reset your password")} className="text-[12px] text-[#A0703F] font-semibold">
+              <button type="button" onClick={() => setError("Please contact customer service to reset your password")} className="text-[13px] text-[#b1835a]">
                 Forgot password?
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => setAgree((a) => !a)} className="flex items-center gap-2 text-[12px] text-[#4A5060]">
-              <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${agree ? "border-[#B1835A] bg-[#B1835A]" : "border-[#D8CBBE]"}`}>
-                {agree && <Check className="w-3 h-3 text-[#FFFFFF]" strokeWidth={4} />}
+            <button type="button" onClick={() => setAgree((a) => !a)} className="mt-[26px] flex items-center gap-[10px] text-[12.5px] text-[#768096]">
+              <span className={`w-[20px] h-[20px] rounded-full flex items-center justify-center ${agree ? "bg-[#b1835a]" : "border border-[#c4c8d3]"}`}>
+                {agree && <Check className="w-3 h-3 text-white" strokeWidth={4} />}
               </span>
-              I have read and agree <span className="text-[#A0703F] font-semibold">【Privacy Agreement】</span>
+              I have read and agree <span className="text-[#e8564d]">【Privacy Agreement】</span>
             </button>
           )}
 
           {error && (
-            <div className="px-3 py-2 rounded-lg bg-[#D23838]/15 border border-[#D23838]/40 text-[12px] text-[#FF8A80] font-semibold">{error}</div>
+            <div className="mt-4 px-3 py-2 rounded-[8px] bg-[#e8564d]/10 text-[12px] text-[#d23838]">{error}</div>
           )}
 
-          <div className="space-y-3 pt-1">
+          <div className="mt-[34px] flex flex-col items-center gap-[19px]">
             <button
               onClick={submit}
-              className="w-full h-12 rounded-full text-[16px] font-black text-[#FFFFFF] shadow-[0_6px_18px_rgba(177,131,90,0.35)] active:scale-[0.98] transition"
-              style={{ background: "linear-gradient(90deg,#B1835A,#D9AD82)" }}
+              className="w-[77%] h-[43px] rounded-full text-[19px] font-bold tracking-[0.2em] active:opacity-80 transition-opacity"
+              style={ready ? { background: "linear-gradient(90deg,#d9ad82,#b1835a)", color: "#fff" } : { background: "#ccd0de", color: "#7a8296" }}
             >
               {isLogin ? "Log in" : "Register"}
             </button>
             <button
               onClick={() => switchMode(isLogin ? "register" : "login")}
-              className="w-full h-12 rounded-full text-[15px] font-bold text-[#A0703F] border border-[#B1835A] active:scale-[0.98] transition"
+              className="w-[77%] h-[43px] rounded-full border border-[#b1835a] text-[#b1835a] active:opacity-80 transition"
             >
-              {isLogin ? "Register" : <>I have an account <span className="text-[#1E2637] ml-1">Log in</span></>}
-            </button>
-          </div>
-
-          <div className="pt-4 flex items-center justify-center gap-10 text-[12px] text-[#768096]">
-            <button type="button" onClick={() => setError("Please contact customer service to reset your password")} className="flex flex-col items-center gap-1">
-              <Lock className="w-6 h-6 text-[#A0703F]" />Forgot password
-            </button>
-            <button type="button" onClick={() => setError("Customer service: available 24/7 inside the app after login")} className="flex flex-col items-center gap-1">
-              <Headphones className="w-6 h-6 text-[#A0703F]" />Customer Service
+              {isLogin ? <span className="text-[19px] font-bold tracking-[0.2em]">Register</span> : <><span className="text-[13px] tracking-[0.2em] text-[#768096]">I have an account</span> <span className="ml-2 text-[17px] font-bold tracking-[0.15em]">Login</span></>}
             </button>
           </div>
         </div>
+
+        {/* Floating customer service */}
+        <button
+          type="button"
+          onClick={() => setError("Customer service: available 24/7 inside the app after login")}
+          className="fixed z-20 bottom-[120px] w-[60px] h-[60px] rounded-full flex items-center justify-center shadow-[0_4px_12px_rgba(177,131,90,.35)]"
+          style={{ right: "max(14px, calc(50vw - 186px))", background: "radial-gradient(circle at 35% 30%,#f2d5b2,#d9ad82 55%,#c4935f)" }}
+          aria-label="Customer service"
+        >
+          <span className="w-[42px] h-[42px] rounded-full bg-white/95 flex items-center justify-center"><Headphones className="w-6 h-6 text-[#b1835a]" strokeWidth={2.2} /></span>
+        </button>
       </div>
     </div>
   );
@@ -4986,19 +5006,21 @@ export function WinzoApp() {
             <NavIcon kind="promo" active={activeTab === "promo"} />
             <span className="text-[11px] font-medium">Promotion</span>
           </button>
-          {/* Center Home: rounded pill with game controller, like PakVIP */}
+          {/* Center Home: light-gold pill with a dark controller, like 92coco */}
           <button
             onClick={() => {
               setActiveTab("home");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             aria-label="Home"
-            className={`w-[76px] h-12 rounded-full flex items-center justify-center active:scale-95 transition-transform ${
-              activeTab === "home" ? "shadow-[0_0_18px_rgba(177,131,90,0.55)]" : ""
-            }`}
-            style={{ background: "linear-gradient(180deg,#E3BC93 0%,#B1835A 100%)" }}
+            className="w-16 flex items-center justify-center active:scale-95 transition-transform"
           >
-            <NavHomeIcon />
+            <span
+              className="w-[64px] h-[41px] rounded-full flex items-center justify-center"
+              style={{ background: activeTab === "home" ? "linear-gradient(90deg,#d9b38c 0%,#f2d5b2 100%)" : "linear-gradient(90deg,#e6cbb0 0%,#f6e6d3 100%)", boxShadow: activeTab === "home" ? "0 2px 8px rgba(177,131,90,.35)" : undefined }}
+            >
+              <NavHomeIcon />
+            </span>
           </button>
           <button
             onClick={() => setActiveTab("wallet")}
