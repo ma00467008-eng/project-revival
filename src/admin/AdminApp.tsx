@@ -370,6 +370,40 @@ async function withPin(label: string, fn: (pin: string) => void) {
   if (await requireActionPin(label)) fn(lastPin);
 }
 
+// ================================================================== //
+// PERMANENT ACCOUNT DELETE – removes the player and all their records //
+// from the database. Staff/admin accounts can never be deleted here.  //
+// ================================================================== //
+const DELETE_ERRORS: Record<string, string> = {
+  NOTHING_TO_DELETE: "None of these accounts can be deleted (staff accounts are protected).",
+  PIN_REQUIRED: "Enter the PIN.",
+  WRONG_PIN: "Wrong PIN.",
+  PIN_LOCKED: "Too many wrong PINs. Try again in 10 minutes.",
+  PIN_NOT_SET: "Security PIN is not set up on the server yet.",
+  SERVER_NOT_READY: "Run the delete-accounts SQL in your database first.",
+};
+/** Asks for confirmation + PIN, then deletes the accounts forever. Resolves to the deleted phones. */
+async function deleteAccountsForever(phones: string[]): Promise<string[]> {
+  if (!phones.length) return [];
+  const what = phones.length === 1 ? `account ${phones[0]}` : `${phones.length} accounts`;
+  if (!window.confirm(`Permanently delete ${what}?\n\nBalance, bets, deposits, withdrawals and all statistics will be erased from the database. This cannot be undone.`)) return [];
+  if (!(await requireActionPin(`Delete ${what} permanently`))) return [];
+  const r = await SW.rpc("admin_delete_players", { p_token: SW.getAdminToken(), p_pin: lastPin, p_phones: phones });
+  if (!r.ok) {
+    alert(DELETE_ERRORS[r.error as string] || r.message || "Could not delete");
+    return [];
+  }
+  const gone: string[] = ((r as any).phones as string[]) || phones;
+  try {
+    const stored = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
+    gone.forEach((ph) => delete stored[ph]);
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(stored));
+  } catch { /* ignore */ }
+  alert(`${gone.length} account${gone.length === 1 ? "" : "s"} deleted permanently.`);
+  SW.adminRefreshNow();
+  return gone;
+}
+
 function ActionPinHost() {
   const [req, setReq] = useState<PinRequest | null>(null);
   const [pin, setPin] = useState("");
@@ -927,6 +961,7 @@ export default function AdminApp() {
             <UsersView
               users={users}
               onSelectUser={(u) => setSelectedUser(u)}
+              onDeleted={(gone) => setUsers((prev) => prev.filter((u) => !gone.includes(u.phone)))}
             />
           )}
 
@@ -999,6 +1034,12 @@ export default function AdminApp() {
         <UserDetailModal
           user={selectedUser}
           onClose={() => setSelectedUser(null)}
+          onDelete={async () => {
+            const gone = await deleteAccountsForever([selectedUser.phone]);
+            if (!gone.length) return;
+            setUsers((prev) => prev.filter((u) => !gone.includes(u.phone)));
+            setSelectedUser(null);
+          }}
           onSave={async (updatedUser) => {
             const r = await SW.adminUpdatePlayer(updatedUser.phone, {
               suspended: !!updatedUser.isSuspended,
@@ -1512,11 +1553,16 @@ function AgentManageModal({ agent, day, onClose, onChanged }: { agent: SW.AdminA
 function UsersView({
   users,
   onSelectUser,
+  onDeleted,
 }: {
   users: UserAccount[];
   onSelectUser: (u: UserAccount) => void;
+  onDeleted: (phones: string[]) => void;
 }) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const isProtected = (u: UserAccount) => !!u.isStaff || u.phone === ADMIN_PHONE;
 
   const filtered = users.filter(
     (u) =>
@@ -1524,6 +1570,28 @@ function UsersView({
       u.uid.includes(searchTerm) ||
       (u.notes && u.notes.toLowerCase().includes(searchTerm.toLowerCase()))
   );
+  const pickable = filtered.filter((u) => !isProtected(u));
+  // only count picks that still exist in the list
+  const pickedNow = users.filter((u) => picked.has(u.phone) && !isProtected(u)).map((u) => u.phone);
+  const allPicked = pickable.length > 0 && pickable.every((u) => picked.has(u.phone));
+  const toggle = (phone: string) => setPicked((prev) => {
+    const n = new Set(prev);
+    if (n.has(phone)) n.delete(phone); else n.add(phone);
+    return n;
+  });
+  const toggleAll = () => setPicked((prev) => {
+    const n = new Set(prev);
+    if (allPicked) pickable.forEach((u) => n.delete(u.phone)); else pickable.forEach((u) => n.add(u.phone));
+    return n;
+  });
+  const deleteSelected = async () => {
+    setBusy(true);
+    const gone = await deleteAccountsForever(pickedNow);
+    setBusy(false);
+    if (!gone.length) return;
+    setPicked((prev) => { const n = new Set(prev); gone.forEach((g) => n.delete(g)); return n; });
+    onDeleted(gone);
+  };
 
   return (
     <div className="admin-panel p-5 space-y-4">
@@ -1544,10 +1612,33 @@ function UsersView({
         </div>
       </div>
 
+      {/* Bulk permanent delete */}
+      <div className="flex items-center justify-between flex-wrap gap-2 rounded-xl border border-[#263047] bg-[#0d1424] px-3 py-2">
+        <label className="flex items-center gap-2 text-xs text-[#8290aa] cursor-pointer select-none">
+          <input type="checkbox" checked={allPicked} onChange={toggleAll} disabled={!pickable.length} className="w-4 h-4 accent-[#ef4444]" />
+          Select all {pickable.length ? `(${pickable.length})` : ""}
+        </label>
+        <div className="flex items-center gap-2">
+          {pickedNow.length > 0 && (
+            <button onClick={() => setPicked(new Set())} className="text-[11px] text-[#8290aa] hover:text-white">Clear</button>
+          )}
+          <Button
+            onClick={deleteSelected}
+            disabled={!pickedNow.length || busy}
+            size="sm"
+            className="bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white text-[11px] h-7 px-3 rounded-lg flex items-center gap-1.5"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            {busy ? "Deleting..." : `Delete permanently${pickedNow.length ? ` (${pickedNow.length})` : ""}`}
+          </Button>
+        </div>
+      </div>
+
       <div className="table-scroll overflow-x-auto">
         <table className="w-full text-left text-xs text-[#edf1fa]">
           <thead>
             <tr className="border-b border-[#263047] text-[#8290aa]">
+              <th className="py-2.5 pl-3 pr-0 w-6" />
               <th className="py-2.5 px-3">UID & Phone</th>
               <th className="py-2.5 px-3">Balance</th>
               <th className="py-2.5 px-3">Total Deposit</th>
@@ -1559,7 +1650,17 @@ function UsersView({
           </thead>
           <tbody>
             {filtered.map((u) => (
-              <tr key={u.phone} className="border-b border-[#1c263d] hover:bg-white/[0.02]">
+              <tr key={u.phone} className={`border-b border-[#1c263d] hover:bg-white/[0.02] ${picked.has(u.phone) ? "bg-red-500/[0.06]" : ""}`}>
+                <td className="py-3 pl-3 pr-0">
+                  <input
+                    type="checkbox"
+                    checked={picked.has(u.phone)}
+                    onChange={() => toggle(u.phone)}
+                    disabled={isProtected(u)}
+                    title={isProtected(u) ? "Staff accounts can't be deleted" : "Select"}
+                    className="w-4 h-4 accent-[#ef4444] disabled:opacity-30"
+                  />
+                </td>
                 <td className="py-3 px-3">
                   <div className="font-mono font-bold text-white flex items-center gap-1.5">
                     {u.phone}
@@ -1623,10 +1724,12 @@ function UserDetailModal({
   user,
   onClose,
   onSave,
+  onDelete,
 }: {
   user: UserAccount;
   onClose: () => void;
   onSave: (u: UserAccount) => void;
+  onDelete: () => void;
 }) {
   const [currentUser, setCurrentUser] = useState<UserAccount>({ ...user });
   const [adjustAmount, setAdjustAmount] = useState<string>("");
@@ -1801,6 +1904,14 @@ function UserDetailModal({
         </div>
 
         <div className="p-4 border-t border-[#263047] bg-[#0d1424] flex items-center justify-end gap-3 sticky bottom-0">
+          {!(currentUser.isStaff || currentUser.phone === ADMIN_PHONE) && (
+            <Button
+              onClick={onDelete}
+              className="mr-auto bg-red-600/15 hover:bg-red-600 border border-red-500/40 text-red-400 hover:text-white font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Delete account permanently
+            </Button>
+          )}
           <Button onClick={onClose} variant="ghost" className="text-xs text-[#8290aa] hover:text-white">
             Cancel
           </Button>
