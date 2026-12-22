@@ -3738,6 +3738,31 @@ export function WinzoApp() {
       if (r?.ok) setExtraBal({ salary: Number(r.salary_balance) || 0, advance: Number(r.advance_balance) || 0 });
     });
   };
+  // Salary / advance are only shown to people who have received them at least once.
+  // Once seen, we remember it for that account so the card stays after a full withdrawal.
+  const [extraSeen, setExtraSeen] = useState<{ salary: boolean; advance: boolean }>({ salary: false, advance: false });
+  const extraSeenKey = user?.phone ? `92f_extra_seen_${user.phone}` : "";
+  useEffect(() => {
+    if (!extraSeenKey) { setExtraSeen({ salary: false, advance: false }); return; }
+    try {
+      const v = JSON.parse(localStorage.getItem(extraSeenKey) || "{}");
+      setExtraSeen({ salary: !!v.salary, advance: !!v.advance });
+    } catch { setExtraSeen({ salary: false, advance: false }); }
+  }, [extraSeenKey]);
+  useEffect(() => {
+    if (!extraSeenKey) return;
+    const salary = extraSeen.salary || extraBal.salary > 0 || (agent?.salary_balance ?? 0) > 0 || (agent?.salaries.length ?? 0) > 0;
+    const advance = extraSeen.advance || extraBal.advance > 0;
+    if (salary !== extraSeen.salary || advance !== extraSeen.advance) {
+      setExtraSeen({ salary, advance });
+      try { localStorage.setItem(extraSeenKey, JSON.stringify({ salary, advance })); } catch { /* ignore */ }
+    }
+  }, [extraSeenKey, extraBal.salary, extraBal.advance, agent?.salary_balance, agent?.salaries.length]);
+  // load agent info once after login so salary history is known on Account / Wallet too
+  useEffect(() => {
+    if (!user || !SW.getToken()) return;
+    SW.agentMe().then((a) => { if (a) setAgent(a); });
+  }, [user?.phone]);
   useEffect(() => {
     if (!user) { setExtraBal({ salary: 0, advance: 0 }); return; }
     if (activeTab !== "account" && activeTab !== "wallet" && activeTab !== "earn") return;
@@ -4735,6 +4760,8 @@ export function WinzoApp() {
               history={ag?.history ?? []}
               salaryBalance={Math.max(ag?.salary_balance ?? 0, extraBal.salary)}
               advanceBalance={extraBal.advance}
+              showSalary={extraSeen.salary}
+              showAdvance={extraSeen.advance}
               headAgent={ag?.rank === "head"}
               onSalaryWithdraw={openSalaryWithdraw}
             />
@@ -4851,6 +4878,8 @@ export function WinzoApp() {
               thirdParty={0}
               salaryBalance={extraBal.salary}
               advanceBalance={extraBal.advance}
+              showSalary={extraSeen.salary}
+              showAdvance={extraSeen.advance}
               onSalaryWithdraw={() => { setActiveTab("earn"); openSalaryWithdraw(); }}
               totalDeposit={walletTotals.deposit}
               totalWithdraw={walletTotals.withdraw}
@@ -4878,6 +4907,8 @@ export function WinzoApp() {
               balance={user?.balance ?? 0}
               salaryBalance={extraBal.salary}
               advanceBalance={extraBal.advance}
+              showSalary={extraSeen.salary}
+              showAdvance={extraSeen.advance}
               avatar={<img src={(AVATARS[profile.avatar] ?? AVATARS[0])?.img} alt="Avatar" className="w-full h-full object-cover" draggable={false} />}
               avatarBg={(AVATARS[profile.avatar] ?? AVATARS[0])?.bg}
               language={language}
