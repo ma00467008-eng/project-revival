@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { BookOpen, X, Check, ChevronLeft, ChevronRight, ChevronDown, ExternalLink } from "lucide-react";
 import { LotteryFrame, LotteryHeader, LotteryTop, ModeTabs, GOLD, MyHistoryRow, stampTime } from "./lottery/LotteryKit";
 
@@ -174,8 +174,46 @@ function ballBg(n: number) {
   return `linear-gradient(135deg, ${BALL_HEX[c[0]!]![1]} 50%, ${BALL_HEX[c[1]!]![1]} 50%)`;
 }
 
+// Same number ball artwork as WinGo
+const BALL_TONE: Record<string, { r1: string; r2: string; r3: string; tint: string; num: string }> = {
+  green: { r1: "#7BE8AE", r2: "#22BE69", r3: "#0C8A44", tint: "#C4F1D7", num: "#1AA85A" },
+  red: { r1: "#FFA5A5", r2: "#F44E52", r3: "#C9262C", tint: "#FBD3D4", num: "#EC3F46" },
+  violet: { r1: "#E6BBFF", r2: "#B861F7", r3: "#8B2FD3", tint: "#EEDAFF", num: "#A646F2" },
+};
+// 3D lottery ball: coloured rim with light notches, white centre, coloured number (0 and 5 split with violet)
+function WinGoBall({ n, size = 28 }: { n: number; size?: number }) {
+  const id = "twb" + useId().replace(/[^a-zA-Z0-9]/g, "");
+  const cols = colorsOf(n);
+  const A = BALL_TONE[cols[0]!]!;
+  const B = BALL_TONE[(cols[1] || cols[0])!]!;
+  const half = `url(#${id}c)`;
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" className="shrink-0" style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.14))" }}>
+      <defs>
+        <linearGradient id={`${id}a`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={A.r1} /><stop offset=".5" stopColor={A.r2} /><stop offset="1" stopColor={A.r3} /></linearGradient>
+        <linearGradient id={`${id}b`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={B.r1} /><stop offset=".5" stopColor={B.r2} /><stop offset="1" stopColor={B.r3} /></linearGradient>
+        <linearGradient id={`${id}x`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#fff" /><stop offset="1" stopColor={A.tint} /></linearGradient>
+        <linearGradient id={`${id}y`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#fff" /><stop offset="1" stopColor={B.tint} /></linearGradient>
+        <linearGradient id={`${id}n`} x1="0" y1="0" x2="1" y2="1"><stop offset=".5" stopColor={A.num} /><stop offset=".5" stopColor={B.num} /></linearGradient>
+        <clipPath id={`${id}c`}><polygon points="0,0 100,0 0,100" /></clipPath>
+      </defs>
+      <circle cx="50" cy="50" r="48" fill={`url(#${id}b)`} />
+      <circle cx="50" cy="50" r="48" fill={`url(#${id}a)`} clipPath={half} />
+      {[[50, 5, 12, 5], [50, 95, 12, 5], [5, 50, 5, 12], [95, 50, 5, 12]].map(([x, y, rx, ry], i) => (
+        <ellipse key={i} cx={x} cy={y} rx={rx} ry={ry} fill="#fff" opacity=".6" />
+      ))}
+      <circle cx="50" cy="50" r="37" fill={`url(#${id}y)`} />
+      <circle cx="50" cy="50" r="37" fill={`url(#${id}x)`} clipPath={half} />
+      <circle cx="50" cy="50" r="37" fill="none" stroke="rgba(0,0,0,.10)" strokeWidth="2" />
+      <ellipse cx="34" cy="20" rx="14" ry="5" fill="#fff" opacity=".55" transform="rotate(-30 34 20)" />
+      <text x="50" y="54" textAnchor="middle" dominantBaseline="central" fontSize="46" fontWeight="800" fill={`url(#${id}n)`} fontFamily="Arial, sans-serif">{n}</text>
+    </svg>
+  );
+}
+
 // Ball SVG component (55px diameter on bet board)
 function Ball({ n, size = 55, plain = false }: { n: number; size?: number; plain?: boolean }) {
+  if (!plain) return <WinGoBall n={n} size={size} />;
   const cols = colorsOf(n);
   const a = BALL_HEX[cols[0]!]![1];
   const b = BALL_HEX[(cols[1] || cols[0])!]![1];
@@ -730,16 +768,11 @@ export default function TrxWinGoGame({
             </button>
           </div>
 
-          {/* 10 Number Balls (0-9) (Exact PakVIP betNum: 2 rows of 5 balls, 55px diameter) */}
-          <div className="mt-3 rounded-xl p-2.5 grid grid-cols-5 gap-2.5 place-items-center border"
-            style={{ backgroundColor: C.card3, borderColor: C.border }}>
+          {/* 10 Number Balls (0-9): same layout as WinGo (2 rows of 5, 55px balls) */}
+          <div className="my-[13px] h-[130px] rounded-[10px] flex flex-wrap justify-between" style={{ backgroundColor: "#F7F8FF", padding: "6.5px 10px" }}>
             {Array.from({ length: 10 }, (_, n) => (
-              <button
-                key={n}
-                onClick={() => openSheet(String(n) as Select)}
-                className="active:scale-90 transition p-0.5 rounded-full"
-              >
-                <Ball n={n} size={54} />
+              <button key={n} onClick={() => openSheet(String(n) as Select)} className="w-[55px] h-1/2 flex items-center justify-center active:scale-90 transition">
+                <Ball n={n} size={55} />
               </button>
             ))}
           </div>
