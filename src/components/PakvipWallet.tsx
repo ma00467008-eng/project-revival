@@ -342,6 +342,19 @@ export type EarnMainProps = {
   live?: { direct: AgentSide; team: AgentSide; team_bet: number; commission: number; rate: number } | null | undefined;
 };
 
+// The server's "team" numbers include the user's own direct invitees (level 1).
+// Team subordinates must show only level 2 and below (people invited by your invitees),
+// so the direct numbers are taken out here.
+function teamOnly(team: AgentSide, direct: AgentSide): AgentSide {
+  const sub = (a: number, b: number) => Math.max(0, Math.round(((a || 0) - (b || 0)) * 100) / 100);
+  return {
+    register: sub(team.register, direct.register),
+    depositors: sub(team.depositors, direct.depositors),
+    deposit: sub(team.deposit, direct.deposit),
+    first: sub(team.first, direct.first),
+  };
+}
+
 export function EarnMain(p: EarnMainProps) {
   const touchX = useRef<number | null>(null);
   const [view, setView] = useState<"today" | "yesterday">("today");
@@ -412,7 +425,7 @@ export function EarnMain(p: EarnMainProps) {
         </div>
         <div className="ag-info">
           {side("Direct subordinates", "team_partner", showToday && p.live ? p.live.direct : p.direct)}
-          {side("Team subordinates", "team_port", showToday && p.live ? p.live.team : p.team)}
+          {side("Team subordinates", "team_port", teamOnly(showToday && p.live ? p.live.team : p.team, showToday && p.live ? p.live.direct : p.direct))}
         </div>
       </div>
       {p.live && (
