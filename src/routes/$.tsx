@@ -3896,6 +3896,28 @@ export function WinzoApp() {
       });
     }, 10000);
   }, [activeTab, user?.phone]);
+  // Deposit number, deposit amount and first-deposit count per level, read from the
+  // per-level subordinate data so Direct shows only level 1 and Team only level 2+.
+  type LvDep = { depositors: number; deposit: number; first: number };
+  const [lvDep, setLvDep] = useState<Record<string, { d1: LvDep; all: LvDep }>>({});
+  useEffect(() => {
+    if (activeTab !== "earn" || !user) return;
+    const pk = (offset: number) => {
+      const d = new Date(Date.now() + 5 * 3600 * 1000 - offset * 86400 * 1000);
+      return d.toISOString().slice(0, 10);
+    };
+    const pick = (r: SW.SubordinateData | string): LvDep | null =>
+      typeof r === "string" ? null : { depositors: r.summary.depositors, deposit: r.summary.deposit, first: r.summary.first_count };
+    return SW.poll(() => {
+      [pk(0), pk(1)].forEach((day) => {
+        Promise.all([SW.agentSubordinates(day, 1, ""), SW.agentSubordinates(day, 0, "")]).then(([a, b]) => {
+          const d1 = pick(a), all = pick(b);
+          if (!d1 || !all) return;
+          setLvDep((m) => ({ ...m, [day]: { d1, all } }));
+        });
+      });
+    }, 15000);
+  }, [activeTab, user?.phone]);
   // Agent stats for the Earn section: yesterday's numbers (closed every night at 12 AM),
   // commission totals and the salary wallet
   const [agent, setAgent] = useState<SW.AgentMe | null>(null);
@@ -4892,7 +4914,20 @@ export function WinzoApp() {
             triggerToast(msg);
           };
           const ag = agent;
-          const ys = ag?.yesterday ?? SW.emptyAgentStats;
+          const ys0 = ag?.yesterday ?? SW.emptyAgentStats;
+          // put the per-level deposit figures in; Earn then takes Direct out of the team total
+          const fixLv = <T extends { direct: SW.AgentSide; team: SW.AgentSide }>(x: T, day: string): T => {
+            const lv = lvDep[day];
+            if (!lv) return x;
+            return {
+              ...x,
+              direct: { ...x.direct, depositors: lv.d1.depositors, deposit: lv.d1.deposit, first: lv.d1.first },
+              team: { ...x.team, depositors: Math.max(lv.all.depositors, lv.d1.depositors), deposit: Math.max(lv.all.deposit, lv.d1.deposit), first: Math.max(lv.all.first, lv.d1.first) },
+            };
+          };
+          const pkDayOf = (offset: number) => new Date(Date.now() + 5 * 3600 * 1000 - offset * 86400 * 1000).toISOString().slice(0, 10);
+          const ys = fixLv(ys0, ag?.day || pkDayOf(1));
+          const liveFixed = agentLive ? fixLv(agentLive, agentLive.day || pkDayOf(0)) : agentLive;
           const rs = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
           const subStatsFor = (x: SW.AgentSide) => [
             { label: "Number of register", value: String(x.register), color: "#1E2637" },
@@ -4929,7 +4964,7 @@ export function WinzoApp() {
               onCopyCode={() => copy(inviteCode, "Invitation code copied!")}
               onPartner={() => setPartnerOpen(true)}
               onSubordinate={() => setSubOpen(true)}
-              live={agentLive}
+              live={liveFixed}
               onAgentService={() => setShowSupportModal(true)}
               open={earnOpen}
               setOpen={setEarnOpen}
