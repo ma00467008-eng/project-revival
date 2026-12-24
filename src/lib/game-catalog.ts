@@ -376,6 +376,56 @@ export function writeGameOverrides(next: Record<string, GameOverride>) {
   window.dispatchEvent(new Event("winzo-games-config"));
 }
 
+// ---------- live sync with the server ----------
+// The admin Games section saves straight to public.site_settings, so maintenance,
+// hide, name and photo changes reach every player without pressing Publish.
+const PUBLISHED_SNAPSHOT_KEY = "winzo_admin_published_snapshot";
+const ADMIN_PIN = "19102010";
+
+/** Reads the live game settings from the server and updates this device. Returns them, or null when offline. */
+export async function fetchGameOverrides(): Promise<Record<string, GameOverride> | null> {
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data, error } = await (supabase as any).from("site_settings").select("value").eq("key", GAMES_CONFIG_KEY).maybeSingle();
+    if (error) return null;
+    const raw = data?.value;
+    const next = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, GameOverride>) : {};
+    if (JSON.stringify(next) !== JSON.stringify(readGameOverrides())) writeGameOverrides(next);
+    return next;
+  } catch {
+    return null;
+  }
+}
+
+/** Admin: saves game settings for every player at once. Returns an error message or null. */
+export async function saveGameOverridesLive(next: Record<string, GameOverride>): Promise<string | null> {
+  writeGameOverrides(next);
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { error } = await (supabase as any).rpc("update_site_setting", { p_key: GAMES_CONFIG_KEY, p_value: next, p_pin: ADMIN_PIN });
+    if (error) return error.message || "Could not save to the server";
+    // mark as published so the admin Publish button doesn't ask for it again
+    try {
+      const snap = JSON.parse(localStorage.getItem(PUBLISHED_SNAPSHOT_KEY) || "{}") || {};
+      snap[GAMES_CONFIG_KEY] = JSON.stringify(next);
+      localStorage.setItem(PUBLISHED_SNAPSHOT_KEY, JSON.stringify(snap));
+      window.dispatchEvent(new Event("winzo-admin-dirty"));
+    } catch {}
+    return null;
+  } catch {
+    return "Network error. Check the internet and try again.";
+  }
+}
+
+/** Player site: keeps game settings fresh (on start, every `ms`, and when the tab is shown again). */
+export function watchGameOverrides(ms = 15000): () => void {
+  fetchGameOverrides();
+  const t = setInterval(fetchGameOverrides, ms);
+  const onShow = () => { if (document.visibilityState === "visible") fetchGameOverrides(); };
+  document.addEventListener("visibilitychange", onShow);
+  return () => { clearInterval(t); document.removeEventListener("visibilitychange", onShow); };
+}
+
 export function applyGameOverride(g: GameItem, ov?: GameOverride): GameItem {
   if (!ov) return g;
   return { ...g, title: ov.title?.trim() || g.title, img: ov.img?.trim() || g.img, isMaintenance: !!ov.isMaintenance };
