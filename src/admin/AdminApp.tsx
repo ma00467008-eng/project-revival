@@ -69,6 +69,7 @@ import LiveSupportView, { useLiveSupportBadge } from "./LiveSupportView";
 import GamesManager from "./GamesManager";
 import AgencySettings, { AGENCY_KEYS } from "@/components/AgencySettings";
 import VipSettings from "@/admin/VipSettings";
+import { PaymentMaintenanceSettings } from "@/components/PaymentMaintenance";
 import { VIP_CONFIG_KEY } from "@/lib/server-wallet";
 import {
   type BonusConfig,
@@ -3697,13 +3698,7 @@ function SettingsView() {
     <div className="admin-panel p-5 space-y-4">
       <h3 className="text-base font-bold text-white">System Settings & Platform Switches</h3>
       <div className="space-y-3">
-        <div className="flex items-center justify-between p-3.5 bg-[#17223b] rounded-xl border border-[#263047]">
-          <div>
-            <div className="text-sm font-semibold text-white">Site Maintenance Mode</div>
-            <div className="text-xs text-[#8290aa]">Show maintenance notice page to players</div>
-          </div>
-          <Switch />
-        </div>
+        <PaymentMaintenanceSettings />
 
         <div className="flex items-center justify-between p-3.5 bg-[#17223b] rounded-xl border border-[#263047]">
           <div>
