@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "site.app_92flash11.twa",
-        "sha256_cert_fingerprints": ["D4:52:AC:F1:3A:F1:0E:58:98:A6:E5:91:CE:EF:18:B1:3B:60:23:86:25:AB:BD:63:F5:00:F3:FC:7D:D3:FC:14"]
+        "package_name": "site.starclub21.twa",
+        "sha256_cert_fingerprints": ["28:6F:75:5C:55:A9:FD:1A:3E:34:CE:B3:BA:C6:A3:E5:09:2A:34:51:8E:0B:35:6C:06:1C:20:FC:D8:2A:23:DA"]
       }
     }]
