@@ -20,7 +20,7 @@ import SuperAceGame from "@/components/SuperAceGame";
 import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
 import { DownloadAppBar, useRegisterAppWorker } from "@/components/DownloadApp";
 import { MaintenancePage, usePaymentMaint } from "@/components/PaymentMaintenance";
-import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
+import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, fetchGameOverrides, watchGameOverrides, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
 import AccountMain from "@/components/AccountMain";
@@ -3809,7 +3809,9 @@ export function WinzoApp() {
     const onStorage = (e: StorageEvent) => { if (!e.key || e.key === GAMES_CONFIG_KEY) load(); };
     window.addEventListener("storage", onStorage);
     window.addEventListener("winzo-games-config", load);
-    return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("winzo-games-config", load); };
+    // live: maintenance / hide set in the admin panel reaches players within ~15s
+    const stopWatch = watchGameOverrides(15000);
+    return () => { stopWatch(); window.removeEventListener("storage", onStorage); window.removeEventListener("winzo-games-config", load); };
   }, []);
   const view = (list: GameItem[]) => visibleGames(list, gameOverrides);
 
@@ -3821,6 +3823,14 @@ export function WinzoApp() {
     if (!g) { _setActiveGame(null); return; }
     if (!user) { askLogin(); return; }
     if (gameOverrides[g.id]?.isMaintenance) { triggerToast("This game is under maintenance"); return; }
+    // double-check the live setting so a game put under maintenance a moment ago can't be opened
+    fetchGameOverrides().then((live) => {
+      if (live?.[g.id]?.isMaintenance || live?.[g.id]?.isHidden) { triggerToast("This game is under maintenance"); return; }
+      openGameChecked(g);
+    });
+  };
+  const openGameChecked = (g: GameItem) => {
+    if (!user) { askLogin(); return; }
     if ((srvMe?.deposit_count ?? 0) === 0) {
       // the first deposit may have been approved since login: check the server once before blocking
       SW.refreshMe().then((r) => {
