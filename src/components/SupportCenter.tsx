@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Home, Headphones, Image as ImageIcon, Send, X, Lock, Upload, MessageCircle, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Home, Headphones, Image as ImageIcon, Send, X, Lock, Upload, Search, FileText, Video, Loader2, CheckCircle2 } from "lucide-react";
+import * as SW from "@/lib/server-wallet";
 import {
-  createTicket, getUserTickets, getChat, sendChat, markChatRead, useSupportData, imageToDataUrl,
-  hasOpenDepositTicket, TICKET_LABEL, STATUS_COLOR, type SupportTicket, type TicketStatus,
+  submitWorkOrder, myWorkOrders, myChat, myChatUnread, sendMyChat, uploadSupportFile, compressImage, imageToDataUrl, extOf,
+  usePolled, supportError, fmtTime, CATEGORY_LABEL, STATUS_COLOR, MAX_UPLOAD_MB,
+  type PlayerTicket, type TicketStatus, type TicketCategory,
 } from "@/lib/support-store";
 
 // ------------------------------------------------------------------ //
 // SELF SERVICE CENTER (Account > Customer Service)                   //
+// Work orders and live chat are saved on the server.                 //
 // ------------------------------------------------------------------ //
 
-type DepositRow = { orderNo: string; amount: number; method: string; time: string; status: string; reason?: string };
-type WithdrawRow = { orderNo: string; amount: number; method: string; account: string; time: string; status: string; reason?: string };
+export type SupportDeposit = { orderNo: string; amount: number; method: string; time: string; status: string };
+type WithdrawRow = { orderNo: string; amount: number; method: string; account: string; time: string; status: string };
+export type SupportStart = { s: "chat" } | { s: "voucher"; order: SupportDeposit };
 
 const C = { bg: "#F7F8FF", card: "#FFFFFF", text: "#1F2430", sub: "#7A8091", line: "#ECEEF5", red: "#FA5A5A" };
 const EMAIL_BIND_KEY = "winzo_email_bindings";
@@ -21,39 +25,16 @@ const readJSON = <T,>(key: string, fallback: T): T => {
 };
 const money = (n: number) => n.toLocaleString("en-PK");
 const maskEmail = (e: string) => { const [u = "", d = ""] = e.split("@"); return `${u.slice(0, 2)}${"*".repeat(Math.max(2, u.length - 2))}@${d}`; };
-const statusOf = (s: string): TicketStatus =>
-  s === "Completed" || s === "Approved" ? "Completed" : s === "Rejected" ? "Rejected" : s === "Processing" ? "Processing" : "Pending";
 
-function loadDeposits(phone: string): DepositRow[] {
-  const player = readJSON<any[]>("winzo_deposit_orders", []);
-  const admin = readJSON<any[]>("winzo_admin_deposits", []);
-  const byId = new Map(admin.map((a) => [a.id, a]));
-  const rows: DepositRow[] = player.map((o) => {
-    const a = byId.get(o.orderNo);
-    return { orderNo: o.orderNo, amount: o.amount, method: o.method, time: o.time, status: a?.status === "Pending" ? o.status : a?.status || o.status, reason: a?.rejectionReason };
-  });
-  // orders only the admin list knows about (e.g. made on another page)
-  for (const a of admin) {
-    if (a.userPhone === phone && !rows.some((r) => r.orderNo === a.id))
-      rows.push({ orderNo: a.id, amount: a.amount, method: a.method, time: a.createdAt, status: a.status, reason: a.rejectionReason });
-  }
-  return rows;
-}
-
-function loadWithdrawals(uid: string, phone: string): WithdrawRow[] {
-  const player = readJSON<any[]>(`winzo_withdraw_orders_${uid}`, []);
-  const admin = readJSON<any[]>("winzo_admin_withdrawals", []);
-  const byId = new Map(admin.map((a) => [a.id, a]));
-  const rows: WithdrawRow[] = player.map((o) => {
-    const a = byId.get(o.orderNo);
-    return { orderNo: o.orderNo, amount: o.amount, method: o.method, account: o.account, time: o.time, status: o.status, reason: a?.rejectionReason };
-  });
-  for (const a of admin) {
-    if (a.userPhone === phone && !rows.some((r) => r.orderNo === a.id))
-      rows.push({ orderNo: a.id, amount: a.amount, method: a.method, account: a.accountNumber, time: a.createdAt, status: a.status, reason: a.rejectionReason });
-  }
-  return rows;
-}
+// deposit: Pending = To be paid, Rejected = Failed. Only these two can get a voucher.
+const depLabel = (s: string) => (s === "Completed" ? "Success" : s === "Rejected" ? "Failed" : "To be paid");
+const depColor = (s: string) => (s === "Completed" ? STATUS_COLOR.Completed : s === "Rejected" ? STATUS_COLOR.Rejected : STATUS_COLOR.Pending);
+export const depositCanVoucher = (s: string) => s !== "Completed";
+// withdrawal: Pending = Processing, Approved = Completed (paid but not received)
+const wdLabel = (s: string) => (s === "Approved" || s === "Completed" ? "Completed" : s === "Rejected" ? "Rejected" : "Processing");
+const wdColor = (s: string) => (s === "Rejected" ? STATUS_COLOR.Rejected : s === "Approved" || s === "Completed" ? STATUS_COLOR.Completed : STATUS_COLOR.Processing);
+const wdCanReport = (s: string) => s !== "Rejected";
+const isOpen = (t: PlayerTicket) => t.status === "Pending" || t.status === "Processing";
 
 // ---------- shared UI ----------
 function Header({ title, onBack, home }: { title: string; onBack: () => void; home?: boolean }) {
@@ -75,9 +56,8 @@ function RedButton({ children, onClick, disabled }: { children: React.ReactNode;
   );
 }
 
-function Pill({ s }: { s: string }) {
-  const st = statusOf(s);
-  return <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold" style={{ color: STATUS_COLOR[st], background: `${STATUS_COLOR[st]}1A` }}>{s === "Approved" ? "Completed" : s}</span>;
+function Tag({ text, color }: { text: string; color: string }) {
+  return <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold" style={{ color, background: `${color}1A` }}>{text}</span>;
 }
 
 function Line({ k, v }: { k: string; v: React.ReactNode }) {
@@ -93,19 +73,89 @@ function Empty({ text = "No records" }: { text?: string }) {
   return <div className="py-16 text-center text-[13px]" style={{ color: C.sub }}><Search className="w-10 h-10 mx-auto mb-2 opacity-40" />{text}</div>;
 }
 
+function Loading() {
+  return <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 animate-spin" style={{ color: C.sub }} /></div>;
+}
+
+function Locked({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <label className="text-[13px]" style={{ color: C.text }}>{label}</label>
+      <div className="mt-1.5 h-11 rounded-lg px-3 flex items-center justify-between gap-2 text-[13px]" style={{ background: "#E9EAEE", color: C.sub }}>
+        <span className="truncate font-mono">{value}</span><Lock className="w-4 h-4 flex-shrink-0" />
+      </div>
+    </div>
+  );
+}
+
+type Uploaded = { url: string; name: string; preview?: string | undefined } | null;
+
+function UploadField({ label, hint, kind, value, onChange, onBusy, toast }: {
+  label: string; hint?: string; kind: "image" | "video" | "pdf"; value: Uploaded;
+  onChange: (v: Uploaded) => void; onBusy: (b: boolean) => void; toast: (m: string) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const accept = kind === "image" ? "image/*" : kind === "video" ? "video/*" : "application/pdf,.pdf";
+  const pick = async (f?: File) => {
+    if (!f) return;
+    if (ref.current) ref.current.value = "";
+    if (kind === "video" && !f.type.startsWith("video/")) return toast("Please choose a video");
+    if (kind === "pdf" && f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) return toast("Please choose a PDF file");
+    if (f.size > MAX_UPLOAD_MB * 1024 * 1024) return toast(`File is larger than ${MAX_UPLOAD_MB} MB. Please choose a shorter or smaller file.`);
+    setBusy(true); onBusy(true);
+    try {
+      if (kind === "image") {
+        const blob = await compressImage(f);
+        const url = await uploadSupportFile(blob, "jpg");
+        onChange({ url, name: f.name, preview: URL.createObjectURL(blob) });
+      } else {
+        const pdf = kind === "pdf" ? new Blob([f], { type: "application/pdf" }) : f;
+        const url = await uploadSupportFile(pdf, kind === "pdf" ? "pdf" : extOf(f));
+        onChange({ url, name: f.name, preview: kind === "video" ? URL.createObjectURL(f) : undefined });
+      }
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false); onBusy(false);
+    }
+  };
+  const Icon = kind === "image" ? Upload : kind === "video" ? Video : FileText;
+  return (
+    <div>
+      <label className="text-[14px]" style={{ color: C.text }}><span style={{ color: C.red }}>* </span>{label}</label>
+      {hint && <p className="text-[12px] mt-0.5" style={{ color: C.sub }}>{hint}</p>}
+      <input ref={ref} type="file" accept={accept} className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+      <button type="button" onClick={() => !busy && ref.current?.click()} className="mt-1.5 w-full min-h-[112px] rounded-lg border-2 border-dashed flex flex-col items-center justify-center overflow-hidden relative p-2" style={{ borderColor: value ? "#17B15E" : "#D5D9E5", background: C.card }}>
+        {busy ? (
+          <><Loader2 className="w-6 h-6 animate-spin" style={{ color: C.sub }} /><span className="text-[12px] mt-1" style={{ color: C.sub }}>Uploading...</span></>
+        ) : value ? (
+          kind === "image" && value.preview ? <img src={value.preview} alt="Uploaded screenshot" className="max-h-40 rounded" />
+          : kind === "video" && value.preview ? <video src={value.preview} className="max-h-40 rounded" muted playsInline />
+          : <span className="flex items-center gap-2 text-[13px]" style={{ color: C.text }}><CheckCircle2 className="w-5 h-5 text-[#17B15E]" />{value.name}</span>
+        ) : (
+          <><Icon className="w-7 h-7" style={{ color: C.sub }} /><span className="text-[12px] mt-1" style={{ color: C.sub }}>Tap to upload</span></>
+        )}
+        {value && !busy && <span className="absolute bottom-1 right-2 text-[11px]" style={{ color: C.sub }}>Tap to change</span>}
+      </button>
+    </div>
+  );
+}
+
 // ---------- main ----------
 type Screen =
   | { s: "home" }
   | { s: "deposit" }
-  | { s: "voucher"; order: DepositRow }
+  | { s: "voucher"; order: SupportDeposit }
   | { s: "withdraw" }
+  | { s: "wform"; order: WithdrawRow }
   | { s: "password" }
   | { s: "usdt" }
-  | { s: "chat" }
+  | { s: "chat"; category?: TicketCategory | undefined }
   | { s: "progress" };
 
 export function SupportCenter({
-  phone, uid, nickname, setPassword, toast, onClose,
+  phone, uid: _uid, nickname: _nickname, setPassword, toast, onClose, start,
 }: {
   phone: string;
   uid: string;
@@ -113,11 +163,12 @@ export function SupportCenter({
   setPassword: (phone: string, pw: string) => void;
   toast: (m: string) => void;
   onClose: () => void;
+  start?: SupportStart | null;
 }) {
-  const [stack, setStack] = useState<Screen[]>([{ s: "home" }]);
+  const [stack, setStack] = useState<Screen[]>(() => (start ? [{ s: "home" }, start as Screen] : [{ s: "home" }]));
   const screen: Screen = stack[stack.length - 1] ?? { s: "home" };
   const go = (sc: Screen) => setStack((st) => [...st, sc]);
-  const back = () => (stack.length > 1 ? setStack((st) => st.slice(0, -1)) : onClose());
+  const back = () => (stack.length > 1 && !(start && stack.length === 2) ? setStack((st) => st.slice(0, -1)) : onClose());
   const replace = (sc: Screen) => setStack((st) => [...st.slice(0, -1), sc]);
 
   useEffect(() => {
@@ -126,22 +177,20 @@ export function SupportCenter({
     return () => { document.body.style.overflow = prev; };
   }, []);
 
-  const chat = useSupportData(() => getChat(phone));
-  const unread = chat?.unreadUser || 0;
+  const [unread] = usePolled(myChatUnread, 5000);
 
   const titles: Record<Screen["s"], string> = {
-    home: "Self Service Center", deposit: "Deposit not received", voucher: "Submit deposit voucher", withdraw: "Withdrawal problem",
-    password: "Change login password", usdt: "Add USDT wallet address", chat: "Online service", progress: "Progress Query",
+    home: "Self Service Center", deposit: "Deposit not received", voucher: "Submit deposit voucher", withdraw: "Withdrawal not received",
+    wform: "Withdrawal not received", password: "Change login password", usdt: "Add USDT wallet address", chat: "Online service", progress: "Progress Query",
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-black/60">
+    <div className="fixed inset-0 z-[55] flex justify-center bg-black/60">
       <div className="relative w-full max-w-md h-full flex flex-col" style={{ background: C.bg }}>
         <Header title={titles[screen.s]} onBack={back} home={screen.s === "home"} />
 
         {screen.s === "home" && (
           <div className="flex-1 overflow-y-auto">
-            {/* Banner */}
             <div className="relative h-[140px] overflow-hidden" style={{ background: "linear-gradient(120deg,#EAF0FF 0%,#E9EAEE 55%,#E3ECFF 100%)" }}>
               <div className="absolute left-6 top-9">
                 <div className="text-[19px] font-black" style={{ color: C.text }}>Hi~, can i help you!</div>
@@ -156,17 +205,17 @@ export function SupportCenter({
             <div className="px-3 pt-4">
               <div className="text-[17px] mb-2" style={{ color: C.text }}>Self Service</div>
               <div className="rounded-xl overflow-hidden" style={{ background: C.card }}>
-                {[
+                {([
                   { k: "deposit", t: "Deposit not received" },
-                  { k: "withdraw", t: "Withdrawal problem" },
+                  { k: "withdraw", t: "Withdrawal not received" },
                   { k: "password", t: "Change login password" },
                   { k: "usdt", t: "Add USDT wallet address" },
                   { k: "chat", t: "Online service" },
-                ].map((q, i) => (
+                ] as const).map((q, i) => (
                   <button key={q.k} onClick={() => go({ s: q.k } as Screen)} className="w-full flex items-center justify-between px-4 h-[52px] text-left active:bg-black/5" style={{ borderTop: i ? `1px solid ${C.line}` : "none" }}>
                     <span className="text-[15px]" style={{ color: C.text }}>{q.t}</span>
                     <span className="flex items-center gap-2">
-                      {q.k === "chat" && unread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] text-[#1E2637] flex items-center justify-center" style={{ background: C.red }}>{unread}</span>}
+                      {q.k === "chat" && (unread || 0) > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] text-[#1E2637] flex items-center justify-center" style={{ background: C.red }}>{unread}</span>}
                       <ChevronRight className="w-5 h-5" style={{ color: "#4A5060" }} />
                     </span>
                   </button>
@@ -183,53 +232,47 @@ export function SupportCenter({
           </div>
         )}
 
-        {screen.s === "deposit" && <DepositIssue phone={phone} onVoucher={(o) => go({ s: "voucher", order: o })} />}
-        {screen.s === "voucher" && (
-          <VoucherForm order={screen.order} toast={toast} onSubmit={(note, shot) => {
-            createTicket({ type: "deposit", phone, uid, orderNo: screen.order.orderNo, amount: screen.order.amount, screenshot: shot, note });
-            toast("Submitted. We will review it within 10 minutes");
-            replace({ s: "progress" });
-          }} />
-        )}
-        {screen.s === "withdraw" && <WithdrawIssue phone={phone} uid={uid} onAgent={(o) => {
-          sendChat(phone, "user", { text: `Hello, my withdrawal ${o.orderNo} (Rs ${money(o.amount)}) was rejected${o.reason ? `. Reason: ${o.reason}` : ""}. Please help.` }, { uid, nickname });
-          go({ s: "chat" });
-        }} />}
-        {screen.s === "password" && <PasswordFlow phone={phone} uid={uid} setPassword={setPassword} toast={toast} onAgent={() => {
-          sendChat(phone, "user", { text: "Hello, I forgot my login password and need help changing it." }, { uid, nickname });
-          go({ s: "chat" });
+        {screen.s === "deposit" && <DepositIssue onVoucher={(o) => go({ s: "voucher", order: o })} />}
+        {screen.s === "voucher" && <VoucherForm order={screen.order} toast={toast} onDone={() => replace({ s: "progress" })} />}
+        {screen.s === "withdraw" && <WithdrawIssue onReport={(o) => go({ s: "wform", order: o })} />}
+        {screen.s === "wform" && <WithdrawForm order={screen.order} toast={toast} onDone={() => replace({ s: "progress" })} />}
+        {screen.s === "password" && <PasswordFlow phone={phone} setPassword={setPassword} toast={toast} onAgent={async () => {
+          const r = await sendMyChat("Hello, I can't receive the verification code. Please help me change my login password.", "", "password");
+          if (!r.ok) toast(supportError(r.error));
+          replace({ s: "chat", category: "password" });
         }} onDone={onClose} />}
         {screen.s === "usdt" && (
           // Intentionally does nothing when Confirm is pressed
           <div className="flex-1 px-6 pt-8"><RedButton onClick={() => {}}>Confirm</RedButton></div>
         )}
-        {screen.s === "chat" && <ChatScreen phone={phone} uid={uid} nickname={nickname} toast={toast} />}
-        {screen.s === "progress" && <ProgressQuery phone={phone} />}
+        {screen.s === "chat" && <ChatScreen category={screen.category} toast={toast} />}
+        {screen.s === "progress" && <ProgressQuery />}
       </div>
     </div>
   );
 }
 
 // ---------- 1. Deposit not received ----------
-function DepositIssue({ phone, onVoucher }: { phone: string; onVoucher: (o: DepositRow) => void }) {
-  const [rows] = useState(() => loadDeposits(phone));
-  const tickets = useSupportData(() => getUserTickets(phone));
+function DepositIssue({ onVoucher }: { onVoucher: (o: SupportDeposit) => void }) {
+  const [rows] = usePolled(async () => (await SW.myDeposits()).map((d) => ({ orderNo: d.id, amount: d.amount, method: d.method, time: fmtTime(d.created_at), status: d.status })), 8000);
+  const [tickets] = usePolled(myWorkOrders, 8000);
+  if (!rows) return <Loading />;
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
-      <p className="text-[12px] px-1" style={{ color: C.sub }}>Your recharge history. You can submit a deposit voucher for rejected deposits only.</p>
+      <p className="text-[12px] px-1" style={{ color: C.sub }}>Your deposit history. Choose a <b>To be paid</b> or <b>Failed</b> deposit to submit a deposit voucher.</p>
       {rows.length === 0 ? <Empty text="No recharge records" /> : rows.map((o) => {
-        const open = tickets.some((t) => t.type === "deposit" && t.orderNo === o.orderNo && (t.status === "Pending" || t.status === "Processing"));
+        const can = depositCanVoucher(o.status);
+        const open = (tickets || []).some((t) => t.category === "deposit" && t.order_no === o.orderNo && isOpen(t));
         return (
-          <div key={o.orderNo} className="rounded-xl p-3.5" style={{ background: C.card }}>
+          <div key={o.orderNo} className="rounded-xl p-3.5" style={{ background: C.card, opacity: can ? 1 : 0.55 }}>
             <div className="flex justify-between items-center mb-1">
               <span className="text-[14px] font-semibold" style={{ color: C.text }}>Rs {money(o.amount)}</span>
-              <Pill s={o.status} />
+              <Tag text={depLabel(o.status)} color={depColor(o.status)} />
             </div>
             <Line k="Order number" v={<span className="font-mono text-[12px]">{o.orderNo}</span>} />
             <Line k="Method" v={o.method} />
             <Line k="Time" v={o.time} />
-            {o.reason && <Line k="Reason" v={<span style={{ color: STATUS_COLOR.Rejected }}>{o.reason}</span>} />}
-            {statusOf(o.status) === "Rejected" && (
+            {can && (
               <button onClick={() => !open && onVoucher(o)} disabled={open} className="mt-2 w-full h-9 rounded-full text-[14px] text-[#1E2637] disabled:opacity-50" style={{ background: C.red }}>
                 {open ? "Voucher under review" : "Submit deposit voucher"}
               </button>
@@ -241,83 +284,108 @@ function DepositIssue({ phone, onVoucher }: { phone: string; onVoucher: (o: Depo
   );
 }
 
-function VoucherForm({ order, toast, onSubmit }: { order: DepositRow; toast: (m: string) => void; onSubmit: (note: string, shot: string) => void }) {
-  const [shot, setShot] = useState("");
-  const [note, setNote] = useState("");
+function VoucherForm({ order, toast, onDone }: { order: SupportDeposit; toast: (m: string) => void; onDone: () => void }) {
+  const [trx, setTrx] = useState("");
+  const [shot, setShot] = useState<Uploaded>(null);
+  const [video, setVideo] = useState<Uploaded>(null);
+  const [uploading, setUploading] = useState(0);
   const [busy, setBusy] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const pick = async (f?: File) => {
-    if (!f) return;
-    try { setShot(await imageToDataUrl(f)); } catch (e) { toast((e as Error).message); }
-  };
-  const submit = () => {
+  const onBusy = (b: boolean) => setUploading((n) => n + (b ? 1 : -1));
+  const submit = async () => {
+    if (trx.trim().length < 4) return toast("Please enter the transaction ID (TID)");
     if (!shot) return toast("Please upload the payment screenshot");
-    if (hasOpenDepositTicket(order.orderNo)) return toast("A voucher for this order is already under review");
+    if (!video) return toast("Please upload the transaction history video");
     setBusy(true);
-    try { onSubmit(note.trim(), shot); } catch { setBusy(false); }
+    const r = await submitWorkOrder({ category: "deposit", orderNo: order.orderNo, trx: trx.trim(), screenshot: shot.url, video: video.url });
+    setBusy(false);
+    if (!r.ok) return toast(supportError(r.error));
+    toast("Submitted. We will review it within 10 minutes");
+    onDone();
   };
-  const locked = "w-full h-11 rounded-lg px-3 flex items-center justify-between text-[14px]";
   return (
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
-      <div>
-        <label className="text-[14px]" style={{ color: C.text }}>Order number</label>
-        <div className={locked + " mt-1.5"} style={{ background: "#E9EAEE", color: C.sub }}>
-          <span className="font-mono">{order.orderNo}</span><Lock className="w-4 h-4" />
-        </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Locked label="Deposit number" value={order.orderNo} />
+        <Locked label="Deposit amount" value={`Rs ${money(order.amount)}`} />
       </div>
       <div>
-        <label className="text-[14px]" style={{ color: C.text }}>Deposit amount</label>
-        <div className={locked + " mt-1.5"} style={{ background: "#E9EAEE", color: C.sub }}>
-          <span>Rs {money(order.amount)}</span><Lock className="w-4 h-4" />
-        </div>
+        <label className="text-[14px]" style={{ color: C.text }}><span style={{ color: C.red }}>* </span>TID (Transaction ID)</label>
+        <input value={trx} onChange={(e) => setTrx(e.target.value.replace(/\s/g, "").slice(0, 64))} placeholder="Enter the transaction ID from your payment" className="mt-1.5 w-full h-11 rounded-lg px-3 text-[14px] outline-none" style={{ background: C.card, color: C.text }} />
       </div>
-      <div>
-        <label className="text-[14px]" style={{ color: C.text }}><span style={{ color: C.red }}>* </span>Payment screenshot</label>
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
-        <button onClick={() => fileRef.current?.click()} className="mt-1.5 w-28 h-28 rounded-lg border-2 border-dashed flex flex-col items-center justify-center overflow-hidden relative" style={{ borderColor: "#D5D9E5", background: C.card }}>
-          {shot ? <img src={shot} alt="Payment screenshot" className="w-full h-full object-cover" /> : <><Upload className="w-6 h-6" style={{ color: C.sub }} /><span className="text-[11px] mt-1" style={{ color: C.sub }}>Upload</span></>}
-        </button>
-      </div>
-      <div>
-        <label className="text-[14px]" style={{ color: C.text }}>Remarks (optional)</label>
-        <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} rows={3} placeholder="Anything we should know" className="mt-1.5 w-full rounded-lg p-3 text-[14px] outline-none" style={{ background: C.card, color: C.text }} />
-      </div>
-      <RedButton onClick={submit} disabled={busy}>Submit</RedButton>
+      <UploadField label="Payment screenshot" kind="image" value={shot} onChange={setShot} onBusy={onBusy} toast={toast} />
+      <UploadField label="Transaction history video" hint={`A clear screen recording of your wallet's transaction history showing this payment. Max ${MAX_UPLOAD_MB} MB.`} kind="video" value={video} onChange={setVideo} onBusy={onBusy} toast={toast} />
+      <RedButton onClick={submit} disabled={busy || uploading > 0}>{busy ? "Submitting..." : uploading > 0 ? "Uploading..." : "Submit"}</RedButton>
     </div>
   );
 }
 
-// ---------- 2. Withdrawal problem ----------
-function WithdrawIssue({ phone, uid, onAgent }: { phone: string; uid: string; onAgent: (o: WithdrawRow) => void }) {
-  const [rows] = useState(() => loadWithdrawals(uid, phone));
-  const rejected = rows.filter((r) => statusOf(r.status) === "Rejected");
+// ---------- 2. Withdrawal not received ----------
+function WithdrawIssue({ onReport }: { onReport: (o: WithdrawRow) => void }) {
+  const [rows] = usePolled(async () => (await SW.myWithdrawals()).map((w) => ({ orderNo: w.id, amount: w.amount, method: w.method, account: w.account, time: fmtTime(w.created_at), status: w.status })), 8000);
+  const [tickets] = usePolled(myWorkOrders, 8000);
+  if (!rows) return <Loading />;
   return (
     <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
-      <p className="text-[12px] px-1" style={{ color: C.sub }}>Your rejected withdrawals and the reason for each. Need more help? Talk to a live agent.</p>
-      {rejected.length === 0 ? <Empty text="No rejected withdrawals" /> : rejected.map((o) => (
-        <div key={o.orderNo} className="rounded-xl p-3.5" style={{ background: C.card }}>
-          <div className="flex justify-between items-center mb-1">
-            <span className="text-[14px] font-semibold" style={{ color: C.text }}>Rs {money(o.amount)}</span>
-            <Pill s="Rejected" />
+      <p className="text-[12px] px-1" style={{ color: C.sub }}>Your withdrawal history. Choose the withdrawal you have not received.</p>
+      {rows.length === 0 ? <Empty text="No withdrawal records" /> : rows.map((o) => {
+        const can = wdCanReport(o.status);
+        const open = (tickets || []).some((t) => t.category === "withdraw" && t.order_no === o.orderNo && isOpen(t));
+        return (
+          <div key={o.orderNo} className="rounded-xl p-3.5" style={{ background: C.card, opacity: can ? 1 : 0.55 }}>
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-[14px] font-semibold" style={{ color: C.text }}>Rs {money(o.amount)}</span>
+              <Tag text={wdLabel(o.status)} color={wdColor(o.status)} />
+            </div>
+            <Line k="Order number" v={<span className="font-mono text-[12px]">{o.orderNo}</span>} />
+            <Line k="Method" v={o.method} />
+            <Line k="Time" v={o.time} />
+            {can && (
+              <button onClick={() => !open && onReport(o)} disabled={open} className="mt-2 w-full h-9 rounded-full text-[14px] text-[#1E2637] disabled:opacity-50" style={{ background: C.red }}>
+                {open ? "Under review" : "Withdrawal not received"}
+              </button>
+            )}
           </div>
-          <Line k="Order number" v={<span className="font-mono text-[12px]">{o.orderNo}</span>} />
-          <Line k="Method" v={o.method} />
-          <Line k="Time" v={o.time} />
-          <div className="mt-2 rounded-lg p-2.5 text-[13px]" style={{ background: "#FFF1F1", color: "#C23B3B" }}>
-            <b>Rejection reason: </b>{o.reason || "Please contact customer service for details."}
-          </div>
-          <button onClick={() => onAgent(o)} className="mt-2.5 w-full h-9 rounded-full text-[14px] text-[#1E2637] flex items-center justify-center gap-1.5" style={{ background: C.red }}>
-            <MessageCircle className="w-4 h-4" /> Talk to live agent
-          </button>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
 
-// ---------- 3. Change login password (forgot) ----------
-function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
-  phone: string; uid: string; setPassword: (p: string, pw: string) => void; toast: (m: string) => void; onAgent: () => void; onDone: () => void;
+function WithdrawForm({ order, toast, onDone }: { order: WithdrawRow; toast: (m: string) => void; onDone: () => void }) {
+  const [pdf, setPdf] = useState<Uploaded>(null);
+  const [video, setVideo] = useState<Uploaded>(null);
+  const [uploading, setUploading] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const onBusy = (b: boolean) => setUploading((n) => n + (b ? 1 : -1));
+  const submit = async () => {
+    if (!pdf) return toast("Please upload the PDF bank statement");
+    if (!video) return toast("Please upload the transaction history video");
+    setBusy(true);
+    const r = await submitWorkOrder({ category: "withdraw", orderNo: order.orderNo, statement: pdf.url, video: video.url });
+    setBusy(false);
+    if (!r.ok) return toast(supportError(r.error));
+    toast("Submitted. We will review it shortly");
+    onDone();
+  };
+  return (
+    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <Locked label="Order ID" value={order.orderNo} />
+        <Locked label="Amount" value={`Rs ${money(order.amount)}`} />
+      </div>
+      <div className="rounded-lg p-3 text-[13px] leading-snug" style={{ background: "#FFF6E8", color: "#9A6100" }}>
+        More than 3 days not received? Attach your PDF bank statement and a transaction history video. Both are required.
+      </div>
+      <UploadField label="PDF bank statement" kind="pdf" value={pdf} onChange={setPdf} onBusy={onBusy} toast={toast} />
+      <UploadField label="Transaction history video" hint={`A clear screen recording of your account's transaction history. Max ${MAX_UPLOAD_MB} MB.`} kind="video" value={video} onChange={setVideo} onBusy={onBusy} toast={toast} />
+      <RedButton onClick={submit} disabled={busy || uploading > 0}>{busy ? "Submitting..." : uploading > 0 ? "Uploading..." : "Submit"}</RedButton>
+    </div>
+  );
+}
+
+// ---------- 3. Change login password ----------
+function PasswordFlow({ phone, setPassword, toast, onAgent, onDone }: {
+  phone: string; setPassword: (p: string, pw: string) => void; toast: (m: string) => void; onAgent: () => void; onDone: () => void;
 }) {
   const bound = readJSON<Record<string, string>>(EMAIL_BIND_KEY, {})[phone] || "";
   const [step, setStep] = useState<"ask" | "code" | "reset" | "nomail">("ask");
@@ -326,6 +394,7 @@ function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
   const [left, setLeft] = useState(0);
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (left <= 0) return;
@@ -340,6 +409,7 @@ function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
     toast(`Code sent to ${maskEmail(bound)} (demo code: ${c})`);
   };
   const yes = () => { if (!bound) return setStep("nomail"); setStep("code"); send(); };
+  const no = async () => { if (busy) return; setBusy(true); await onAgent(); setBusy(false); };
   const verify = () => {
     if (!code) return toast("Please request a code");
     if (left <= 0) return toast("Code expired. Please tap Resend");
@@ -350,7 +420,6 @@ function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
     if (pw.length < 6) return toast("Password must be at least 6 characters");
     if (pw !== pw2) return toast("Passwords do not match");
     setPassword(phone, pw);
-    createTicket({ type: "password", phone, uid, note: "Password changed with email verification" });
     toast("Password updated. Please use your new password");
     onDone();
   };
@@ -360,11 +429,12 @@ function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
       {step === "ask" && (
         <div className="rounded-xl p-4 space-y-4" style={{ background: C.card }}>
-          <p className="text-[15px]" style={{ color: C.text }}>Have you bound an email to this account?</p>
+          <p className="text-[15px]" style={{ color: C.text }}>Can you receive a verification code on the email bound to this account?</p>
           <div className="grid grid-cols-2 gap-3">
             <button onClick={yes} className="h-11 rounded-full text-[#1E2637] text-[15px]" style={{ background: C.red }}>Yes</button>
-            <button onClick={() => setStep("nomail")} className="h-11 rounded-full text-[15px] border" style={{ color: C.red, borderColor: C.red }}>No</button>
+            <button onClick={no} disabled={busy} className="h-11 rounded-full text-[15px] border disabled:opacity-50" style={{ color: C.red, borderColor: C.red }}>No</button>
           </div>
+          <p className="text-[12px]" style={{ color: C.sub }}>Yes: we send you a code and you set a new password. No: customer service will help you in live chat.</p>
         </div>
       )}
       {step === "code" && (
@@ -375,6 +445,7 @@ function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
             <button onClick={send} disabled={left > 0} className="flex-shrink-0 px-4 rounded-lg text-[#1E2637] text-[13px] disabled:opacity-50" style={{ background: C.red }}>{left > 0 ? `${left}s` : "Resend"}</button>
           </div>
           <RedButton onClick={verify}>Next</RedButton>
+          <button onClick={no} className="w-full text-[13px] underline" style={{ color: C.sub }}>Didn't get the code? Talk to customer service</button>
         </div>
       )}
       {step === "reset" && (
@@ -386,56 +457,69 @@ function PasswordFlow({ phone, uid, setPassword, toast, onAgent, onDone }: {
       )}
       {step === "nomail" && (
         <div className="rounded-xl p-4 space-y-4" style={{ background: C.card }}>
-          <p className="text-[14px]" style={{ color: C.text }}>
-            {bound ? "" : "No email is bound to this account, so we can't send a verification code. "}Please talk to a live agent and they will help you change your password.
-          </p>
-          <RedButton onClick={onAgent}>Talk to live agent</RedButton>
+          <p className="text-[14px]" style={{ color: C.text }}>No email is bound to this account, so we can't send a code. Customer service will help you change your password in live chat.</p>
+          <RedButton onClick={no} disabled={busy}>Talk to customer service</RedButton>
         </div>
       )}
     </div>
   );
 }
 
-// ---------- 5. Online service (live chat) ----------
-function ChatScreen({ phone, uid, nickname, toast }: { phone: string; uid: string; nickname: string; toast: (m: string) => void }) {
-  const chat = useSupportData(() => getChat(phone));
+// ---------- 5. Online service (live chat, saved on the server) ----------
+function ChatScreen({ category, toast }: { category?: TicketCategory | undefined; toast: (m: string) => void }) {
+  const [chat, refresh] = usePolled(myChat, 3000);
   const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const [view, setView] = useState<string | null>(null);
+  const [closedNote, setClosedNote] = useState(false);
+  const lastTicket = useRef<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const msgs = chat?.messages || [];
+  const msgs = chat?.items || [];
 
-  useEffect(() => { markChatRead(phone, "user"); endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs.length, phone]);
+  useEffect(() => {
+    const id = chat?.ticket?.id || null;
+    if (lastTicket.current && !id) setClosedNote(true);
+    if (id) setClosedNote(false);
+    if (chat) lastTicket.current = id;
+  }, [chat]);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs.length]);
 
-  const send = () => {
-    const t = text.trim();
-    if (!t) return;
-    try { sendChat(phone, "user", { text: t }, { uid, nickname }); setText(""); } catch {}
+  const send = async (body: string, image = "") => {
+    if (sending) return;
+    setSending(true);
+    const r = await sendMyChat(body, image, category || "");
+    setSending(false);
+    if (!r.ok) return toast(supportError(r.error));
+    setText("");
+    refresh();
   };
   const sendImg = async (f?: File) => {
-    if (!f) return;
-    try { sendChat(phone, "user", { image: await imageToDataUrl(f) }, { uid, nickname }); } catch (e) { toast((e as Error).message); }
     if (fileRef.current) fileRef.current.value = "";
+    if (!f) return;
+    try { await send("", await imageToDataUrl(f)); } catch (e) { toast((e as Error).message); }
   };
 
   return (
     <>
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
+        {closedNote && <div className="text-center text-[12px] py-1" style={{ color: C.sub }}>Your previous conversation was closed. Start a new one below.</div>}
         <div className="flex gap-2">
           <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: C.red }}><Headphones className="w-4 h-4 text-[#1E2637]" /></div>
           <div className="max-w-[75%] rounded-2xl rounded-tl-sm px-3 py-2 text-[14px] bg-white" style={{ color: C.text }}>
             Hello! Welcome to online service. Please describe your problem and an agent will reply shortly.
           </div>
         </div>
+        {!chat && <Loading />}
         {msgs.map((m) => (
           <div key={m.id} className={`flex gap-2 ${m.from === "user" ? "justify-end" : ""}`}>
             {m.from === "admin" && <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: C.red }}><Headphones className="w-4 h-4 text-[#1E2637]" /></div>}
             <div className="max-w-[75%]">
               <div className={`rounded-2xl px-3 py-2 text-[14px] ${m.from === "user" ? "rounded-tr-sm text-[#1E2637]" : "rounded-tl-sm bg-white"}`} style={m.from === "user" ? { background: C.red } : { color: C.text }}>
-                {m.image && <img src={m.image} alt="Sent image" onClick={() => setView(m.image!)} className="rounded-lg max-h-56 cursor-pointer" />}
+                {m.image && <img src={m.image} alt="Sent image" onClick={() => setView(m.image)} className="rounded-lg max-h-56 cursor-pointer" />}
                 {m.text && <div className="whitespace-pre-wrap break-words">{m.text}</div>}
               </div>
-              <div className={`text-[10px] mt-0.5 ${m.from === "user" ? "text-right" : ""}`} style={{ color: C.sub }}>{m.time.slice(11, 16)}</div>
+              <div className={`text-[10px] mt-0.5 ${m.from === "user" ? "text-right" : ""}`} style={{ color: C.sub }}>{fmtTime(m.time).slice(11, 16)}</div>
             </div>
           </div>
         ))}
@@ -444,13 +528,15 @@ function ChatScreen({ phone, uid, nickname, toast }: { phone: string; uid: strin
       <div className="flex items-center gap-2 p-2.5 bg-white border-t" style={{ borderColor: C.line }}>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => sendImg(e.target.files?.[0])} />
         <button onClick={() => fileRef.current?.click()} className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: C.bg, color: C.sub }} aria-label="Send screenshot"><ImageIcon className="w-5 h-5" /></button>
-        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="Type a message" className="flex-1 h-10 rounded-full px-4 text-[14px] outline-none" style={{ background: C.bg, color: C.text }} />
-        <button onClick={send} className="w-10 h-10 rounded-full flex items-center justify-center text-[#1E2637]" style={{ background: C.red }} aria-label="Send"><Send className="w-4 h-4" /></button>
+        <input value={text} onChange={(e) => setText(e.target.value.slice(0, 1000))} onKeyDown={(e) => e.key === "Enter" && text.trim() && send(text.trim())} placeholder="Type a message" className="flex-1 h-10 rounded-full px-4 text-[14px] outline-none" style={{ background: C.bg, color: C.text }} />
+        <button onClick={() => text.trim() && send(text.trim())} disabled={sending} className="w-10 h-10 rounded-full flex items-center justify-center text-[#1E2637] disabled:opacity-50" style={{ background: C.red }} aria-label="Send">
+          {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+        </button>
       </div>
       {view && (
         <div className="fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-4" onClick={() => setView(null)}>
           <img src={view} alt="Full size" className="max-w-full max-h-full rounded-lg" />
-          <button className="absolute top-4 right-4 text-[#1E2637]" aria-label="Close"><X className="w-6 h-6" /></button>
+          <button className="absolute top-4 right-4 text-white" aria-label="Close"><X className="w-6 h-6" /></button>
         </div>
       )}
     </>
@@ -458,11 +544,11 @@ function ChatScreen({ phone, uid, nickname, toast }: { phone: string; uid: strin
 }
 
 // ---------- Progress Query ----------
-function ProgressQuery({ phone }: { phone: string }) {
-  const tickets = useSupportData(() => getUserTickets(phone));
+function ProgressQuery() {
+  const [tickets] = usePolled(myWorkOrders, 6000);
   const [tab, setTab] = useState<"All" | TicketStatus>("All");
-  const [open, setOpen] = useState<SupportTicket | null>(null);
-  const list = tickets.filter((t) => tab === "All" || t.status === tab);
+  const [open, setOpen] = useState<PlayerTicket | null>(null);
+  const list = (tickets || []).filter((t) => tab === "All" || t.status === tab);
   return (
     <>
       <div className="flex bg-white border-b flex-shrink-0" style={{ borderColor: C.line }}>
@@ -473,16 +559,16 @@ function ProgressQuery({ phone }: { phone: string }) {
         ))}
       </div>
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
-        {list.length === 0 ? <Empty text="No work orders" /> : list.map((t) => (
+        {!tickets ? <Loading /> : list.length === 0 ? <Empty text="No work orders" /> : list.map((t) => (
           <button key={t.id} onClick={() => setOpen(t)} className="w-full text-left rounded-xl p-3.5" style={{ background: C.card }}>
             <div className="flex justify-between items-center mb-1">
-              <span className="text-[14px] font-semibold" style={{ color: C.text }}>{TICKET_LABEL[t.type]}</span>
-              <Pill s={t.status} />
+              <span className="text-[14px] font-semibold" style={{ color: C.text }}>{CATEGORY_LABEL[t.category]}</span>
+              <Tag text={t.status} color={STATUS_COLOR[t.status]} />
             </div>
             <Line k="Work order" v={<span className="font-mono text-[12px]">{t.id}</span>} />
-            {t.orderNo && <Line k="Order number" v={<span className="font-mono text-[12px]">{t.orderNo}</span>} />}
-            {t.amount != null && <Line k="Amount" v={`Rs ${money(t.amount)}`} />}
-            <Line k="Submitted" v={t.createdAt} />
+            {t.order_no && <Line k="Order number" v={<span className="font-mono text-[12px]">{t.order_no}</span>} />}
+            <Line k="Amount" v={`Rs ${money(t.amount)}`} />
+            <Line k="Submitted" v={fmtTime(t.created_at)} />
           </button>
         ))}
       </div>
@@ -493,17 +579,16 @@ function ProgressQuery({ phone }: { phone: string }) {
               <h3 className="text-[16px] font-semibold" style={{ color: C.text }}>Work order details</h3>
               <button onClick={() => setOpen(null)} aria-label="Close"><X className="w-5 h-5" style={{ color: C.sub }} /></button>
             </div>
-            <Line k="Question" v={TICKET_LABEL[open.type]} />
-            <Line k="Status" v={<Pill s={open.status} />} />
+            <Line k="Question" v={CATEGORY_LABEL[open.category]} />
+            <Line k="Status" v={<Tag text={open.status} color={STATUS_COLOR[open.status]} />} />
             <Line k="Work order" v={<span className="font-mono text-[12px]">{open.id}</span>} />
-            {open.orderNo && <Line k="Order number" v={<span className="font-mono text-[12px]">{open.orderNo}</span>} />}
-            {open.amount != null && <Line k="Amount" v={`Rs ${money(open.amount)}`} />}
-            <Line k="Submitted" v={open.createdAt} />
-            <Line k="Last update" v={open.updatedAt} />
-            {open.note && <Line k="Remarks" v={open.note} />}
-            {open.screenshot && <img src={open.screenshot} alt="Submitted screenshot" className="mt-2 rounded-lg max-h-64" />}
+            {open.order_no && <Line k="Order number" v={<span className="font-mono text-[12px]">{open.order_no}</span>} />}
+            <Line k="Amount" v={`Rs ${money(open.amount)}`} />
+            {open.trx_id && <Line k="TID" v={<span className="font-mono text-[12px]">{open.trx_id}</span>} />}
+            <Line k="Submitted" v={fmtTime(open.created_at)} />
+            <Line k="Last update" v={fmtTime(open.updated_at)} />
             <div className="mt-3 rounded-lg p-3 text-[13px]" style={{ background: C.bg, color: C.text }}>
-              <b>Customer service reply: </b>{open.adminReply || (open.status === "Pending" ? "Waiting for review" : "-")}
+              <b>Customer service reply: </b>{open.admin_reply || (isOpen(open) ? "Waiting for review" : "-")}
             </div>
           </div>
         </div>
