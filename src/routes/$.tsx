@@ -18,6 +18,7 @@ import FortuneGemsGame from "@/components/FortuneGemsGame";
 import SuperAceGame from "@/components/SuperAceGame";
 import { EnterGameConfirm, InoutLoader } from "@/components/GameEntry";
 import { DownloadAppBar, useRegisterAppWorker } from "@/components/DownloadApp";
+import { MaintenancePage, usePaymentMaint } from "@/components/PaymentMaintenance";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
 import * as SW from "@/lib/server-wallet";
@@ -3740,6 +3741,8 @@ export function WinzoApp() {
   // Modals
   const [showDepositModal, _setShowDepositModal] = useState(false);
   const [showWithdrawModal, _setShowWithdrawModal] = useState(false);
+  // Deposit / withdrawal maintenance (Admin > Settings); re-checked each time either page opens
+  const payMaint = usePaymentMaint(`${showDepositModal}-${showWithdrawModal}`);
   const [historyView, _setHistoryView] = useState<"deposit" | "withdraw" | null>(null);
   const [showChestModal, setShowChestModal] = useState(false);
   const [showTurntableModal, setShowTurntableModal] = useState(false);
@@ -3793,12 +3796,23 @@ export function WinzoApp() {
     if (!g) { _setActiveGame(null); return; }
     if (!user) { askLogin(); return; }
     if (gameOverrides[g.id]?.isMaintenance) { triggerToast("This game is under maintenance"); return; }
-    if (!user || (srvMe?.deposit_count ?? 0) === 0) { triggerToast("This game requires a recharge to open. Please recharge first."); return; }
+    if ((srvMe?.deposit_count ?? 0) === 0) {
+      // the first deposit may have been approved since login: check the server once before blocking
+      SW.refreshMe().then((r) => {
+        if (((r.player as ServerPlayer | undefined)?.deposit_count ?? 0) > 0) openRecharged(g);
+        else setRechargeNeeded(true);
+      });
+      return;
+    }
+    openRecharged(g);
+  };
+  const openRecharged = (g: GameItem) => {
     if (!BUILT_GAME_IDS.has(g.id)) return;
     // Lottery games open straight away; every other game asks first, then shows the INOUT loader
     if (LOTTERY_GAMES.some((x) => x.id === g.id)) { withLoader(() => _setActiveGame(g)); return; }
     setConfirmGame(g);
   };
+  const [rechargeNeeded, setRechargeNeeded] = useState(false);
   const [confirmGame, setConfirmGame] = useState<GameItem | null>(null);
   const [enteringGame, setEnteringGame] = useState<{ game: GameItem; ms: number } | null>(null);
   const confirmEnterGame = () => {
@@ -5282,7 +5296,28 @@ export function WinzoApp() {
       {/* ============================================================== */}
       {/* 5. DEPOSIT MODAL (JazzCash & EasyPaisa & Bank & USDT)           */}
       {/* ============================================================== */}
-      {showDepositModal && (
+      {rechargeNeeded && (
+        <div className="fixed inset-0 z-[320] flex items-center justify-center bg-black/60 px-[30px]" onClick={() => setRechargeNeeded(false)}>
+          <div className="w-full max-w-[320px] rounded-[14px] bg-[#222121] px-[20px] pt-[24px] pb-[18px] text-center" onClick={(e) => e.stopPropagation()}>
+            <div className="text-[#F5F3F0] text-[17px] font-semibold">Recharge required</div>
+            <p className="mt-[10px] text-[#A8A5A1] text-[14px] leading-[21px]">This game requires a recharge to enter. Please make your first deposit to play.</p>
+            <div className="mt-[20px] flex gap-[10px]">
+              <button onClick={() => setRechargeNeeded(false)} className="flex-1 h-[40px] rounded-full border border-[#F0960E] text-[#F5B73B] text-[14px] font-semibold">Cancel</button>
+              <button
+                onClick={() => { setRechargeNeeded(false); setShowDepositModal(true); }}
+                className="flex-1 h-[40px] rounded-full text-white text-[14px] font-semibold"
+                style={{ background: "linear-gradient(90deg,#F0960E 0%,#F5B73B 100%)" }}
+              >
+                Recharge
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showDepositModal && payMaint.deposit && (
+        <MaintenancePage title="Deposit" message={payMaint.message} onClose={() => setShowDepositModal(false)} />
+      )}
+      {showDepositModal && !payMaint.deposit && (
         <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} onSubmitted={() => { setShowDepositModal(false); _setHistoryView("deposit"); }} toast={triggerToast} />
       )}
 
@@ -5369,7 +5404,10 @@ export function WinzoApp() {
         />
       )}
 
-      {showWithdrawModal && (
+      {showWithdrawModal && payMaint.withdraw && (
+        <MaintenancePage title="Withdraw" message={payMaint.message} onClose={() => setShowWithdrawModal(false)} />
+      )}
+      {showWithdrawModal && !payMaint.withdraw && (
         <WithdrawFlow
           balance={user?.balance ?? 0}
           uid={profile.uid || "guest"}
