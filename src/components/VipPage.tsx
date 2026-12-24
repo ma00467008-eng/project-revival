@@ -7,7 +7,7 @@ import { ChevronLeft, Gift, CalendarDays, Percent, Crown, Lock, CheckCircle2, Co
 import * as SW from "@/lib/server-wallet";
 import { VIP_BADGES } from "@/components/AccountMain";
 
-const C = { bg: "#F2F3F5", card: "#FFFFFF", card2: "#F7F3EE", line: "#EADFD3", text: "#1E2637", sub: "#768096", teal: "#A0703F", grad: "linear-gradient(90deg,#B1835A 0%,#D9AD82 100%)" };
+const C = { bg: "#1A1918", card: "#222121", card2: "#2B2A28", line: "#454037", text: "#F5F3F0", sub: "#A8A5A1", teal: "#F08C1A", grad: "linear-gradient(90deg,#F0960E 0%,#F5B73B 100%)" };
 
 // card colours per level
 const LEVEL_BG: string[] = [
@@ -19,7 +19,7 @@ const LEVEL_BG: string[] = [
   "linear-gradient(135deg,#7A3FD6 0%,#C59BFF 100%)",
   "linear-gradient(135deg,#14966B 0%,#6FE0B4 100%)",
   "linear-gradient(135deg,#C8358F 0%,#FF93D0 100%)",
-  "linear-gradient(135deg,#B1835A 0%,#B1835A 100%)",
+  "linear-gradient(135deg,#F0960E 0%,#F0960E 100%)",
   "linear-gradient(135deg,#3651C9 0%,#8EA2FF 100%)",
   "linear-gradient(135deg,#C98A0B 0%,#FFD46B 100%)",
 ];
@@ -125,9 +125,9 @@ export default function VipPage({ nickname, avatar, avatarBg, onClose, toast, on
 
         <div className="flex-1 overflow-y-auto pb-8">
           {/* profile */}
-          <div className="px-4 pt-5 pb-14" style={{ background: "linear-gradient(180deg,#FFFFFF 0%,#F2F3F5 100%)" }}>
+          <div className="px-4 pt-5 pb-14" style={{ background: "linear-gradient(180deg,#222121 0%,#1A1918 100%)" }}>
             <div className="flex items-center gap-3">
-              <div className="w-[60px] h-[60px] rounded-full overflow-hidden flex items-center justify-center ring-2 ring-[#EADFD3]" style={{ background: avatarBg || C.card2 }}>{avatar}</div>
+              <div className="w-[60px] h-[60px] rounded-full overflow-hidden flex items-center justify-center ring-2 ring-[#454037]" style={{ background: avatarBg || C.card2 }}>{avatar}</div>
               <div className="flex flex-col gap-1">
                 <img src={VIP_BADGES[Math.min(10, level)]} alt={`VIP ${level}`} className="h-[22px] w-auto self-start" draggable={false} />
                 <span className="text-[16px] font-bold tracking-wide">{nickname}</span>
@@ -159,8 +159,8 @@ export default function VipPage({ nickname, avatar, avatarBg, onClose, toast, on
               const reached = l.level < level;
               const bg = LEVEL_BG[Math.min(10, l.level)];
               return (
-                <div key={l.level} className="snap-center flex-shrink-0 w-[86%] rounded-2xl p-4 relative overflow-hidden text-[#1E2637]" style={{ background: bg }}>
-                  <div className="absolute -right-6 -top-6 w-32 h-32 rounded-full bg-[#F7F3EE]" />
+                <div key={l.level} className="snap-center flex-shrink-0 w-[86%] rounded-2xl p-4 relative overflow-hidden text-[#F5F3F0]" style={{ background: bg }}>
+                  <div className="absolute -right-6 -top-6 w-32 h-32 rounded-full bg-[#2B2A28]" />
                   <div className="absolute right-5 top-12 opacity-25"><Crown className="w-16 h-16" /></div>
                   <div className="flex items-center gap-2 relative">
                     <img src={VIP_BADGES[Math.min(10, l.level)]} alt="" className="h-[26px] w-auto" draggable={false} />
@@ -289,7 +289,7 @@ export default function VipPage({ nickname, avatar, avatarBg, onClose, toast, on
 function Bar({ value }: { value: number }) {
   return (
     <div className="mt-2 h-[7px] rounded-full bg-black/25 overflow-hidden">
-      <div className="h-full rounded-full" style={{ width: `${value}%`, background: "linear-gradient(180deg,#FFFCE7 0%,#FFC821 100%)" }} />
+      <div className="h-full rounded-full" style={{ width: `${value}%`, background: "linear-gradient(180deg,#403C21 0%,#FFC821 100%)" }} />
     </div>
   );
 }
@@ -355,7 +355,7 @@ function ClaimBtn({ label, disabled, busy, onClick }: { label: string; disabled?
   return (
     <button onClick={onClick} disabled={disabled || busy}
       className="min-w-[72px] px-3 py-1 rounded-full text-[12px] font-bold disabled:opacity-50"
-      style={disabled ? { background: "#EDE3D8", color: "#768096" } : { background: C.grad, color: "#FFFFFF" }}>
+      style={disabled ? { background: "#3B3833", color: "#A8A5A1" } : { background: C.grad, color: "#FFFFFF" }}>
       {busy ? "..." : label}
     </button>
   );
