@@ -2,18 +2,19 @@ import { useState } from "react";
 import { Crown, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { DEFAULT_BET_PER_EXP, DEFAULT_VIP_LEVELS, VIP_CONFIG_KEY, type VipLevel } from "@/lib/server-wallet";
+import { DEFAULT_BET_PER_EXP, DEFAULT_VIP_LEVELS, VIP_CONFIG_KEY, VIP_CONFIG_VERSION, type VipLevel } from "@/lib/server-wallet";
 
 // Admin → Bonuses & Wager → VIP settings.
 // The server (player_vip / player_vip_claim) reads this from site_settings,
 // so changes reach players after you press Publish.
-type VipConfig = { betPerExp: number; wagerX: number; levels: VipLevel[] };
+type VipConfig = { version?: number; betPerExp: number; wagerX: number; levels: VipLevel[] };
 
 function readCfg(): VipConfig {
   try {
     const raw = JSON.parse(localStorage.getItem(VIP_CONFIG_KEY) || "null");
     // older saved settings (first VIP version) don't have the new fields -> start from the defaults
-    const ok = Array.isArray(raw?.levels) && raw.levels.length && raw.levels[0]?.maintain !== undefined;
+    // settings saved before the 92dadu EXP table (version 2) start again from the new defaults
+    const ok = raw?.version === VIP_CONFIG_VERSION && Array.isArray(raw?.levels) && raw.levels.length && raw.levels[0]?.maintain !== undefined;
     const levels: VipLevel[] = ok ? raw.levels : DEFAULT_VIP_LEVELS;
     return { betPerExp: ok ? raw.betPerExp ?? DEFAULT_BET_PER_EXP : DEFAULT_BET_PER_EXP, wagerX: raw?.wagerX ?? 1, levels: [...levels].sort((a, b) => a.level - b.level) };
   } catch {
@@ -38,7 +39,7 @@ export default function VipSettings({ onSaved }: { onSaved: (key: string, value:
         return;
       }
     }
-    const value: VipConfig = { betPerExp: Math.max(1, cfg.betPerExp), wagerX: Math.min(50, cfg.wagerX), levels: cfg.levels.map((l, i) => ({ ...l, level: i + 1, rebate: Math.min(10, l.rebate), safe: Math.min(10, l.safe) })) };
+    const value: VipConfig = { version: VIP_CONFIG_VERSION, betPerExp: Math.max(1, cfg.betPerExp), wagerX: Math.min(50, cfg.wagerX), levels: cfg.levels.map((l, i) => ({ ...l, level: i + 1, rebate: Math.min(10, l.rebate), safe: Math.min(10, l.safe) })) };
     localStorage.setItem(VIP_CONFIG_KEY, JSON.stringify(value));
     onSaved(VIP_CONFIG_KEY, value);
     setMsg("Saved. Press Publish to send it to players.");
@@ -50,7 +51,7 @@ export default function VipSettings({ onSaved }: { onSaved: (key: string, value:
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h3 className="text-base font-bold text-white flex items-center gap-2"><Crown className="w-5 h-5 text-amber-300" /> VIP settings</h3>
-          <p className="text-xs text-[#8290aa]">Same rules as Pakvip: one level up per day, monthly level maintenance on the 1st (no check in the first 30 days after a level change), monthly reward minus what was already received that month.</p>
+          <p className="text-xs text-[#8290aa]">Same rules as 92dadu (EXP table copied from 92dadu, bet Rs100 = 1 EXP): one level up per day, monthly level maintenance on the 1st (no check in the first 30 days after a level change), monthly reward minus what was already received that month.</p>
         </div>
         <Button onClick={() => setCfg({ betPerExp: DEFAULT_BET_PER_EXP, wagerX: 1, levels: DEFAULT_VIP_LEVELS })} size="sm" className="bg-[#1e2a44] hover:bg-[#263047] text-white text-xs h-8"><RotateCcw className="w-3.5 h-3.5 mr-1" /> Defaults</Button>
       </div>
