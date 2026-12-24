@@ -9,9 +9,9 @@ import { ChevronLeft, Headphones, Music2, VolumeX, RefreshCw, Wallet, Volume2, F
 // ============================================================== //
 
 export const LC = {
-  bg: "#F7F8FF", card: "#FFFFFF", pill: "#F6F6F6", line: "#EFEFF3",
-  text: "#1E2637", text2: "#768096", text3: "#B6BCC8",
-  gold1: "#D9AD82", gold2: "#B1835A", main: "#C9996D",
+  bg: "#1A1918", card: "#222121", pill: "#3B3833", line: "#454037",
+  text: "#F5F3F0", text2: "#A8A5A1", text3: "#666462",
+  gold1: "#F5B73B", gold2: "#F0960E", main: "#F5A623",
   green: "#18B660", red: "#FB5B5B", violet: "#C86EFF", big: "#FEAA57", small: "#6EA8F4",
 };
 export const GOLD = `linear-gradient(180deg, ${LC.gold1}, ${LC.gold2})`;
@@ -66,14 +66,14 @@ export function LotteryFrame({ children, z = 60 }: { children: ReactNode; z?: nu
   );
 }
 
-/** 46px gold bar: back, 92 Flash logo, support and sound. */
+/** 46px gold bar: back, Star Club logo, support and sound. */
 export function LotteryHeader({ onBack, soundOn, onSound, onSupport }: { onBack: () => void; soundOn: boolean; onSound: () => void; onSupport?: (() => void) | undefined }) {
   return (
     <div className="sticky top-0 z-30 h-[46px] flex items-center justify-center" style={{ background: GOLD_H }}>
       <button onClick={onBack} aria-label="Back" className="absolute left-[8px] top-0 h-[46px] w-[34px] flex items-center justify-center text-white"><ChevronLeft style={{ width: 24, height: 24 }} /></button>
       <div className="flex items-center gap-[4px] h-[42px]">
         <img src="/logo-92flash.png" alt="" style={{ width: 28, height: 28 }} className="object-contain" />
-        <span className="font-black italic text-white" style={{ fontSize: 18, letterSpacing: 0.3, textShadow: "0 1px 2px rgba(110,60,20,.4)" }}>92 Flash</span>
+        <span className="font-black italic text-white" style={{ fontSize: 18, letterSpacing: 0.3, textShadow: "0 1px 2px rgba(110,60,20,.4)" }}>Star Club</span>
       </div>
       <div className="absolute right-[12px] top-0 h-[46px] flex items-center gap-[12px] text-white">
         <button onClick={onSupport} aria-label="Customer service" className="flex items-center"><Headphones style={{ width: 22, height: 22 }} /></button>
@@ -96,11 +96,11 @@ export function LotteryTop({ balance, onDeposit, onWithdraw, notices, onDetail, 
       <div className="absolute inset-x-0 top-0 pointer-events-none" style={{ height: 196, background: GOLD, borderRadius: "0 0 50% 50% / 0 0 24px 24px" }} />
       <div className="relative pt-[10px] px-[13px]">
         {/* wallet */}
-        <div className="rounded-[15px] bg-white text-center pt-[14px] pb-[14px] px-[20px]" style={{ boxShadow: "0 3px 10px rgba(120,70,30,.10)" }}>
+        <div className="rounded-[15px] bg-[#222121] text-center pt-[14px] pb-[14px] px-[20px]" style={{ boxShadow: "0 3px 10px rgba(120,70,30,.10)" }}>
           <div className="flex items-center justify-center gap-[10px]" style={{ height: 24 }}>
             <span className="font-bold" style={{ fontSize: 18, color: LC.text }}>Rs{fmt(balance)}</span>
             <button onClick={() => { setSpin(true); onRefresh?.(); setTimeout(() => setSpin(false), 700); }} aria-label="Refresh">
-              <RefreshCw className={spin ? "animate-spin" : ""} style={{ width: 15, height: 15, color: "#9AA0AA" }} />
+              <RefreshCw className={spin ? "animate-spin" : ""} style={{ width: 15, height: 15, color: "#A8A5A1" }} />
             </button>
           </div>
           <div className="flex items-center justify-center gap-[5px] mt-[4px]" style={{ fontSize: 13, color: LC.text }}>
@@ -112,14 +112,14 @@ export function LotteryTop({ balance, onDeposit, onWithdraw, notices, onDetail, 
           </div>
         </div>
         {/* notice */}
-        <div className="mt-[10px] h-[37px] rounded-full bg-white pl-[10px] pr-[6px] flex items-center gap-[6px]">
+        <div className="mt-[10px] h-[37px] rounded-full bg-[#222121] pl-[10px] pr-[6px] flex items-center gap-[6px]">
           <Volume2 style={{ width: 16, height: 16, color: LC.main }} className="shrink-0" />
           <div className="flex-1 overflow-hidden h-[32px]" style={{ fontSize: 12, lineHeight: "16px", color: LC.text }}>
             <div style={{ animation: list.length > 2 ? "lknotice 9s linear infinite" : undefined }}>
               {list.map((n, i) => <div key={i} className="h-[32px] flex items-center"><p style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{n}</p></div>)}
             </div>
           </div>
-          <button onClick={onDetail} className="shrink-0 h-[25px] w-[75px] rounded-[20px] flex items-center justify-center gap-[3px]" style={{ fontSize: 12, background: "linear-gradient(97deg,#F2D5B2 9.64%,#D9B38C 84.03%)", color: "#171717" }}>
+          <button onClick={onDetail} className="shrink-0 h-[25px] w-[75px] rounded-[20px] flex items-center justify-center gap-[3px]" style={{ fontSize: 12, background: "linear-gradient(97deg,#FFE7A3 9.64%,#F5B73B 84.03%)", color: "#F5F3F0" }}>
             <Flame style={{ width: 12, height: 12 }} /> Detail
           </button>
         </div>
@@ -132,7 +132,7 @@ export function ClockIcon({ on, size = 44 }: { on: boolean; size?: number }) {
   return (
     <svg viewBox="0 0 40 40" style={{ width: size, height: size }}>
       <circle cx="20" cy="20" r="19" fill={on ? "#F7DEC5" : "#E6E6E6"} />
-      <circle cx="20" cy="20" r="15.5" fill={on ? "#B27A4E" : "#A3A3A3"} />
+      <circle cx="20" cy="20" r="15.5" fill={on ? "#F0960E" : "#A3A3A3"} />
       <circle cx="20" cy="17" r="12" fill="#fff" opacity=".18" />
       <path d="M20 20 L20 31" stroke={on ? "#3B1C0C" : "#2E2E2E"} strokeWidth="2" strokeLinecap="round" />
       <path d="M20 20 L12.5 13" stroke={on ? "#3B1C0C" : "#2E2E2E"} strokeWidth="2" strokeLinecap="round" />
@@ -145,7 +145,7 @@ export function ClockIcon({ on, size = 44 }: { on: boolean; size?: number }) {
 /** Four 87.5 x 90 timer cards (30s / 1Min / 3Min / 5Min ...). */
 export function ModeTabs<K extends string>({ modes, value, onChange }: { modes: { key: K; top: string; bottom: string }[]; value: K; onChange: (k: K) => void }) {
   return (
-    <div className="mx-[13px] mt-[12px] flex rounded-[10px] bg-white overflow-hidden" style={{ boxShadow: "0 2px 6px rgba(0,0,0,.04)" }}>
+    <div className="mx-[13px] mt-[12px] flex rounded-[10px] bg-[#222121] overflow-hidden" style={{ boxShadow: "0 2px 6px rgba(0,0,0,.04)" }}>
       {modes.map((m) => {
         const on = m.key === value;
         return (
@@ -166,7 +166,7 @@ export function RecordTabs<K extends string>({ tabs, value, onChange }: { tabs: 
     <div className="mx-[13px] mt-[14px] flex gap-[9px]">
       {tabs.map(([k, l]) => (
         <button key={k} onClick={() => onChange(k)} className="flex-1 h-[36px] rounded-[8px]"
-          style={value === k ? { background: GOLD, color: "#fff", fontWeight: 500, fontSize: 14 } : { backgroundColor: "#fff", color: "#929292", fontSize: 14 }}>{l}</button>
+          style={value === k ? { background: GOLD, color: "#fff", fontWeight: 500, fontSize: 14 } : { backgroundColor: "#222121", color: "#A8A5A1", fontSize: 14 }}>{l}</button>
       ))}
     </div>
   );
@@ -174,9 +174,9 @@ export function RecordTabs<K extends string>({ tabs, value, onChange }: { tabs: 
 
 /** Previous / page / next (35px buttons) */
 export function Pager({ page, total, onPage }: { page: number; total: number; onPage: (p: number) => void }) {
-  const btn = (on: boolean): CSSProperties => on ? { background: GOLD, color: "#fff" } : { backgroundColor: "#EDEEF2", color: LC.text3 };
+  const btn = (on: boolean): CSSProperties => on ? { background: GOLD, color: "#fff" } : { backgroundColor: "#2B2A28", color: LC.text3 };
   return (
-    <div className="h-[70px] flex items-center justify-center gap-[24px] bg-white rounded-b-[10px]" style={{ fontSize: 13, color: LC.text2 }}>
+    <div className="h-[70px] flex items-center justify-center gap-[24px] bg-[#222121] rounded-b-[10px]" style={{ fontSize: 13, color: LC.text2 }}>
       <button disabled={page <= 1} onClick={() => onPage(page - 1)} className="w-[35px] h-[35px] rounded-[5px] flex items-center justify-center" style={btn(page > 1)}><ChevronLeft style={{ width: 18, height: 18 }} /></button>
       <span>{page}/{total}</span>
       <button disabled={page >= total} onClick={() => onPage(page + 1)} className="w-[35px] h-[35px] rounded-[5px] flex items-center justify-center" style={btn(page < total)}><ChevronLeft style={{ width: 18, height: 18, transform: "rotate(180deg)" }} /></button>
