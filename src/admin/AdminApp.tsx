@@ -71,6 +71,7 @@ import AgencySettings, { AGENCY_KEYS } from "@/components/AgencySettings";
 import VipSettings from "@/admin/VipSettings";
 import { PaymentMaintenanceSettings } from "@/components/PaymentMaintenance";
 import { VIP_CONFIG_KEY } from "@/lib/server-wallet";
+import { getMemberNotes, saveMemberNote } from "@/lib/admin-notes.functions";
 import {
   type BonusConfig,
   getBonusConfig,
@@ -1372,8 +1373,8 @@ function DashboardView({
   const edited = STAT_FIELDS.some((f) => shown[f.key] !== real[f.key]);
 
   const activity = [
-    ...deposits.map((d) => ({ id: d.id, time: d.createdAt, kind: "dep" as const, status: d.status, text: `Deposit ${d.status.toLowerCase()}: ${d.userPhone} (${d.id}) Rs ${d.amount.toLocaleString()}` })),
-    ...withdrawals.map((w) => ({ id: w.id, time: w.createdAt, kind: "wd" as const, status: w.status, text: `Withdrawal ${w.status.toLowerCase()}: ${w.userPhone} (${w.id}) Rs ${w.amount.toLocaleString()}` })),
+    ...deposits.map((d) => ({ id: d.id, time: d.createdAt, kind: "dep" as const, status: d.status, phone: d.userPhone, amount: d.amount })),
+    ...withdrawals.map((w) => ({ id: w.id, time: w.createdAt, kind: "wd" as const, status: w.status, phone: w.userPhone, amount: w.amount })),
   ]
     .sort((a, b) => (a.time < b.time ? 1 : -1))
     .slice(0, 8);
@@ -1436,11 +1437,16 @@ function DashboardView({
         ) : (
           <div className="space-y-2 text-xs">
             {activity.map((a) => (
-              <div key={a.id} className="p-2.5 bg-[#17223b] rounded-lg border border-[#263047] flex items-center justify-between gap-2">
-                <span className={`font-semibold flex items-center gap-2 ${a.status === "Pending" ? "text-amber-400" : a.status === "Rejected" ? "text-red-400" : a.kind === "dep" ? "text-emerald-400" : "text-blue-400"}`}>
-                  <CircleCheck className="w-3.5 h-3.5 shrink-0" /> {a.text}
-                </span>
-                <span className="text-[#8290aa] text-[10px] shrink-0">{a.time}</span>
+              <div key={a.id} className="p-3 bg-[#17223b] rounded-lg border border-[#263047] space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`font-semibold flex items-center gap-2 ${a.status === "Pending" ? "text-amber-400" : a.status === "Rejected" ? "text-red-400" : a.kind === "dep" ? "text-emerald-400" : "text-blue-400"}`}>
+                    <CircleCheck className="w-3.5 h-3.5 shrink-0" /> {a.kind === "dep" ? "Deposit" : "Withdrawal"} {a.status.toLowerCase()}
+                  </span>
+                  <span className="text-[#8290aa] text-[10px] shrink-0">{a.time}</span>
+                </div>
+                <div className="flex justify-between gap-3"><span className="text-[#8290aa]">User</span><span className="font-mono text-white">{a.phone}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-[#8290aa] shrink-0">Order number</span><span className="font-mono text-white break-all text-right">{a.id}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-[#8290aa]">Amount</span><span className={`font-mono font-bold ${a.kind === "dep" ? "text-emerald-400" : "text-blue-400"}`}>Rs {a.amount.toLocaleString()}</span></div>
               </div>
             ))}
           </div>
@@ -1529,19 +1535,123 @@ async function loadWalletLog(phone: string) {
   };
 }
 
+/* Member notes: admin-only nickname + Active/Deposit Base tag, saved on the server. */
+type MemberBase = "active" | "deposit";
+type MemberNote = { nick?: string | undefined; base?: MemberBase | undefined };
+type MemberRank = "agent" | "head" | "none";
+let notesCache: Record<string, MemberNote> = {};
+const notesSubs = new Set<() => void>();
+const publishNotes = (n: Record<string, MemberNote>) => { notesCache = n || {}; notesSubs.forEach((f) => f()); };
+async function refreshMemberNotes() {
+  try {
+    const r = await getMemberNotes({ data: { token: SW.getAdminToken() } });
+    if (r.ok) publishNotes(r.notes);
+  } catch {}
+}
+function useMemberNotes() {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const f = () => force((x) => x + 1);
+    notesSubs.add(f);
+    return () => { notesSubs.delete(f); };
+  }, []);
+  return notesCache;
+}
+
+function MemberTags({ base, rank, staff }: { base?: MemberBase | undefined; rank?: MemberRank | undefined; staff?: boolean | undefined }) {
+  if (!base && (!rank || rank === "none") && !staff) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {rank && rank !== "none" && (
+        <span className={`whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${rank === "head" ? "bg-violet-500/20 text-violet-300 border-violet-500/40" : "bg-sky-500/20 text-sky-300 border-sky-500/40"}`}>{rank === "head" ? "Head agent" : "Agent"}</span>
+      )}
+      {base && (
+        <span className={`whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border ${base === "active" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40" : "bg-amber-500/15 text-amber-300 border-amber-500/40"}`}>{base === "active" ? "Active Base" : "Deposit Base"}</span>
+      )}
+      {staff && <span className="whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-full border bg-amber-500/20 text-amber-300 border-amber-500/40">Staff</span>}
+    </div>
+  );
+}
+
+function MemberEditor({ uid, phone, rank, showRank = true, onDone, onRankChanged }: {
+  uid: string; phone: string; rank: MemberRank; showRank?: boolean; onDone: () => void; onRankChanged?: () => void;
+}) {
+  const notes = useMemberNotes();
+  const cur = notes[uid] || {};
+  const [nick, setNick] = useState(cur.nick || "");
+  const [base, setBase] = useState<MemberBase | "none">(cur.base || "none");
+  const [rk, setRk] = useState<MemberRank>(rank);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = async () => {
+    setBusy(true); setErr("");
+    try {
+      if (showRank && rk !== rank) {
+        if (rk === "none" && !window.confirm(`Remove ${phone} from agents? Their balances stay as they are.`)) { setBusy(false); return; }
+        const r: any = await SW.rpc("admin_agent_set_rank", { p_token: SW.getAdminToken(), p_phone: phone, p_rank: rk });
+        if (!r.ok) { setBusy(false); return setErr(agentErr(r)); }
+        onRankChanged?.();
+        SW.adminRefreshNow();
+      }
+      const r = await saveMemberNote({ data: { token: SW.getAdminToken(), uid, nick: nick.trim(), base } });
+      if (!r.ok) { setBusy(false); return setErr(r.message); }
+      publishNotes(r.notes);
+      setBusy(false);
+      onDone();
+    } catch {
+      setBusy(false);
+      setErr("Network error. Check the internet and try again.");
+    }
+  };
+  const pill = (on: boolean, tone: string) => `flex-1 text-[11px] h-8 ${on ? tone : "bg-[#0f1830] text-[#8290aa] hover:text-white"}`;
+  return (
+    <div className="mt-2 p-3 rounded-lg bg-[#0f1830] border border-[#21d9cc]/40 space-y-2.5" onClick={(e) => e.stopPropagation()}>
+      <label className="block">
+        <span className="block text-[10px] font-semibold text-[#8290aa] mb-1">Nickname (only admins see it)</span>
+        <Input value={nick} onChange={(e) => setNick(e.target.value.slice(0, 40))} placeholder="e.g. Ali from Lahore" className="bg-[#17223b] border-[#263047] text-white h-9" />
+      </label>
+      <div>
+        <span className="block text-[10px] font-semibold text-[#8290aa] mb-1">Base</span>
+        <div className="flex gap-1">
+          <Button onClick={() => setBase("none")} className={pill(base === "none", "bg-[#263047] text-white")}>None</Button>
+          <Button onClick={() => setBase("active")} className={pill(base === "active", "bg-emerald-600 text-white")}>Active Base</Button>
+          <Button onClick={() => setBase("deposit")} className={pill(base === "deposit", "bg-amber-500 text-[#0b1021] font-bold")}>Deposit Base</Button>
+        </div>
+      </div>
+      {showRank && (
+        <div>
+          <span className="block text-[10px] font-semibold text-[#8290aa] mb-1">Agent role</span>
+          <div className="flex gap-1">
+            <Button onClick={() => setRk("none")} className={pill(rk === "none", "bg-[#263047] text-white")}>Not agent</Button>
+            <Button onClick={() => setRk("agent")} className={pill(rk === "agent", "bg-sky-500 text-white")}>Agent</Button>
+            <Button onClick={() => setRk("head")} className={pill(rk === "head", "bg-violet-500 text-white")}>Head agent</Button>
+          </div>
+        </div>
+      )}
+      {err && <div className="text-[11px] text-red-400">{err}</div>}
+      <div className="flex gap-2 justify-end">
+        <Button onClick={onDone} className="text-xs h-8 bg-[#17223b] text-white hover:bg-[#1e2a44]">Cancel</Button>
+        <Button disabled={busy} onClick={save} className="text-xs h-8 bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold disabled:opacity-50">{busy ? "Saving…" : "Save"}</Button>
+      </div>
+    </div>
+  );
+}
+
 function AgentsView() {
   const [data, setData] = useState<{ day: string; items: AgentRow[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "head" | "agent">("all");
   const [manage, setManage] = useState<string | null>(null);
-  const load = () => loadAgentRows().then((d) => { if (d) setData(d); setLoading(false); });
+  const notes = useMemberNotes();
+  const load = () => { refreshMemberNotes(); return loadAgentRows().then((d) => { if (d) setData(d); setLoading(false); }); };
   useEffect(() => SW.poll(load, 20000), []);
 
   const q = search.trim();
+  const ql = q.toLowerCase();
   const items = (data?.items ?? [])
     .filter((a) => (filter === "all" ? true : a.rank === filter))
-    .filter((a) => !q || a.uid.includes(q) || a.phone.includes(q));
+    .filter((a) => !q || a.uid.includes(q) || a.phone.includes(q) || (notes[a.uid]?.nick || "").toLowerCase().includes(ql));
   const exact = q ? (data?.items ?? []).find((a) => a.uid === q) : undefined;
   const totals = (data?.items ?? []).reduce(
     (t, a) => ({ agents: t.agents + 1, comm: t.comm + a.yesterday_commission, sal: t.sal + a.salary_balance, adv: t.adv + a.advance_balance }),
@@ -1561,7 +1671,7 @@ function AgentsView() {
         <div className="flex items-center gap-2 flex-wrap">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-[#8290aa] absolute left-3 top-1/2 -translate-y-1/2" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value.trim())} placeholder="Search agent by UID (or phone)" inputMode="numeric" className="pl-9 bg-[#17223b] border-[#263047] text-white h-11 text-base" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by UID, phone or nickname" className="pl-9 bg-[#17223b] border-[#263047] text-white h-11 text-base" />
           </div>
           {exact && (
             <Button onClick={() => setManage(exact.phone)} className="bg-[#21d9cc] hover:bg-[#1cc4b8] text-[#0b1021] font-bold h-11">Open UID {exact.uid}</Button>
@@ -1603,14 +1713,16 @@ function AgentsView() {
           <div className="grid gap-2">
             {items.map((a) => (
               <button key={a.id} onClick={() => setManage(a.phone)} className="text-left p-3 rounded-xl bg-[#17223b] border border-[#263047] hover:border-[#21d9cc]/60 transition-colors">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <span className="text-white font-bold">UID {a.uid}</span>
-                    <span className="text-[11px] text-[#8290aa]">{a.phone}</span>
-                    <span className={`text-[11px] px-2 py-0.5 rounded-full ${a.rank === "head" ? "bg-violet-500/20 text-violet-300" : "bg-sky-500/20 text-sky-300"}`}>{a.rank === "head" ? "Head agent" : "Agent"}</span>
-                    {a.is_admin && <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">Staff</span>}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    {notes[a.uid]?.nick && <div className="text-[13px] font-bold text-[#21d9cc] truncate">{notes[a.uid]!.nick}</div>}
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <span className="text-white font-bold">UID {a.uid}</span>
+                      <span className="text-[11px] text-[#8290aa]">{a.phone}</span>
+                    </div>
+                    <MemberTags rank={a.rank} base={notes[a.uid]?.base} staff={a.is_admin} />
                   </div>
-                  <span className="text-xs font-bold text-[#21d9cc]">Manage →</span>
+                  <span className="text-xs font-bold text-[#21d9cc] shrink-0">Manage →</span>
                 </div>
                 <div className="grid grid-cols-3 md:grid-cols-6 gap-2 mt-2 text-[11px]">
                   {[
@@ -1633,12 +1745,22 @@ function AgentsView() {
         )}
       </div>
 
-      {current && <AgentManageModal agent={current} day={data?.day || ""} onClose={() => setManage(null)} onChanged={load} />}
+      {current && (
+        <AgentManageModal
+          agent={current}
+          day={data?.day || ""}
+          onClose={() => setManage(null)}
+          onChanged={load}
+          rankOf={(phone) => { const m = data?.items.find((x) => x.phone === phone); return m && m.agent_marked ? m.rank : "none"; }}
+        />
+      )}
     </div>
   );
 }
 
-function AgentManageModal({ agent, day, onClose, onChanged }: { agent: AgentRow; day: string; onClose: () => void; onChanged: () => void }) {
+function AgentManageModal({ agent, day, onClose, onChanged, rankOf }: { agent: AgentRow; day: string; onClose: () => void; onChanged: () => void; rankOf: (phone: string) => MemberRank }) {
+  const notes = useMemberNotes();
+  const [editing, setEditing] = useState<string | null>(null);
   const [detail, setDetail] = useState<SW.AdminAgentDetail | null>(null);
   const [wallet, setWallet] = useState<Awaited<ReturnType<typeof loadWalletLog>>>(null);
   const [tab, setTab] = useState<"salary" | "advance" | "stats" | "team">("salary");
@@ -1750,8 +1872,14 @@ function AgentManageModal({ agent, day, onClose, onChanged }: { agent: AgentRow;
     <div className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-3" onClick={onClose}>
       <div className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[#0f1830] border border-[#263047] rounded-2xl p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0 space-y-1">
+            {notes[agent.uid]?.nick && <div className="text-sm font-bold text-[#21d9cc] truncate">{notes[agent.uid]!.nick}</div>}
             <h3 className="text-base font-bold text-white">UID {agent.uid} · {agent.phone}</h3>
+            <div className="flex items-center gap-2 flex-wrap">
+              <MemberTags rank={agent.agent_marked ? agent.rank : "none"} base={notes[agent.uid]?.base} />
+              <button onClick={() => setEditing(editing === agent.phone ? null : agent.phone)} className="text-[11px] font-bold text-[#21d9cc]">✎ Nickname & base</button>
+            </div>
+            {editing === agent.phone && <MemberEditor uid={agent.uid} phone={agent.phone} rank={agent.agent_marked ? agent.rank : "none"} showRank={false} onDone={() => setEditing(null)} />}
             <p className="text-xs text-[#8290aa]">{agent.direct_count} direct · {agent.team_count} in team · Total commission {agentRs(agent.total_commission)} · Total salary paid {agentRs(agent.total_salary)}</p>
           </div>
           <Button onClick={onClose} className="bg-[#17223b] hover:bg-[#1e2a44] text-white text-xs h-8">Close</Button>
@@ -1917,20 +2045,38 @@ function AgentManageModal({ agent, day, onClose, onChanged }: { agent: AgentRow;
         )}
 
         {tab === "team" && (
-          <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047]">
+          <div className="p-3 bg-[#17223b] rounded-xl border border-[#263047] space-y-2">
             {(detail?.members.length ?? 0) === 0 ? (
               <div className="text-xs text-[#8290aa]">No team members.</div>
             ) : (
-              <table className="w-full text-[12px]">
-                <thead><tr className="text-[#8290aa] text-left"><th className="py-1">Phone</th><th>UID</th><th>Level</th><th>Total deposit</th><th className="text-right">Joined</th></tr></thead>
-                <tbody>
-                  {detail!.members.map((m) => (
-                    <tr key={m.phone} className="border-t border-[#263047]/60 text-white">
-                      <td className="py-1">{m.phone}</td><td>{m.uid}</td><td>{m.level === 1 ? "Direct" : `Level ${m.level}`}</td><td>{agentRs(m.deposit)}</td><td className="text-right text-[#8290aa]">{new Date(m.joined).toLocaleDateString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <>
+                <div className="text-[11px] text-[#8290aa]">Tap ✎ to add a nickname, mark Active Base / Deposit Base, or make a member Agent / Head agent.</div>
+                {detail!.members.map((m) => {
+                  const note = notes[m.uid] || {};
+                  const rk = rankOf(m.phone);
+                  return (
+                    <div key={m.phone} className="p-3 rounded-lg bg-[#0f1830] border border-[#263047]">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          {note.nick && <div className="text-[13px] font-bold text-[#21d9cc] truncate">{note.nick}</div>}
+                          <div className="flex items-baseline gap-2 flex-wrap">
+                            <span className="font-mono text-white font-semibold">{m.phone}</span>
+                            <span className="text-[11px] text-[#8290aa]">UID {m.uid}</span>
+                          </div>
+                          <MemberTags rank={rk} base={note.base} />
+                        </div>
+                        <button onClick={() => setEditing(editing === m.phone ? null : m.phone)} className="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-md bg-[#17223b] border border-[#263047] text-[#21d9cc] hover:border-[#21d9cc]/60">✎ Edit</button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 mt-2 text-[11px]">
+                        <div><div className="text-[#8290aa]">Level</div><div className="text-white font-semibold">{m.level === 1 ? "Direct" : `Level ${m.level}`}</div></div>
+                        <div><div className="text-[#8290aa]">Total deposit</div><div className="text-amber-300 font-semibold">{agentRs(m.deposit)}</div></div>
+                        <div className="text-right"><div className="text-[#8290aa]">Joined</div><div className="text-white">{new Date(m.joined).toLocaleDateString()}</div></div>
+                      </div>
+                      {editing === m.phone && <MemberEditor uid={m.uid} phone={m.phone} rank={rk} onDone={() => setEditing(null)} onRankChanged={onChanged} />}
+                    </div>
+                  );
+                })}
+              </>
             )}
           </div>
         )}
