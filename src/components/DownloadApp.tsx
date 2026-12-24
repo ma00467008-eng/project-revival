@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Path of the real Android app (public/92flash.apk on GitHub, built for 92flash11.site). */
-export const APK_URL = "/92flash.apk";
+export const APK_URL = "/star-club.apk";
 const BANNER = "/pakvip/download-banner.png";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
