@@ -91,20 +91,20 @@ export default function AgencySettings({ onSaved }: { onSaved: (key: string, val
     setTimeout(() => setSaved(""), 4000);
   };
 
-  const box = "p-4 bg-[#FFFFFF] rounded-xl border border-[#EADFD3] space-y-3";
-  const lbl = "block text-[11px] font-semibold text-[#768096] mb-1";
-  const inp = "bg-[#F2F3F5] border-[#EADFD3] text-white h-9";
+  const box = "p-4 bg-[#222121] rounded-xl border border-[#454037] space-y-3";
+  const lbl = "block text-[11px] font-semibold text-[#A8A5A1] mb-1";
+  const inp = "bg-[#1A1918] border-[#454037] text-white h-9";
 
   return (
     <div className="admin-panel p-5 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h3 className="text-base font-bold text-[#1E2637]">Agency & referral</h3>
-          <p className="text-xs text-[#768096]">Invitation link address, team commission and Partner rewards on the Earn page</p>
+          <h3 className="text-base font-bold text-[#F5F3F0]">Agency & referral</h3>
+          <p className="text-xs text-[#A8A5A1]">Invitation link address, team commission and Partner rewards on the Earn page</p>
         </div>
         <div className="flex items-center gap-2">
           {saved && <span className="text-xs text-emerald-400">{saved}</span>}
-          <Button onClick={save} className="bg-[#B1835A] hover:bg-[#B1835A] text-[#FFFFFF] font-bold text-xs h-8">Save agency settings</Button>
+          <Button onClick={save} className="bg-[#F0960E] hover:bg-[#F0960E] text-[#FFFFFF] font-bold text-xs h-8">Save agency settings</Button>
         </div>
       </div>
       {error && <p className="text-xs text-rose-400">{error}</p>}
@@ -112,45 +112,45 @@ export default function AgencySettings({ onSaved }: { onSaved: (key: string, val
       <div className="grid md:grid-cols-2 gap-3">
         <div className={box}>
           <div>
-            <div className="text-sm font-bold text-[#1E2637]">Invitation link address</div>
-            <div className="text-[11px] text-[#768096]">Your live site address. Every player's invitation link starts with it, even when the page is opened from a preview. Leave empty to use the address the page is open on.</div>
+            <div className="text-sm font-bold text-[#F5F3F0]">Invitation link address</div>
+            <div className="text-[11px] text-[#A8A5A1]">Your live site address. Every player's invitation link starts with it, even when the page is opened from a preview. Leave empty to use the address the page is open on.</div>
           </div>
           <label className="block">
             <span className={lbl}>Site address</span>
             <Input value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://yoursite.com" className={inp} />
           </label>
-          <p className="text-[11px] text-[#768096] break-all">Example link: {(site.trim().replace(/\/+$/, "") || "https://92flash11.site")}/register?invitationCode=12345678901</p>
+          <p className="text-[11px] text-[#A8A5A1] break-all">Example link: {(site.trim().replace(/\/+$/, "") || "https://92flash11.site")}/register?invitationCode=12345678901</p>
         </div>
 
         <div className={box}>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="text-sm font-bold text-[#1E2637]">Team commission</div>
-              <div className="text-[11px] text-[#768096]">% of every bet made by the agent's team (levels 1–6). Shown on the Agency page, in Rebate ratio and Invitation rules.</div>
+              <div className="text-sm font-bold text-[#F5F3F0]">Team commission</div>
+              <div className="text-[11px] text-[#A8A5A1]">% of every bet made by the agent's team (levels 1–6). Shown on the Agency page, in Rebate ratio and Invitation rules.</div>
             </div>
           </div>
           <label className="block">
             <span className={lbl}>Commission rate</span>
             <div className="flex items-center gap-1.5">
               <Input defaultValue={String(comm.rate)} key={`rate-${comm.rate}`} onBlur={(e) => setComm((c) => ({ ...c, rate: num(e.target.value) }))} inputMode="decimal" className={inp} />
-              <span className="text-xs text-[#768096] w-6">%</span>
+              <span className="text-xs text-[#A8A5A1] w-6">%</span>
             </div>
           </label>
           <div className="flex items-center justify-between gap-3 pt-1">
             <div>
-              <div className="text-[12px] font-semibold text-[#1E2637]">Pay automatically into the wallet</div>
-              <div className="text-[11px] text-[#768096]">After 12:00 AM each agent gets yesterday's commission, once per day. Turn on only if commission isn't already paid another way, or it gets paid twice.</div>
+              <div className="text-[12px] font-semibold text-[#F5F3F0]">Pay automatically into the wallet</div>
+              <div className="text-[11px] text-[#A8A5A1]">After 12:00 AM each agent gets yesterday's commission, once per day. Turn on only if commission isn't already paid another way, or it gets paid twice.</div>
             </div>
             <Switch checked={comm.autoPay} onCheckedChange={(v) => setComm((c) => ({ ...c, autoPay: v }))} />
           </div>
-          <p className="text-[11px] text-[#768096]">Example: team bets Rs 100,000 → commission Rs {(100000 * comm.rate / 100).toLocaleString()}</p>
+          <p className="text-[11px] text-[#A8A5A1]">Example: team bets Rs 100,000 → commission Rs {(100000 * comm.rate / 100).toLocaleString()}</p>
         </div>
       </div>
 
       <div className={box}>
         <div>
-          <div className="text-sm font-bold text-[#1E2637]">Partner rewards</div>
-          <div className="text-[11px] text-[#768096]">When an invited player's 1st, 2nd or 3rd deposit is at least the deposit amount and they have bet the turnover, within the days below of registering, the inviter gets the reward. The highest matching row is paid, once per deposit.</div>
+          <div className="text-sm font-bold text-[#F5F3F0]">Partner rewards</div>
+          <div className="text-[11px] text-[#A8A5A1]">When an invited player's 1st, 2nd or 3rd deposit is at least the deposit amount and they have bet the turnover, within the days below of registering, the inviter gets the reward. The highest matching row is paid, once per deposit.</div>
         </div>
         <label className="block w-40">
           <span className={lbl}>Days after registering</span>
@@ -158,7 +158,7 @@ export default function AgencySettings({ onSaved }: { onSaved: (key: string, val
         </label>
         {[1, 2, 3].map((type) => (
           <div key={type} className="space-y-2">
-            <div className="text-[12px] font-bold text-[#A0703F]">{DEP[type]}</div>
+            <div className="text-[12px] font-bold text-[#F08C1A]">{DEP[type]}</div>
             {partner.items.map((t, i) => t.type !== type ? null : (
               <div key={i} className="flex items-end gap-2">
                 <label className="flex-1"><span className={lbl}>Deposit from (Rs)</span>
@@ -170,7 +170,7 @@ export default function AgencySettings({ onSaved }: { onSaved: (key: string, val
                 <button onClick={() => setPartner((p) => ({ ...p, items: p.items.filter((_, j) => j !== i) }))} className="h-9 w-9 flex items-center justify-center rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30" aria-label="Remove row"><Trash2 className="w-4 h-4" /></button>
               </div>
             ))}
-            <Button onClick={() => setPartner((p) => ({ ...p, items: [...p.items, { type, rechargeAmount: 0, betAmount: 0, rewardAmount: 0 }] }))} className="bg-[#FFFFFF] hover:bg-[#FFFFFF] text-[#1E2637] text-xs h-8"><Plus className="w-3.5 h-3.5 mr-1" /> Add {DEP[type]} row</Button>
+            <Button onClick={() => setPartner((p) => ({ ...p, items: [...p.items, { type, rechargeAmount: 0, betAmount: 0, rewardAmount: 0 }] }))} className="bg-[#222121] hover:bg-[#222121] text-[#F5F3F0] text-xs h-8"><Plus className="w-3.5 h-3.5 mr-1" /> Add {DEP[type]} row</Button>
           </div>
         ))}
       </div>
