@@ -145,8 +145,8 @@ function payoutMultiple(sel: Select, n: number) {
 
 // ---------- colors (92coco light gold look) ----------
 const C = {
-  bg: "#F7F8FF", card: "#FFFFFF", card2: "#F7F8FF", pill: "#F6F6F6", border: "#EFEFF3",
-  text: "#1E2637", text2: "#8C8C9A", gold1: "#D9AD82", gold2: "#B1835A",
+  bg: "#1A1918", card: "#222121", card2: "#1A1918", pill: "#3B3833", border: "#454037",
+  text: "#F5F3F0", text2: "#A8A5A1", gold1: "#F5B73B", gold2: "#F0960E",
   green: "#18B660", red: "#FB5B5B", violet: "#C86EFF", big: "#FEAA57", small: "#6EA8F4",
 };
 const GOLD = `linear-gradient(180deg, ${C.gold1}, ${C.gold2})`;
@@ -464,7 +464,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
         <span className="absolute w-[16px] h-[16px] rounded-full -translate-x-1/2" style={{ left: "50%", bottom: -8, backgroundColor: C.bg }} />
         <span className="absolute border-l border-dashed border-white/80" style={{ left: "50%", top: 14, bottom: 14 }} />
         <button onClick={() => setShowRules("how")} className="absolute flex items-center justify-center gap-[2.5px] rounded-[30px]"
-          style={{ top: 11, left: 11, height: 23, width: 150, fontSize: 11, border: "0.5px solid #fff" }}>
+          style={{ top: 11, left: 11, height: 23, width: 150, fontSize: 11, border: "0.5px solid #454037" }}>
           <ScrollText style={{ width: 16, height: 16 }} /> How to play
         </button>
         <div className="absolute" style={{ top: 36, left: 11, height: 25, lineHeight: "25px", fontSize: 11, padding: "0 6px" }}>WinGo {MODE_TAG[mode.key]}</div>
@@ -475,14 +475,14 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
         <div className="absolute flex gap-[4.5px]" style={{ bottom: 38, right: 13, height: 30 }}>
           {digits.map((d, i) => (
             <span key={`${i}${d}`} className={`flex items-center justify-center font-bold ${d === ":" ? "" : "animate-[wgflip_.25s_ease-out]"}`}
-              style={{ width: d === ":" ? 15 : 20, height: 30, fontSize: 18, backgroundColor: "#fff", color: C.text, clipPath: i === 0 ? "polygon(0 30%,30% 0,100% 0,100% 100%,0 100%)" : i === 4 ? "polygon(0 0,100% 0,100% 70%,70% 100%,0 100%)" : undefined }}>{d}</span>
+              style={{ width: d === ":" ? 15 : 20, height: 30, fontSize: 18, backgroundColor: "#222121", color: C.text, clipPath: i === 0 ? "polygon(0 30%,30% 0,100% 0,100% 100%,0 100%)" : i === 4 ? "polygon(0 0,100% 0,100% 70%,70% 100%,0 100%)" : undefined }}>{d}</span>
           ))}
         </div>
         <div className="absolute font-bold" style={{ bottom: 8.5, right: 11, height: 19.5, lineHeight: "19.5px", fontSize: 14 }}>{cur.id}</div>
       </div>
 
       {/* Betting area (285.5px) */}
-      <div className="relative mx-[13px] mt-[11px] mb-[12px] rounded-[10px] bg-white" style={{ padding: "7px 10px 9.5px 7px", boxShadow: "0 2px 8px rgba(0,0,0,.04)" }}>
+      <div className="relative mx-[13px] mt-[11px] mb-[12px] rounded-[10px] bg-[#222121]" style={{ padding: "7px 10px 9.5px 7px", boxShadow: "0 2px 8px rgba(0,0,0,.04)" }}>
         <div className="flex justify-between h-[35px]">
           {(["green", "violet", "red"] as Select[]).map((s) => (
             <button key={s} onClick={() => openSheet(s)} className="h-[35px] text-white active:scale-95 transition"
@@ -497,7 +497,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
           ))}
         </div>
         <div className="mt-[11px] h-[34px] flex items-center justify-between">
-          <button onClick={randomPick} className="w-[80px] h-[34px] rounded-[8px] bg-white" style={{ border: `1px solid ${C.red}`, color: C.red, fontSize: 14 }}>Random</button>
+          <button onClick={randomPick} className="w-[80px] h-[34px] rounded-[8px] bg-[#222121]" style={{ border: `1px solid ${C.red}`, color: C.red, fontSize: 14 }}>Random</button>
           {[1, 5, 10, 20, 50, 100].map((x) => (
             <button key={x} onClick={() => setPresetQty(x)} className="w-[37px] h-[30px] rounded-[8px]"
               style={presetQty === x ? { backgroundColor: C.green, color: "#fff", fontSize: 12 } : { backgroundColor: C.card2, color: C.text2, fontSize: 12 }}>X{x}</button>
@@ -513,7 +513,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
           <div className="absolute inset-0 rounded-[10px] flex items-center justify-center gap-[39px] z-10" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
             {pad(cur.remaining, 2).split("").map((d, i) => (
               <span key={i} className="rounded-[15px] flex items-center justify-center font-bold leading-none"
-                style={{ padding: "0 15px", height: 170, fontSize: 140, backgroundColor: "#F6F6F6", color: C.gold2 }}>{d}</span>
+                style={{ padding: "0 15px", height: 170, fontSize: 140, backgroundColor: "#3B3833", color: C.gold2 }}>{d}</span>
             ))}
           </div>
         )}
@@ -524,7 +524,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
 
       <div className="mx-[13px] mt-[15px] mb-[30px]">
         {tab === "history" && (
-          <div className="rounded-[5px_5px_10px_10px] overflow-hidden bg-white text-center" style={{ fontSize: 12 }}>
+          <div className="rounded-[5px_5px_10px_10px] overflow-hidden bg-[#222121] text-center" style={{ fontSize: 12 }}>
             <div className="grid grid-cols-[10fr_5fr_5fr_4fr] items-center h-[40px] text-white" style={{ background: GOLD_H, fontWeight: 500 }}>
               <span>Period</span><span>Number</span><span>Big Small</span><span>Color</span>
             </div>
@@ -541,7 +541,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
         )}
 
         {tab === "chart" && (
-          <div className="rounded-[5px_5px_10px_10px] overflow-hidden bg-white" style={{ fontSize: 12 }}>
+          <div className="rounded-[5px_5px_10px_10px] overflow-hidden bg-[#222121]" style={{ fontSize: 12 }}>
             <div className="flex h-[40px] items-center text-white font-bold" style={{ background: GOLD_H, fontSize: 13 }}>
               <span className="text-center" style={{ width: "30%" }}>Period</span><span className="text-center" style={{ width: "70%" }}>Number</span>
             </div>
@@ -553,7 +553,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                     {f && (
                       <div className="flex-1 flex justify-between pr-[7.5px]">
                         {stats.map((s) => (
-                          <span key={s.d} className="w-[18px] h-[18px] flex items-center justify-center" style={li === 1 ? { borderRadius: "50%", border: `0.5px solid #FD565C`, color: "#FD565C", fontSize: 13 } : { color: "#9DA7B3", fontSize: 13 }}>{f(s)}</span>
+                          <span key={s.d} className="w-[18px] h-[18px] flex items-center justify-center" style={li === 1 ? { borderRadius: "50%", border: `0.5px solid #FD565C`, color: "#FD565C", fontSize: 13 } : { color: "#A8A5A1", fontSize: 13 }}>{f(s)}</span>
                         ))}
                       </div>
                     )}
@@ -567,12 +567,12 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                   points={rows.map((h, i) => `${10 + BS_W + h.n * 19 + 7.5},${i * 50 + 25}`).join(" ")} />
               </svg>
               {rows.map((h) => (
-                <div key={h.id} className="flex items-center h-[50px] px-[10px]" style={{ borderBottom: `0.5px solid #E1E3F2` }}>
+                <div key={h.id} className="flex items-center h-[50px] px-[10px]" style={{ borderBottom: `0.5px solid #454037` }}>
                   <span style={{ width: BS_W, color: C.text }}>{h.id}</span>
                   <div className="flex items-center">
                     {Array.from({ length: 10 }, (_, d) => (
                       <span key={d} className="relative w-[15px] h-[15px] rounded-full flex items-center justify-center mr-[4px]"
-                        style={d === h.n ? { background: ballBg(d), color: "#fff", zIndex: 2, fontSize: 12 } : { border: "0.5px solid #E1E3F2", color: "#BBB", backgroundColor: "#fff", fontSize: 12 }}>{d}</span>
+                        style={d === h.n ? { background: ballBg(d), color: "#fff", zIndex: 2, fontSize: 12 } : { border: "0.5px solid #454037", color: "#BBB", backgroundColor: "#222121", fontSize: 12 }}>{d}</span>
                     ))}
                     <span className="ml-[3px] w-[15px] h-[15px] rounded-full flex items-center justify-center text-white" style={{ fontSize: 11, backgroundColor: isBig(h.n) ? "#F3BD14" : "#609DEC" }}>{isBig(h.n) ? "B" : "S"}</span>
                   </div>
@@ -585,7 +585,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
 
         {tab === "mine" && (
           <div>
-            <div className="rounded-[10px] bg-white px-[12px]">
+            <div className="rounded-[10px] bg-[#222121] px-[12px]">
               {modeBets.length === 0 && <div className="py-[40px] text-center" style={{ fontSize: 13, color: C.text2 }}>No data</div>}
               {modeBets.slice((page - 1) * pageSize, page * pageSize).map((b) => (
                 <MyHistoryRow key={b.id}
@@ -612,11 +612,11 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
       {/* Bet sheet */}
       {sheet && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60" onClick={() => setSheet(null)}>
-          <div className="w-full max-w-[375px] rounded-t-[16px] overflow-hidden bg-white" style={{ color: C.text }} onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-[375px] rounded-t-[16px] overflow-hidden bg-[#222121]" style={{ color: C.text }} onClick={(e) => e.stopPropagation()}>
             <div className="relative h-[95px] pt-[15px] text-center text-white" style={{ background: selColor(sheet) }}>
               <div className="font-bold h-[22px]" style={{ fontSize: 18 }}>{mode.label}</div>
-              <div className="mx-auto mt-[8px] w-[280px] h-[25px] rounded-[5px] bg-white flex items-center justify-center font-medium" style={{ fontSize: 13, color: C.text }}>Select&nbsp;&nbsp;{selLabel(sheet)}</div>
-              <div className="absolute inset-x-0 bottom-0 h-[30px] bg-white" style={{ clipPath: "polygon(0 100%,0 40%,50% 100%,100% 40%,100% 100%)" }} />
+              <div className="mx-auto mt-[8px] w-[280px] h-[25px] rounded-[5px] bg-[#222121] flex items-center justify-center font-medium" style={{ fontSize: 13, color: C.text }}>Select&nbsp;&nbsp;{selLabel(sheet)}</div>
+              <div className="absolute inset-x-0 bottom-0 h-[30px] bg-[#222121]" style={{ clipPath: "polygon(0 100%,0 40%,50% 100%,100% 40%,100% 100%)" }} />
             </div>
             <div style={{ padding: "18px 13px 20px", fontSize: 16 }} className="space-y-[15px]">
               <div className="flex items-center justify-between h-[28px]">
@@ -740,7 +740,7 @@ export default function WinGoGame({ phone, balance, onClose, onAdjustBalance, on
                   <div className="h-5 rounded-full" style={{ background: t.slot, boxShadow: `0 0 0 4px ${t.rim}, inset 0 4px 6px rgba(0,0,0,.45)` }} />
                   <div className="relative -mt-3.5 mx-4" style={{ filter: "drop-shadow(0 6px 6px rgba(0,0,0,.25))" }}>
                     <div className="pt-4 pb-4 px-3"
-                      style={{ background: "linear-gradient(180deg,#E4E5EB 0%,#FFFFFF 22%,#FFFFFF 78%,#ECEDF2 92%,#D9DBE3 100%)", clipPath: "polygon(0 0,100% 0,100% 100%,97% 97%,50% 94%,3% 97%,0 100%)", borderRadius: "0 0 6px 6px" }}>
+                      style={{ background: "linear-gradient(180deg,#2B2A28 0%,#222121 22%,#222121 78%,#2B2A28 92%,#2B2A28 100%)", clipPath: "polygon(0 0,100% 0,100% 100%,97% 97%,50% 94%,3% 97%,0 100%)", borderRadius: "0 0 6px 6px" }}>
                       {w ? (
                         <>
                           <div className="text-[14px] font-bold leading-none" style={{ color: t.ticketTxt }}>Bonus</div>
