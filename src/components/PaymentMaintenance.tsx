@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
+import { getPaymentMaintLive } from "@/lib/payment-maint.functions";
 
 // Deposit / withdrawal maintenance, switched on from Admin > Settings.
 // Saved in site_settings under this key. The database also blocks new
@@ -31,24 +32,35 @@ export function readPaymentMaint(): PaymentMaint {
 /** Reads the latest switch from the server and caches it. */
 export async function fetchPaymentMaint(): Promise<PaymentMaint> {
   try {
-    const { data } = await (supabase as any).from("site_settings").select("value").eq("key", PAYMENT_MAINT_KEY).maybeSingle();
-    const v = norm(data?.value);
-    localStorage.setItem(PAYMENT_MAINT_KEY, JSON.stringify(v));
-    return v;
-  } catch {
-    return readPaymentMaint();
-  }
+    // players can't read this setting directly (it is private), so ask the server
+    const r = await getPaymentMaintLive();
+    if (r.ok) {
+      const v = norm(r);
+      localStorage.setItem(PAYMENT_MAINT_KEY, JSON.stringify(v));
+      window.dispatchEvent(new Event("winzo-payment-maint"));
+      return v;
+    }
+  } catch {}
+  return readPaymentMaint();
 }
 
-/** Current maintenance state. Re-checks the server every time `recheck` changes (e.g. when a page opens). */
+/** Current maintenance state. Checks the server on start, every 15 s, when the tab is shown again, and each time `recheck` changes (e.g. when a page opens). */
 export function usePaymentMaint(recheck?: unknown): PaymentMaint {
   const [m, setM] = useState<PaymentMaint>(DEFAULT);
   useEffect(() => {
-    setM(readPaymentMaint());
-    let live = true;
-    fetchPaymentMaint().then((v) => live && setM(v));
-    return () => { live = false; };
-  }, [recheck]);
+    const sync = () => setM(readPaymentMaint());
+    sync();
+    const t = setInterval(fetchPaymentMaint, 15000);
+    const onShow = () => { if (document.visibilityState === "visible") fetchPaymentMaint(); };
+    window.addEventListener("winzo-payment-maint", sync);
+    document.addEventListener("visibilitychange", onShow);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("winzo-payment-maint", sync);
+      document.removeEventListener("visibilitychange", onShow);
+    };
+  }, []);
+  useEffect(() => { fetchPaymentMaint(); }, [recheck]);
   return m;
 }
 
@@ -101,7 +113,8 @@ export function PaymentMaintenanceSettings() {
     setSaving(false);
     if (error) { setNote("Not saved: " + error.message); return; }
     localStorage.setItem(PAYMENT_MAINT_KEY, JSON.stringify(next));
-    setNote("Saved. Players see it the next time they open Deposit or Withdraw.");
+    window.dispatchEvent(new Event("winzo-payment-maint"));
+    setNote("Saved. Players see it within 15 seconds and every time they open Deposit or Withdraw.");
   };
 
   const row = "flex items-center justify-between p-3.5 bg-[#17223b] rounded-xl border border-[#263047]";
