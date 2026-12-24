@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { PvPage, PvNav, PvEmpty } from "./PakvipWallet";
+import { useAgentLines } from "@/lib/support-store";
 import { ER_SPRITE, ER_LV, ER_SERVER_BG, ER_SERVICE_ICON } from "./earnAssets";
 
 // ============================================================
@@ -203,16 +204,15 @@ export function RebateRatioPage({ onBack }: { onBack: () => void }) {
 // Agent line customer service
 // ------------------------------------------------------------
 export function AgentLinePage({ onBack }: { onBack: () => void }) {
-  const lines = [
-    { name: "Official Telegram Channel", sub: "@prediction_officials", href: "https://t.me/prediction_officials" },
-    { name: "WhatsApp VIP Support", sub: "+92 300 1234567", href: "https://wa.me/923001234567" },
-  ];
+  // Names and links are set in Admin > Live Support > Agent line links
+  const lines = useAgentLines();
   return (
     <Shell title="Agent line customer service" onBack={onBack}>
       <div className="er-belly"><img src={ER_SERVER_BG} alt="" /></div>
       <div className="er-sv">
-        {lines.map((l) => (
-          <a key={l.href} href={l.href} target="_blank" rel="noreferrer">
+        {lines && lines.length === 0 && <PvEmpty text="No data" />}
+        {(lines || []).map((l, i) => (
+          <a key={`${l.link}-${i}`} href={l.link} target="_blank" rel="noreferrer">
             <img src={ER_SERVICE_ICON} alt="" />
             <div className="t"><h3>{l.name}</h3><p>{l.sub}</p></div>
             <span className="go">Contact</span>
