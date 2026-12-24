@@ -58,17 +58,17 @@ function useEmailCode(toast: (m: string) => void) {
   return { send, check, reset, left, sent: code !== null };
 }
 
-const card = "rounded-2xl border p-4 bg-[#FFFFFF] border-[#EADFD3]";
-const inputCls = "w-full h-11 rounded-xl bg-[#F2F3F5] border border-[#EADFD3] px-3 text-[14px] text-white placeholder:text-[#A0A7B6] outline-none focus:border-[#B1835A]";
+const card = "rounded-2xl border p-4 bg-[#222121] border-[#454037]";
+const inputCls = "w-full h-11 rounded-xl bg-[#1A1918] border border-[#454037] px-3 text-[14px] text-white placeholder:text-[#A8A5A1] outline-none focus:border-[#F0960E]";
 const btnCls = "w-full py-3 rounded-full text-[15px] font-black text-[#FFFFFF] active:scale-[0.98] transition disabled:opacity-50";
-const btnBg = { background: "linear-gradient(90deg,#B1835A,#D9AD82)" };
+const btnBg = { background: "linear-gradient(90deg,#F0960E,#F5B73B)" };
 
 function PwInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
       <input type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={inputCls + " pr-10"} />
-      <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#768096]" aria-label="Show password">
+      <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A8A5A1]" aria-label="Show password">
         {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>
     </div>
@@ -89,10 +89,10 @@ function CodeRow({ value, onChange, left, sent, onSend, disabled }: { value: str
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-[60] bg-black/80 flex items-end sm:items-center justify-center" onClick={onClose}>
-      <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[#FFFFFF] p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-[#222121] p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h3 className="text-[15px] font-black text-[#1E2637]">{title}</h3>
-          <button onClick={onClose} aria-label="Close"><X className="w-5 h-5 text-[#768096]" /></button>
+          <h3 className="text-[15px] font-black text-[#F5F3F0]">{title}</h3>
+          <button onClick={onClose} aria-label="Close"><X className="w-5 h-5 text-[#A8A5A1]" /></button>
         </div>
         {children}
       </div>
@@ -231,12 +231,12 @@ export function SettingsPage({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
-      <div className="relative w-full max-w-md h-full flex flex-col bg-[#F2F3F5] text-[#1E2637]">
-        <div className="h-12 flex items-center justify-center border-b border-[#EADFD3] flex-shrink-0" style={{ background: "linear-gradient(90deg,#FFFFFF 0%,#FFFFFF 50%,#FFFFFF 100%)" }}>
-          <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#1E2637]" aria-label="Back">
+      <div className="relative w-full max-w-md h-full flex flex-col bg-[#1A1918] text-[#F5F3F0]">
+        <div className="h-12 flex items-center justify-center border-b border-[#454037] flex-shrink-0" style={{ background: "linear-gradient(90deg,#222121 0%,#222121 50%,#222121 100%)" }}>
+          <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#F5F3F0]" aria-label="Back">
             <ChevronRight className="w-5 h-5 rotate-180" />
           </button>
-          <h2 className="text-[15px] font-black text-[#1E2637]">Settings center</h2>
+          <h2 className="text-[15px] font-black text-[#F5F3F0]">Settings center</h2>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -246,37 +246,37 @@ export function SettingsPage({
               <span className="text-[14px] font-bold">Avatar</span>
               <span className="flex items-center gap-2">
                 <span className="w-11 h-11 rounded-full overflow-hidden flex items-center justify-center text-xl" style={{ background: av?.bg }}>{av?.img ? <img src={av.img} alt="Avatar" className="w-full h-full object-cover" draggable={false} /> : av?.emoji}</span>
-                <ChevronRight className="w-4 h-4 text-[#768096]" />
+                <ChevronRight className="w-4 h-4 text-[#A8A5A1]" />
               </span>
             </button>
-            <div className="h-px bg-[#F7F3EE]" />
+            <div className="h-px bg-[#2B2A28]" />
             <button onClick={() => { setNick(profile.nickname); setSheet("nickname"); }} className="w-full flex items-center justify-between py-3">
               <span className="text-[14px] font-bold">Nickname</span>
-              <span className="flex items-center gap-2 text-[13px] text-[#4A5060]">{profile.nickname}<Pencil className="w-3.5 h-3.5 text-[#A0703F]" /></span>
+              <span className="flex items-center gap-2 text-[13px] text-[#D6D2CC]">{profile.nickname}<Pencil className="w-3.5 h-3.5 text-[#F08C1A]" /></span>
             </button>
-            <div className="h-px bg-[#F7F3EE]" />
+            <div className="h-px bg-[#2B2A28]" />
             <button onClick={() => { navigator.clipboard?.writeText(profile.uid); toast("UID copied"); }} className="w-full flex items-center justify-between py-3">
               <span className="text-[14px] font-bold">UID</span>
-              <span className="flex items-center gap-2 text-[13px] font-mono text-[#4A5060]">{profile.uid}<Copy className="w-3.5 h-3.5 text-[#A0703F]" /></span>
+              <span className="flex items-center gap-2 text-[13px] font-mono text-[#D6D2CC]">{profile.uid}<Copy className="w-3.5 h-3.5 text-[#F08C1A]" /></span>
             </button>
           </div>
 
           {/* Change password */}
           <div className={card + " space-y-2.5"}>
-            <div className="flex items-center gap-2"><KeyRound className="w-4 h-4 text-[#A0703F]" /><h3 className="text-[14px] font-black">Change login password</h3></div>
+            <div className="flex items-center gap-2"><KeyRound className="w-4 h-4 text-[#F08C1A]" /><h3 className="text-[14px] font-black">Change login password</h3></div>
             <PwInput value={curPw} onChange={setCurPw} placeholder="Current password" />
             <PwInput value={newPw} onChange={setNewPw} placeholder="New password" />
             <PwInput value={newPw2} onChange={setNewPw2} placeholder="Confirm new password" />
             <button onClick={changePassword} className={btnCls} style={btnBg}>Save changes</button>
-            <button onClick={openForgot} className="w-full text-center text-[12px] font-bold text-[#A0703F]">Forgot password?</button>
+            <button onClick={openForgot} className="w-full text-center text-[12px] font-bold text-[#F08C1A]">Forgot password?</button>
           </div>
 
           {/* Bind email */}
           <div className={card + " space-y-2.5"}>
-            <div className="flex items-center gap-2"><Mail className="w-4 h-4 text-[#A0703F]" /><h3 className="text-[14px] font-black">Bind email</h3></div>
+            <div className="flex items-center gap-2"><Mail className="w-4 h-4 text-[#F08C1A]" /><h3 className="text-[14px] font-black">Bind email</h3></div>
             {boundEmail ? (
-              <div className="flex items-center justify-between h-11 rounded-xl bg-[#F2F3F5] border border-[#EADFD3] px-3">
-                <span className="text-[14px] text-[#1E2637]">{maskEmail(boundEmail)}</span>
+              <div className="flex items-center justify-between h-11 rounded-xl bg-[#1A1918] border border-[#454037] px-3">
+                <span className="text-[14px] text-[#F5F3F0]">{maskEmail(boundEmail)}</span>
                 <span className="flex items-center gap-1 text-[12px] font-bold text-[#17B15E]"><Lock className="w-3.5 h-3.5" /> Locked</span>
               </div>
             ) : (
@@ -286,7 +286,7 @@ export function SettingsPage({
                 <button onClick={bindEmail} className={btnCls} style={btnBg}>Bind email</button>
               </>
             )}
-            <ul className="text-[11px] text-[#768096] space-y-1 list-disc pl-4">
+            <ul className="text-[11px] text-[#A8A5A1] space-y-1 list-disc pl-4">
               <li>One email can only be bound to one account.</li>
               <li>Once bound, the email is locked. Contact customer service to change it.</li>
               <li>The verification code is valid for {CODE_SECONDS} seconds.</li>
@@ -300,7 +300,7 @@ export function SettingsPage({
             <div className="grid grid-cols-4 gap-3 max-h-[60vh] overflow-y-auto pr-1">
               {avatars.map((a, i) => (
                 <button key={i} onClick={() => { onUpdateProfile({ avatar: i }); setSheet(null); toast("Avatar updated"); }}
-                  className={`aspect-square rounded-full overflow-hidden flex items-center justify-center text-2xl border-[3px] ${profile.avatar === i ? "border-[#B1835A]" : "border-transparent"}`}
+                  className={`aspect-square rounded-full overflow-hidden flex items-center justify-center text-2xl border-[3px] ${profile.avatar === i ? "border-[#F0960E]" : "border-transparent"}`}
                   style={{ background: a.bg }}>{a.img ? <img src={a.img} alt={`Avatar ${i + 1}`} className="w-full h-full object-cover" loading="lazy" draggable={false} /> : a.emoji}</button>
               ))}
             </div>
@@ -320,7 +320,7 @@ export function SettingsPage({
           <Sheet title="Forgot password" onClose={() => setSheet(null)}>
             {fStep === "form" && (
               <>
-                <p className="text-[12px] text-[#768096]">Enter your phone number and the email bound to your account.</p>
+                <p className="text-[12px] text-[#A8A5A1]">Enter your phone number and the email bound to your account.</p>
                 <input value={fPhone} onChange={(e) => setFPhone(e.target.value.replace(/\D/g, "").slice(0, 12))} inputMode="numeric" placeholder="Phone number (03XXXXXXXXX)" className={inputCls} />
                 <input value={fEmail} onChange={(e) => setFEmail(e.target.value)} type="email" placeholder="Bound email" className={inputCls} />
                 <button onClick={forgotSubmit} className={btnCls} style={btnBg}>Send verification code</button>
@@ -328,7 +328,7 @@ export function SettingsPage({
             )}
             {fStep === "code" && (
               <>
-                <p className="text-[12px] text-[#768096]">Enter the code sent to {maskEmail(fEmail.trim().toLowerCase())} within {CODE_SECONDS} seconds.</p>
+                <p className="text-[12px] text-[#A8A5A1]">Enter the code sent to {maskEmail(fEmail.trim().toLowerCase())} within {CODE_SECONDS} seconds.</p>
                 <CodeRow value={fCode} onChange={setFCode} left={forgotSender.left} sent={forgotSender.sent} onSend={() => forgotSender.send(fEmail.trim().toLowerCase())} />
                 <button onClick={forgotVerify} className={btnCls} style={btnBg}>Verify</button>
               </>
@@ -343,7 +343,7 @@ export function SettingsPage({
             )}
             {fStep === "nomail" && (
               <>
-                <p className="text-[13px] text-[#4A5060]">No email is bound to this account, so we can't send a verification code. Please contact customer service for help resetting your password.</p>
+                <p className="text-[13px] text-[#D6D2CC]">No email is bound to this account, so we can't send a verification code. Please contact customer service for help resetting your password.</p>
                 <button onClick={() => { setSheet(null); onContactSupport(); }} className={btnCls + " flex items-center justify-center gap-2"} style={btnBg}>
                   <Headphones className="w-4 h-4" /> Contact customer service
                 </button>
