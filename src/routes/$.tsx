@@ -251,6 +251,20 @@ const THEME = {
   textL1: "#F5F3F0",
   textL2: "#A8A5A1",
 };
+// White theme used by the deposit, withdraw, history and customer care screens
+const LIGHT = {
+  bgL1: "#F2F3F5",
+  bgL2: "#FFFFFF",
+  bgL3: "#F7F3EE",
+  bgPill: "#EDE3D8",
+  border: "#EADFD3",
+  cyan: "#B1835A",
+  lime: "#D9AD82",
+  gradient: "linear-gradient(90deg, #D9AD82 0%, #B1835A 100%)",
+  textL1: "#1E2637",
+  textL2: "#768096",
+};
+
 
 // Official 3D Category Tabs from pakvip21 CDN
 const CATEGORIES = [
@@ -395,7 +409,7 @@ const PAY_STEPS: Record<DepositMethodId, string[]> = {
 const DEPOSIT_RULES = [
   { title: "Exact amount only", text: "Send exactly the order amount. A different amount cannot be matched and will not be credited.", color: "#FF5C5C" },
   { title: "10 minute limit", text: "Each QR / account is valid for 10 minutes. If time runs out, create a new deposit order.", color: "#FFB300" },
-  { title: "One order, one payment", text: "Do not save the QR or pay the same order twice. Every order has a unique order number.", color: "#F08C1A" },
+  { title: "One order, one payment", text: "Do not save the QR or pay the same order twice. Every order has a unique order number.", color: "#A0703F" },
   { title: "Don't cancel after paying", text: "Never cancel an order after sending money. Submit your TID and screenshot instead.", color: "#A06BFF" },
   { title: "Processing time", text: "Orders are normally confirmed within 5 minutes and can take up to 2 hours.", color: "#3FA2FF" },
   { title: "Need help?", text: "Contact customer service with your order number if your deposit is not credited.", color: "#2BD06D" },
@@ -451,7 +465,7 @@ html{scrollbar-gutter:stable}
 function MethodLogo({ id, size = 36 }: { id: DepositMethodId; size?: number }) {
   if (id === "easypaisa" || id === "jazzcash")
     return (
-      <span className="inline-flex items-center justify-center bg-[#222121] overflow-hidden shadow-sm flex-shrink-0" style={{ width: size, height: size, borderRadius: size * 0.26 }}>
+      <span className="inline-flex items-center justify-center bg-white overflow-hidden shadow-sm flex-shrink-0" style={{ width: size, height: size, borderRadius: size * 0.26 }}>
         <img src={id === "easypaisa" ? LOGO_EP_ICON : LOGO_JC_ICON} alt={id === "easypaisa" ? "Easypaisa" : "JazzCash"} className="w-[86%] h-[86%] object-contain" draggable={false} />
       </span>
     );
@@ -481,19 +495,19 @@ function MethodLogo({ id, size = 36 }: { id: DepositMethodId; size?: number }) {
 function BrandBanner({ id, title, sub, withdraw }: { id: DepositMethodId; title: string; sub?: string; withdraw?: boolean }) {
   const b = BRAND[id];
   return (
-    <div className="relative overflow-hidden rounded-2xl p-4 text-[#F5F3F0] shadow-[0_10px_30px_rgba(0,0,0,0.35)]" style={{ background: b.grad }}>
-      <div className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-[#3B3833]" />
+    <div className="relative overflow-hidden rounded-2xl p-4 text-[#1E2637] shadow-[0_10px_30px_rgba(0,0,0,0.35)]" style={{ background: b.grad }}>
+      <div className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-[#EDE3D8]" />
       <div className="pointer-events-none absolute -bottom-14 -left-8 w-36 h-36 rounded-full bg-black/10" />
       <div className="relative flex items-center gap-3">
-        <div className="h-14 px-2.5 rounded-xl bg-[#222121] flex items-center justify-center shadow-md flex-shrink-0" style={{ minWidth: 56 }}>
+        <div className="h-14 px-2.5 rounded-xl bg-white flex items-center justify-center shadow-md flex-shrink-0" style={{ minWidth: 56 }}>
           {b.wide ? <img src={b.wide} alt={b.name} className="h-9 w-[96px] object-contain" draggable={false} /> : <MethodLogo id={id} size={40} />}
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-black leading-tight drop-shadow">{title}</div>
-          <div className="text-[11.5px] text-[#F5F3F0]/85 mt-0.5">{sub ?? `Pay securely with ${b.name}`}</div>
+          <div className="text-[11.5px] text-[#1E2637]/85 mt-0.5">{sub ?? `Pay securely with ${b.name}`}</div>
         </div>
       </div>
-      <div className="relative mt-3 flex items-center gap-3 text-[10.5px] font-semibold text-[#F5F3F0]/90">
+      <div className="relative mt-3 flex items-center gap-3 text-[10.5px] font-semibold text-[#1E2637]/90">
         <span className="flex items-center gap-1"><ShieldCheck className="w-3.5 h-3.5" /> Secure</span>
         <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5" /> Fast credit</span>
         {withdraw ? <span className="flex items-center gap-1"><Lock className="w-3.5 h-3.5" /> Verified payout</span> : <span className="flex items-center gap-1"><Gift className="w-3.5 h-3.5" /> +{getBonusConfig().depositBonusPct}% bonus</span>}
@@ -505,11 +519,11 @@ function BrandBanner({ id, title, sub, withdraw }: { id: DepositMethodId; title:
 // Simple deposit loader: dark site background with one spinning circle
 function BlackSpinner(_p: { id?: DepositMethodId; text?: string }) {
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center" style={{ background: "#222121" }}>
+    <div className="fixed inset-0 z-[80] flex items-center justify-center" style={{ background: "#FFFFFF" }}>
       <style>{"@keyframes bkSpin{to{transform:rotate(360deg)}}"}</style>
       <span
         className="w-11 h-11 rounded-full"
-        style={{ border: "4px solid rgba(240,150,14,0.18)", borderTopColor: "#F0960E", animation: "bkSpin .8s linear infinite" }}
+        style={{ border: "4px solid rgba(177,131,90,0.18)", borderTopColor: "#B1835A", animation: "bkSpin .8s linear infinite" }}
         aria-label="Loading"
       />
     </div>
@@ -539,16 +553,16 @@ function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; t
         <span className="absolute inset-0" style={{ animation: "dpSpin 3s linear infinite" }}>
           <span className="absolute left-1/2 -top-1 -ml-1.5 w-3 h-3 rounded-full bg-[#FFD54A] shadow-[0_0_10px_#FFD54A]" />
         </span>
-        <div className="relative w-20 h-20 rounded-2xl bg-[#222121] flex items-center justify-center shadow-xl" style={{ animation: "dpPulse 1.6s ease-in-out infinite" }}>
+        <div className="relative w-20 h-20 rounded-2xl bg-white flex items-center justify-center shadow-xl" style={{ animation: "dpPulse 1.6s ease-in-out infinite" }}>
           <MethodLogo id={id} size={64} />
         </div>
       </div>
 
-      <p className="mt-7 text-[16px] font-black text-[#F5F3F0]">{title}</p>
+      <p className="mt-7 text-[16px] font-black text-[#1E2637]">{title}</p>
       <p key={stageIdx} className="mt-1.5 text-[12.5px] font-semibold dp-fade" style={{ color: b.main === "#ED1C24" ? "#FF8A8F" : b.main }}>{stages[stageIdx]}</p>
 
       <div className="mt-5 w-full max-w-[280px]">
-        <div className="relative h-3 rounded-full bg-[#2B2A28] overflow-hidden">
+        <div className="relative h-3 rounded-full bg-[#F7F3EE] overflow-hidden">
           <div
             className="h-full rounded-full transition-[width] duration-150 ease-linear relative overflow-hidden"
             style={{
@@ -562,12 +576,12 @@ function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; t
           </div>
         </div>
         <div className="mt-2 flex justify-between text-[11px]">
-          <span className="text-[#A8A5A1] flex items-center gap-1">
+          <span className="text-[#768096] flex items-center gap-1">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="w-1.5 h-1.5 rounded-full bg-[#222121]" style={{ animation: `dpBounce 1s ${i * 0.15}s infinite` }} />
+              <span key={i} className="w-1.5 h-1.5 rounded-full bg-white" style={{ animation: `dpBounce 1s ${i * 0.15}s infinite` }} />
             ))}
           </span>
-          <span className="font-black text-[#F5F3F0]">{Math.floor(progress)}%</span>
+          <span className="font-black text-[#1E2637]">{Math.floor(progress)}%</span>
         </div>
       </div>
 
@@ -577,15 +591,15 @@ function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; t
             {i < stageIdx ? (
               <CheckCircle2 className="w-4 h-4 flex-shrink-0" style={{ color: "#2BD06D" }} />
             ) : i === stageIdx ? (
-              <span className="w-4 h-4 rounded-full border-2 border-[#454037] flex-shrink-0" style={{ borderTopColor: b.main, animation: "dpSpin .8s linear infinite" }} />
+              <span className="w-4 h-4 rounded-full border-2 border-[#EADFD3] flex-shrink-0" style={{ borderTopColor: b.main, animation: "dpSpin .8s linear infinite" }} />
             ) : (
-              <span className="w-4 h-4 rounded-full border-2 border-[#454037] flex-shrink-0" />
+              <span className="w-4 h-4 rounded-full border-2 border-[#EADFD3] flex-shrink-0" />
             )}
-            <span className="text-[12px] text-[#F5F3F0]/90">{s}</span>
+            <span className="text-[12px] text-[#1E2637]/90">{s}</span>
           </div>
         ))}
       </div>
-      <p className="mt-6 text-[11px] text-[#A8A5A1] flex items-center gap-1"><Lock className="w-3 h-3" /> 256-bit encrypted · Do not close this page</p>
+      <p className="mt-6 text-[11px] text-[#7D8597] flex items-center gap-1"><Lock className="w-3 h-3" /> 256-bit encrypted · Do not close this page</p>
     </div>
   );
 }
@@ -628,7 +642,7 @@ function FakeQr({ seed, tag }: { seed: string; tag?: boolean }) {
 function GuideArt({ step, small, qr }: { step: 1 | 2 | 3; small?: boolean; qr?: React.ReactNode }) {
   if (step === 1)
     return (
-      <div className={small ? "w-[56px] h-[56px]" : "w-[150px] h-[150px] rounded-[14px] border border-[#454037] p-2.5"}>
+      <div className={small ? "w-[56px] h-[56px]" : "w-[150px] h-[150px] rounded-[14px] border border-[#E4E8EE] p-2.5"}>
         {qr ?? <FakeQr seed="guide" />}
       </div>
     );
@@ -642,8 +656,8 @@ function GuideArt({ step, small, qr }: { step: 1 | 2 | 3; small?: boolean; qr?: 
         <rect x="70" y="24" width="120" height="28" rx="14" fill="none" stroke="#fff" strokeWidth="2" />
         <text x="130" y="43" textAnchor="middle" fontSize="13" fill="#fff" fontFamily="Arial">Enter Till ID</text>
         <rect x="0" y="80" width="300" height="90" rx="14" fill="#fff" />
-        <text x="16" y="108" fontSize="15" fontWeight="700" fill="#F5F3F0" fontFamily="Arial">Recent Scans</text>
-        {[30, 85, 195, 250].map((x) => <circle key={x} cx={x} cy="145" r="9" fill="none" stroke="#8A8682" strokeWidth="2" />)}
+        <text x="16" y="108" fontSize="15" fontWeight="700" fill="#1E2637" fontFamily="Arial">Recent Scans</text>
+        {[30, 85, 195, 250].map((x) => <circle key={x} cx={x} cy="145" r="9" fill="none" stroke="#98A2B3" strokeWidth="2" />)}
         <rect x="124" y="122" width="52" height="44" rx="8" fill="#5A0F14" />
         <rect x="136" y="132" width="28" height="24" rx="3" fill="none" stroke="#fff" strokeWidth="2" strokeDasharray="6 4" />
         <path d="M100 118 L128 138" stroke="#E5322D" strokeWidth="3" markerEnd="url(#ga)" />
@@ -656,16 +670,16 @@ function GuideArt({ step, small, qr }: { step: 1 | 2 | 3; small?: boolean; qr?: 
       <rect width="300" height="170" fill="#fff" />
       <circle cx="150" cy="20" r="11" fill="#5A0F14" />
       <text x="150" y="46" textAnchor="middle" fontSize="11" fontWeight="700" fill="#8B1A1A" fontFamily="Arial">Transaction Successful</text>
-      <rect x="80" y="56" width="140" height="104" rx="6" fill="#fff" stroke="#454037" />
-      <text x="150" y="78" textAnchor="middle" fontSize="13" fontWeight="700" fill="#F5F3F0" fontFamily="Arial">Rs. 10.00</text>
-      <line x1="88" y1="92" x2="212" y2="92" stroke="#454037" strokeDasharray="3 3" />
-      <text x="88" y="108" fontSize="8" fill="#A8A5A1" fontFamily="Arial">Transaction Amount</text>
-      <text x="212" y="108" textAnchor="end" fontSize="8" fill="#A8A5A1" fontFamily="Arial">Rs. 10.00</text>
-      <text x="88" y="124" fontSize="8" fill="#A8A5A1" fontFamily="Arial">Transaction Fee</text>
+      <rect x="80" y="56" width="140" height="104" rx="6" fill="#fff" stroke="#E4E8EE" />
+      <text x="150" y="78" textAnchor="middle" fontSize="13" fontWeight="700" fill="#1E2637" fontFamily="Arial">Rs. 10.00</text>
+      <line x1="88" y1="92" x2="212" y2="92" stroke="#E4E8EE" strokeDasharray="3 3" />
+      <text x="88" y="108" fontSize="8" fill="#667085" fontFamily="Arial">Transaction Amount</text>
+      <text x="212" y="108" textAnchor="end" fontSize="8" fill="#667085" fontFamily="Arial">Rs. 10.00</text>
+      <text x="88" y="124" fontSize="8" fill="#667085" fontFamily="Arial">Transaction Fee</text>
       <text x="212" y="124" textAnchor="end" fontSize="8" fill="#10894E" fontFamily="Arial">Free</text>
-      <text x="88" y="142" fontSize="8" fill="#A8A5A1" fontFamily="Arial">TID</text>
+      <text x="88" y="142" fontSize="8" fill="#667085" fontFamily="Arial">TID</text>
       <rect x="150" y="133" width="64" height="13" fill="none" stroke="#E5322D" strokeWidth="1.5" />
-      <text x="182" y="143" textAnchor="middle" fontSize="8" fill="#F5F3F0" fontFamily="Arial">72691212xxxx</text>
+      <text x="182" y="143" textAnchor="middle" fontSize="8" fill="#1E2637" fontFamily="Arial">72691212xxxx</text>
       <path d="M70 165 L146 144" stroke="#E5322D" strokeWidth="2.5" markerEnd="url(#gb)" />
       <defs><marker id="gb" markerWidth="8" markerHeight="8" refX="5" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#E5322D" /></marker></defs>
     </svg>
@@ -679,7 +693,7 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
   const srvMe = useServerMe();
   const isFirstDeposit = (srvMe?.deposit_count ?? 0) === 0;
   const firstBonus = (a: number) => (isFirstDeposit ? firstDepositBonusFor(a, bonusCfg) : 0);
-  const C = { bg: "#1A1918", card: "#222121", card2: "#2B2A28", border: "rgba(240,150,14,0.18)", grad: "linear-gradient(90deg, #F0960E 0%, #F5B73B 100%)" };
+  const C = { bg: "#F2F3F5", card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)", grad: "linear-gradient(90deg, #B1835A 0%, #D9AD82 100%)" };
   const AMOUNT_COLORS = ["#21D9CC", "#3FA2FF", "#A06BFF", "#FF6FB5", "#FFB300", "#FF7A45", "#2BD06D", "#F2554F", "#FFD54A"];
   const [method, setMethod] = useState<DepositMethodId>("easypaisa");
   const [amount, setAmount] = useState<number>(500);
@@ -867,16 +881,16 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
   const TopBar = ({ title, onBack, brand }: { title: string; onBack: () => void; brand?: boolean }) => (
     <div
       className="sticky top-0 z-10 h-12 flex items-center justify-center border-b flex-shrink-0"
-      style={brand ? { background: b.grad, borderColor: "rgba(255,255,255,0.15)" } : { background: "linear-gradient(90deg, #222121 0%, #222121 50%, #222121 100%)", borderColor: C.border }}
+      style={brand ? { background: b.grad, borderColor: "rgba(255,255,255,0.15)" } : { background: "linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 50%, #FFFFFF 100%)", borderColor: C.border }}
     >
-      <button onClick={onBack} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#F5F3F0]" aria-label="Back">
+      <button onClick={onBack} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#1E2637]" aria-label="Back">
         <ChevronRight className="w-5 h-5 rotate-180" />
       </button>
-      <h2 className="text-[15px] font-black text-[#F5F3F0] flex items-center gap-2">
+      <h2 className="text-[15px] font-black text-[#1E2637] flex items-center gap-2">
         {brand && <MethodLogo id={method} size={22} />}
         {title}
       </h2>
-      <button onClick={() => toast("Customer service is online 24/7")} className="absolute right-2 w-9 h-9 flex items-center justify-center text-[#F5F3F0]/90" aria-label="Help">
+      <button onClick={() => toast("Customer service is online 24/7")} className="absolute right-2 w-9 h-9 flex items-center justify-center text-[#1E2637]/90" aria-label="Help">
         <Headphones className="w-[18px] h-[18px]" />
       </button>
     </div>
@@ -887,7 +901,7 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
       <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${color}22` }}>
         <Icon className="w-4 h-4" style={{ color }} />
       </span>
-      <h3 className="text-[13.5px] font-black text-[#F5F3F0]">{title}</h3>
+      <h3 className="text-[13.5px] font-black text-[#1E2637]">{title}</h3>
     </div>
   );
 
@@ -897,8 +911,8 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
       <ol className="space-y-2.5">
         {PAY_STEPS[method].map((t, i) => (
           <li key={t} className="flex gap-3">
-            <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black text-[#F5F3F0] flex-shrink-0 shadow" style={{ background: b.grad }}>{i + 1}</span>
-            <span className="text-[12px] leading-relaxed text-[#D6D2CC] pt-0.5">{t}</span>
+            <span className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black text-[#1E2637] flex-shrink-0 shadow" style={{ background: b.grad }}>{i + 1}</span>
+            <span className="text-[12px] leading-relaxed text-[#4A5060] pt-0.5">{t}</span>
           </li>
         ))}
       </ol>
@@ -910,8 +924,8 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
       <style>{DEPOSIT_CSS}</style>
       <div
         ref={scrollRef}
-        className="relative w-full max-w-md h-full overflow-y-auto overflow-x-hidden flex flex-col md:border-x md:border-[#454037]"
-        style={{ background: "radial-gradient(120% 50% at 50% 0%, #222121 0%, #1A1918 55%)" }}
+        className="relative w-full max-w-md h-full overflow-y-auto overflow-x-hidden flex flex-col md:border-x md:border-[#EADFD3]"
+        style={{ background: "radial-gradient(120% 50% at 50% 0%, #FFFFFF 0%, #F2F3F5 55%)" }}
       >
         {step === "form" && (
           <PvPage style={{ minHeight: "100%" }}>
@@ -1103,15 +1117,15 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
         {step === "loading" && <BlackSpinner />}
 
         {(step === "account" || step === "qr" || step === "proof") && (
-          <div className="min-h-full pb-8 dp-fade" style={{ background: "#2B2A28" }}>
-            <div className="mx-3 mt-3 rounded-[18px] bg-[#222121] p-3.5 shadow-[0_1px_6px_rgba(16,24,40,.06)] border border-[#454037]">
+          <div className="min-h-full pb-8 dp-fade" style={{ background: "#EEF1F4" }}>
+            <div className="mx-3 mt-3 rounded-[18px] bg-white p-3.5 shadow-[0_1px_6px_rgba(16,24,40,.06)] border border-[#E4E8EE]">
               {/* header */}
               <div className="flex items-center gap-2.5">
-                <button onClick={() => (step === "account" ? setStep("form") : setStep("account"))} aria-label="Back" className="w-8 h-8 -ml-1 flex items-center justify-center text-[#F5F3F0]">
+                <button onClick={() => (step === "account" ? setStep("form") : setStep("account"))} aria-label="Back" className="w-8 h-8 -ml-1 flex items-center justify-center text-[#1E2637]">
                   <ChevronRight className="w-5 h-5 rotate-180" />
                 </button>
                 <ScanLine className="w-7 h-7 text-[#10894E]" strokeWidth={2.2} />
-                <h2 className="text-[19px] font-black text-[#F5F3F0]">Scan-to-pay</h2>
+                <h2 className="text-[19px] font-black text-[#14202E]">Scan-to-pay</h2>
               </div>
 
               {/* amount + expiry */}
@@ -1135,33 +1149,33 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
 
               {step === "account" ? (
                 <>
-                  <h3 className="mt-5 text-[22px] font-black text-[#F5F3F0]">Your payment details</h3>
-                  <div className="mt-2 text-[13px] text-[#A8A5A1]">Payment wallet</div>
-                  <div className="mt-2 rounded-[12px] px-3 py-2.5 text-[12.5px] font-semibold text-[#D6D2CC]" style={{ background: "#403521" }}>
+                  <h3 className="mt-5 text-[22px] font-black text-[#14202E]">Your payment details</h3>
+                  <div className="mt-2 text-[13px] text-[#667085]">Payment wallet</div>
+                  <div className="mt-2 rounded-[12px] px-3 py-2.5 text-[12.5px] font-semibold text-[#5B4A2E]" style={{ background: "#FFF6E5" }}>
                     Use your own {b.name} wallet number, e.g. 03XXXXXXXXX.
                   </div>
-                  <div className="mt-3 rounded-[16px] p-3.5 border-2" style={{ borderColor: "#BFEBD3", background: "#223F2D" }}>
+                  <div className="mt-3 rounded-[16px] p-3.5 border-2" style={{ borderColor: "#BFEBD3", background: "#F1FBF5" }}>
                     <div className="flex items-center gap-3">
                       <MethodLogo id={method} size={44} />
-                      <span className="flex-1 text-[15px] font-black text-[#F5F3F0]">{b.name}</span>
-                      <span className="w-6 h-6 rounded-full border-[6px] border-[#10894E] bg-[#222121]" />
+                      <span className="flex-1 text-[15px] font-black text-[#14202E]">{b.name}</span>
+                      <span className="w-6 h-6 rounded-full border-[6px] border-[#10894E] bg-white" />
                     </div>
-                    <div className="my-3 h-px bg-[#223F2D]" />
-                    <label className="text-[13px] font-bold text-[#F5F3F0]">Your wallet mobile number</label>
+                    <div className="my-3 h-px bg-[#D6EFE0]" />
+                    <label className="text-[13px] font-bold text-[#14202E]">Your wallet mobile number</label>
                     <input
                       value={fromAccount}
                       onChange={(e) => setFromAccount(e.target.value.replace(/\D/g, "").slice(0, 11))}
                       inputMode="numeric"
                       placeholder="03XXXXXXXXX"
-                      className="dp-input mt-2 w-full h-12 px-3.5 rounded-[12px] border-2 border-[#4A4640] bg-[#222121] text-[#F5F3F0] outline-none focus:border-[#10894E] placeholder:text-[#A8A5A1] tracking-wider"
+                      className="dp-input mt-2 w-full h-12 px-3.5 rounded-[12px] border-2 border-[#D0D5DD] bg-white text-[#14202E] outline-none focus:border-[#10894E] placeholder:text-[#98A2B3] tracking-wider"
                     />
                   </div>
-                  <div className="mt-4 rounded-[14px] bg-[#222121] border border-[#2B2A28] border-l-[4px] p-3.5" style={{ borderLeftColor: "#F0A020" }}>
-                    <div className="flex items-center gap-2 text-[14px] font-black text-[#F5F3F0]"><AlertTriangle className="w-4 h-4 text-[#E07A00]" /> Payment notes</div>
+                  <div className="mt-4 rounded-[14px] bg-white border border-[#EEF0F3] border-l-[4px] p-3.5" style={{ borderLeftColor: "#F0A020" }}>
+                    <div className="flex items-center gap-2 text-[14px] font-black text-[#14202E]"><AlertTriangle className="w-4 h-4 text-[#E07A00]" /> Payment notes</div>
                     <ol className="mt-2.5 space-y-2">
                       {["One order, one QR. Never reuse a saved QR.", `Pay exactly PKR ${amount.toLocaleString()}. No extra or less.`, "Complete payment before the countdown ends.", "New payment? New platform order, fresh QR."].map((t, i) => (
-                        <li key={t} className="flex items-start gap-2.5 text-[12.5px] text-[#E2DED8]">
-                          <span className="w-5 h-5 rounded-full bg-[#2B2A28] flex items-center justify-center text-[11px] font-bold flex-shrink-0">{i + 1}</span>
+                        <li key={t} className="flex items-start gap-2.5 text-[12.5px] text-[#344054]">
+                          <span className="w-5 h-5 rounded-full bg-[#EEF1F4] flex items-center justify-center text-[11px] font-bold flex-shrink-0">{i + 1}</span>
                           <span className="pt-px">{t}</span>
                         </li>
                       ))}
@@ -1170,15 +1184,15 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
                   <button onClick={submitAccount} className="mt-4 w-full h-[50px] rounded-[12px] text-[16px] font-black text-white active:scale-[0.98] transition" style={{ background: "#10894E" }}>
                     Continue to payment
                   </button>
-                  <p className="mt-2 text-center text-[11.5px] text-[#A8A5A1]">Your payment QR will appear next.</p>
+                  <p className="mt-2 text-center text-[11.5px] text-[#98A2B3]">Your payment QR will appear next.</p>
                 </>
               ) : (
                 <>
                   {/* wallet row */}
-                  <div className="mt-3 rounded-[14px] border border-[#454037] px-3 py-2.5 flex items-center gap-3">
+                  <div className="mt-3 rounded-[14px] border border-[#E4E8EE] px-3 py-2.5 flex items-center gap-3">
                     <MethodLogo id={method} size={36} />
-                    <span className="text-[14px] font-black text-[#F5F3F0]">{b.name}</span>
-                    <span className="flex-1 text-[14px] font-semibold text-[#E2DED8] tracking-wide">{fromAccount}</span>
+                    <span className="text-[14px] font-black text-[#14202E]">{b.name}</span>
+                    <span className="flex-1 text-[14px] font-semibold text-[#344054] tracking-wide">{fromAccount}</span>
                     <button onClick={() => setStep("account")} className="text-[14px] font-bold text-[#10894E] underline">Edit</button>
                   </div>
                   {/* warning */}
@@ -1190,37 +1204,37 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
                   <div className="mt-3 flex items-center gap-1.5 text-[12px]">
                     {["Save QR", "Scan & pay", "Add details"].map((s, i) => (
                       <Fragment key={s}>
-                        {i > 0 && <span className="flex-1 h-px bg-[#4A4640]" />}
-                        <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${i === 0 ? "bg-[#183C56] text-white" : "bg-[#2B2A28] text-[#A8A5A1]"}`}>{i + 1}</span>
-                        <span className={i === 0 ? "font-bold text-[#F5F3F0]" : "text-[#A8A5A1]"}>{s}</span>
+                        {i > 0 && <span className="flex-1 h-px bg-[#D0D5DD]" />}
+                        <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${i === 0 ? "bg-[#183C56] text-white" : "bg-[#EEF1F4] text-[#667085]"}`}>{i + 1}</span>
+                        <span className={i === 0 ? "font-bold text-[#14202E]" : "text-[#98A2B3]"}>{s}</span>
                       </Fragment>
                     ))}
                   </div>
                   {/* QR card */}
-                  <div className="mt-3 rounded-[16px] border border-[#454037] p-3 flex gap-3">
-                    <div className="w-[118px] h-[118px] flex-shrink-0 rounded-[12px] border border-[#454037] bg-[#222121] p-2">
+                  <div className="mt-3 rounded-[16px] border border-[#E4E8EE] p-3 flex gap-3">
+                    <div className="w-[118px] h-[118px] flex-shrink-0 rounded-[12px] border border-[#E4E8EE] bg-white p-2">
                       {m.qrImage ? <img src={m.qrImage} alt="Payment QR" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} tag />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-[17px] font-black text-[#F5F3F0]">Scan &amp; Pay</div>
-                      <div className="mt-1 text-[12.5px] text-[#A8A5A1]">Save QR, then scan in your wallet.</div>
+                      <div className="text-[17px] font-black text-[#14202E]">Scan &amp; Pay</div>
+                      <div className="mt-1 text-[12.5px] text-[#667085]">Save QR, then scan in your wallet.</div>
                       <button onClick={saveQr} className="mt-2.5 w-full h-[42px] rounded-[10px] text-white text-[14px] font-bold flex items-center justify-center gap-2 active:scale-[0.98]" style={{ background: "#183C56" }}>
                         <Download className="w-4 h-4" /> Save QR
                       </button>
-                      <div className="mt-1.5 text-center text-[11px] text-[#A8A5A1]">Long-press the QR code to save it</div>
+                      <div className="mt-1.5 text-center text-[11px] text-[#98A2B3]">Long-press the QR code to save it</div>
                     </div>
                   </div>
                   {/* app guide */}
                   <div className="mt-4 flex items-center justify-between">
-                    <span className="text-[14px] font-black text-[#F5F3F0]">{b.name} · app guide</span>
+                    <span className="text-[14px] font-black text-[#14202E]">{b.name} · app guide</span>
                     <button onClick={() => setGuide(1)} className="text-[13px] font-bold text-[#10894E]">How to pay ›</button>
                   </div>
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     {["Tap Scan", "Gallery icon", "Copy TID"].map((t, i) => (
-                      <button key={t} onClick={() => setGuide((i + 1) as 1 | 2 | 3)} className="rounded-[12px] border border-[#454037] p-1.5 bg-[#222121]">
-                        <div className="h-[70px] rounded-[8px] overflow-hidden bg-[#2B2A28] flex items-center justify-center"><GuideArt step={(i + 1) as 1 | 2 | 3} small qr={m.qrImage ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />} /></div>
-                        <div className="mt-1.5 flex items-center justify-center gap-1 text-[11.5px] font-semibold text-[#E2DED8]">
-                          <span className="w-4 h-4 rounded-full bg-[#2B2A28] text-[10px] flex items-center justify-center">{i + 1}</span>{t}
+                      <button key={t} onClick={() => setGuide((i + 1) as 1 | 2 | 3)} className="rounded-[12px] border border-[#E4E8EE] p-1.5 bg-white">
+                        <div className="h-[70px] rounded-[8px] overflow-hidden bg-[#F5F6F8] flex items-center justify-center"><GuideArt step={(i + 1) as 1 | 2 | 3} small qr={m.qrImage ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />} /></div>
+                        <div className="mt-1.5 flex items-center justify-center gap-1 text-[11.5px] font-semibold text-[#344054]">
+                          <span className="w-4 h-4 rounded-full bg-[#EEF1F4] text-[10px] flex items-center justify-center">{i + 1}</span>{t}
                         </div>
                       </button>
                     ))}
@@ -1229,7 +1243,7 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
                     <CheckCircle2 className="w-5 h-5" /> I paid
                   </button>
                   <div className="mt-2 flex items-center justify-between text-[12px]">
-                    <span className="text-[#A8A5A1]">Pay exactly PKR {amount.toLocaleString()} · Before expiry</span>
+                    <span className="text-[#98A2B3]">Pay exactly PKR {amount.toLocaleString()} · Before expiry</span>
                     <button onClick={() => setNotesOpen(true)} className="font-bold text-[#10894E]">Payment notes ›</button>
                   </div>
                 </>
@@ -1239,39 +1253,39 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
             {/* 3-step guide */}
             {guide > 0 && (
               <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 px-4" onClick={() => setGuide(0)}>
-                <div className="w-full max-w-[380px] rounded-[22px] bg-[#222121] p-4 dp-fade" onClick={(e) => e.stopPropagation()}>
+                <div className="w-full max-w-[380px] rounded-[22px] bg-white p-4 dp-fade" onClick={(e) => e.stopPropagation()}>
                   <div className="relative flex justify-center">
-                    <span className="px-5 py-1.5 rounded-full text-[15px] font-black text-[#10894E]" style={{ background: "#223F2E" }}>{guide} / 3</span>
-                    <button onClick={() => setGuide(0)} aria-label="Close" className="absolute right-0 top-0 w-[46px] h-[34px] rounded-full bg-[#2B2A28] flex items-center justify-center"><X className="w-4 h-4 text-[#E2DED8]" /></button>
+                    <span className="px-5 py-1.5 rounded-full text-[15px] font-black text-[#10894E]" style={{ background: "#E8F8EF" }}>{guide} / 3</span>
+                    <button onClick={() => setGuide(0)} aria-label="Close" className="absolute right-0 top-0 w-[46px] h-[34px] rounded-full bg-[#EEF1F4] flex items-center justify-center"><X className="w-4 h-4 text-[#344054]" /></button>
                   </div>
                   <div className="mt-3 flex items-center justify-center gap-2">
-                    <MethodLogo id={method} size={26} /><span className="text-[17px] font-black text-[#F5F3F0]">{b.name}</span>
+                    <MethodLogo id={method} size={26} /><span className="text-[17px] font-black text-[#14202E]">{b.name}</span>
                   </div>
-                  <div className="mt-3 h-[200px] rounded-[14px] border border-[#454037] bg-[#222121] overflow-hidden flex items-center justify-center">
+                  <div className="mt-3 h-[200px] rounded-[14px] border border-[#E4E8EE] bg-white overflow-hidden flex items-center justify-center">
                     <GuideArt step={guide as 1 | 2 | 3} qr={m.qrImage ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />} />
                   </div>
-                  <div className="mt-2 text-center text-[11.5px] text-[#A8A5A1]">
+                  <div className="mt-2 text-center text-[11.5px] text-[#98A2B3]">
                     {guide === 1 ? "This order's QR · one payment only" : guide === 2 ? "Example screens only · scan this order's saved QR." : "Example receipt only · use your own payment's ID."}
                   </div>
-                  <h4 className="mt-3 text-center text-[19px] font-black text-[#F5F3F0]">
+                  <h4 className="mt-3 text-center text-[19px] font-black text-[#14202E]">
                     {guide === 1 ? "1. Save this payment QR" : guide === 2 ? `2. Scan in ${b.name}` : `3. Copy your ${b.name} TID`}
                   </h4>
-                  <p className="mt-1.5 text-center text-[12.5px] text-[#A8A5A1] px-2">
+                  <p className="mt-1.5 text-center text-[12.5px] text-[#667085] px-2">
                     {guide === 1 ? `Save this order's QR to your gallery. Pay exactly PKR ${amount.toLocaleString()}.` : guide === 2 ? `Open ${b.name} → tap the bottom Scan icon → tap the gallery icon and pick the saved QR.` : "After paying, copy the full Transaction ID (TID) from your receipt."}
                   </p>
                   {guide === 1 && (
                     <button onClick={saveQr} className="mt-2 mx-auto flex items-center gap-1.5 text-[12.5px] font-bold text-[#183C56]"><Download className="w-4 h-4" /> Save QR to gallery</button>
                   )}
                   <div className="mt-3 flex justify-center gap-1.5">
-                    {[1, 2, 3].map((i) => <span key={i} className="h-[5px] rounded-full" style={{ width: 22, background: i === guide ? "#10894E" : "#454037" }} />)}
+                    {[1, 2, 3].map((i) => <span key={i} className="h-[5px] rounded-full" style={{ width: 22, background: i === guide ? "#10894E" : "#E4E8EE" }} />)}
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3">
-                    <button disabled={guide === 1} onClick={() => setGuide((g) => (g > 1 ? ((g - 1) as 1 | 2 | 3) : g))} className={`h-[48px] rounded-[12px] border text-[15px] font-black ${guide === 1 ? "border-[#2B2A28] text-[#B0B7C3]" : "border-[#4A4640] text-[#E2DED8]"}`}>Previous</button>
+                    <button disabled={guide === 1} onClick={() => setGuide((g) => (g > 1 ? ((g - 1) as 1 | 2 | 3) : g))} className={`h-[48px] rounded-[12px] border text-[15px] font-black ${guide === 1 ? "border-[#EEF0F3] text-[#B0B7C3]" : "border-[#D0D5DD] text-[#344054]"}`}>Previous</button>
                     <button onClick={() => (guide < 3 ? setGuide((guide + 1) as 2 | 3) : (setGuide(0), setStep("proof")))} className="h-[48px] rounded-[12px] text-[15px] font-black text-white leading-tight" style={{ background: "#10894E" }}>
                       {guide < 3 ? "Next step" : "Enter payment details"}
                     </button>
                   </div>
-                  <button onClick={() => setGuide(0)} className="mt-3 w-full text-center text-[13.5px] font-semibold text-[#C9C5C0] underline">Close guide</button>
+                  <button onClick={() => setGuide(0)} className="mt-3 w-full text-center text-[13.5px] font-semibold text-[#475467] underline">Close guide</button>
                 </div>
               </div>
             )}
@@ -1279,14 +1293,14 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
             {/* payment notes */}
             {notesOpen && (
               <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setNotesOpen(false)}>
-                <div className="w-full max-w-md rounded-t-[22px] bg-[#222121] p-5 dp-fade" onClick={(e) => e.stopPropagation()}>
+                <div className="w-full max-w-md rounded-t-[22px] bg-white p-5 dp-fade" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between">
-                    <h4 className="text-[18px] font-black text-[#F5F3F0]">Payment notes</h4>
-                    <button onClick={() => setNotesOpen(false)} aria-label="Close" className="w-[46px] h-[34px] rounded-full bg-[#2B2A28] flex items-center justify-center"><X className="w-4 h-4" /></button>
+                    <h4 className="text-[18px] font-black text-[#14202E]">Payment notes</h4>
+                    <button onClick={() => setNotesOpen(false)} aria-label="Close" className="w-[46px] h-[34px] rounded-full bg-[#EEF1F4] flex items-center justify-center"><X className="w-4 h-4" /></button>
                   </div>
                   <ol className="mt-3 space-y-2.5">
                     {["One order, one QR. Never reuse a saved QR.", `Pay exactly PKR ${amount.toLocaleString()}. No extra or less.`, "Complete payment before the countdown ends.", "New payment? New platform order, fresh QR."].map((t, i) => (
-                      <li key={t} className="flex items-start gap-2.5 text-[13px] text-[#E2DED8]"><span className="w-5 h-5 rounded-full bg-[#2B2A28] flex items-center justify-center text-[11px] font-bold flex-shrink-0">{i + 1}</span>{t}</li>
+                      <li key={t} className="flex items-start gap-2.5 text-[13px] text-[#344054]"><span className="w-5 h-5 rounded-full bg-[#EEF1F4] flex items-center justify-center text-[11px] font-bold flex-shrink-0">{i + 1}</span>{t}</li>
                     ))}
                   </ol>
                 </div>
@@ -1296,27 +1310,27 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
             {/* Transaction ID + screenshot */}
             {step === "proof" && (
               <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setStep("qr")}>
-                <div className="w-full max-w-md rounded-t-[22px] bg-[#222121] p-5 pb-6 dp-fade max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                <div className="w-full max-w-md rounded-t-[22px] bg-white p-5 pb-6 dp-fade max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between">
-                    <h4 className="text-[19px] font-black text-[#F5F3F0]">Enter your Transaction ID</h4>
-                    <button onClick={() => setStep("qr")} aria-label="Close" className="w-[46px] h-[34px] rounded-full bg-[#2B2A28] flex items-center justify-center"><X className="w-4 h-4" /></button>
+                    <h4 className="text-[19px] font-black text-[#14202E]">Enter your Transaction ID</h4>
+                    <button onClick={() => setStep("qr")} aria-label="Close" className="w-[46px] h-[34px] rounded-full bg-[#EEF1F4] flex items-center justify-center"><X className="w-4 h-4" /></button>
                   </div>
-                  <p className="mt-2 text-[13px] text-[#A8A5A1]">Already paid? Enter the full 11/12-digit Transaction ID from your receipt and upload the payment screenshot.</p>
+                  <p className="mt-2 text-[13px] text-[#667085]">Already paid? Enter the full 11/12-digit Transaction ID from your receipt and upload the payment screenshot.</p>
                   <input
                     value={txId}
                     onChange={(e) => setTxId(e.target.value.replace(/\D/g, "").slice(0, 12))}
                     inputMode="numeric"
                     placeholder="Full 11/12-digit Transaction ID"
-                    className="dp-input mt-3 w-full h-[52px] px-4 rounded-[12px] border-2 border-[#4A4640] bg-[#222121] text-[#F5F3F0] outline-none focus:border-[#10894E] placeholder:text-[#A8A5A1] tracking-wider"
+                    className="dp-input mt-3 w-full h-[52px] px-4 rounded-[12px] border-2 border-[#D0D5DD] bg-white text-[#14202E] outline-none focus:border-[#10894E] placeholder:text-[#98A2B3] tracking-wider"
                   />
-                  <p className="mt-1.5 text-[12px] text-[#A8A5A1]">Only the full ID is accepted · 11 or 12 digits.</p>
-                  <label className="mt-3 flex flex-col items-center justify-center h-36 rounded-[12px] border-2 border-dashed border-[#4A4640] bg-[#222121] cursor-pointer overflow-hidden">
+                  <p className="mt-1.5 text-[12px] text-[#98A2B3]">Only the full ID is accepted · 11 or 12 digits.</p>
+                  <label className="mt-3 flex flex-col items-center justify-center h-36 rounded-[12px] border-2 border-dashed border-[#D0D5DD] bg-[#F8F9FB] cursor-pointer overflow-hidden">
                     {shot ? (
                       <img src={shot} alt="Payment screenshot" className="w-full h-full object-contain" />
                     ) : (
                       <>
-                        <ImageIcon className="w-7 h-7 text-[#A8A5A1]" />
-                        <span className="mt-2 text-[12.5px] text-[#A8A5A1]">Tap to upload your payment screenshot</span>
+                        <ImageIcon className="w-7 h-7 text-[#98A2B3]" />
+                        <span className="mt-2 text-[12.5px] text-[#667085]">Tap to upload your payment screenshot</span>
                       </>
                     )}
                     <input type="file" accept="image/*" className="hidden"
@@ -1340,21 +1354,21 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
               <div className="relative w-28 h-28 flex items-center justify-center">
                 <span className="absolute inset-0 rounded-full bg-[#2BD06D]/25" style={{ animation: "dpRipple 1.8s ease-out infinite" }} />
                 <div className="relative w-24 h-24 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(43,208,109,0.45)]" style={{ background: "linear-gradient(135deg, #2BD06D, #0E9F4F)", animation: "dpPop .6s ease both" }}>
-                  <Check className="w-12 h-12 text-[#F5F3F0]" strokeWidth={3} />
+                  <Check className="w-12 h-12 text-[#1E2637]" strokeWidth={3} />
                 </div>
               </div>
-              <h3 className="mt-6 text-[19px] font-black text-[#F5F3F0]">Order submitted</h3>
-              <p className="mt-2 text-[12.5px] text-[#A8A5A1] leading-relaxed">
+              <h3 className="mt-6 text-[19px] font-black text-[#1E2637]">Order submitted</h3>
+              <p className="mt-2 text-[12.5px] text-[#768096] leading-relaxed">
                 Your order will be confirmed shortly. It can take 5 minutes to 2 hours.
               </p>
               <div className="mt-5 w-full p-4 rounded-2xl border text-left space-y-2 text-[12px]" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <div className="flex justify-between items-center"><span className="text-[#A8A5A1]">Method</span><span className="flex items-center gap-1.5 text-[#F5F3F0] font-bold"><MethodLogo id={method} size={18} />{b.name}</span></div>
-                <div className="flex justify-between"><span className="text-[#A8A5A1]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(amount)}</span></div>
-                <div className="flex justify-between"><span className="text-[#A8A5A1]">Bonus</span><span className="font-black text-[#FF6B6B]">+Rs {money(amount * DEPOSIT_BONUS + firstBonus(amount))}</span></div>
-                <div className="flex justify-between"><span className="text-[#A8A5A1]">Status</span><span className="font-black text-[#FFB300]">Processing</span></div>
-                <div className="flex justify-between"><span className="text-[#A8A5A1]">Order</span><span className="font-mono text-[#F5F3F0] text-[11px]">{orderNo}</span></div>
+                <div className="flex justify-between items-center"><span className="text-[#768096]">Method</span><span className="flex items-center gap-1.5 text-[#1E2637] font-bold"><MethodLogo id={method} size={18} />{b.name}</span></div>
+                <div className="flex justify-between"><span className="text-[#768096]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(amount)}</span></div>
+                <div className="flex justify-between"><span className="text-[#768096]">Bonus</span><span className="font-black text-[#FF6B6B]">+Rs {money(amount * DEPOSIT_BONUS + firstBonus(amount))}</span></div>
+                <div className="flex justify-between"><span className="text-[#768096]">Status</span><span className="font-black text-[#FFB300]">Processing</span></div>
+                <div className="flex justify-between"><span className="text-[#768096]">Order</span><span className="font-mono text-[#1E2637] text-[11px]">{orderNo}</span></div>
               </div>
-              <button onClick={() => setStep("form")} className="mt-6 w-full py-3.5 rounded-full text-[15px] font-black text-[#FFFFFF] shadow-[0_8px_22px_rgba(240,150,14,0.35)]" style={{ background: C.grad }}>
+              <button onClick={() => setStep("form")} className="mt-6 w-full py-3.5 rounded-full text-[15px] font-black text-[#FFFFFF] shadow-[0_8px_22px_rgba(177,131,90,0.35)]" style={{ background: C.grad }}>
                 Back to deposit
               </button>
             </div>
@@ -1390,7 +1404,7 @@ const WITHDRAW_METHODS: { id: WithdrawMethodId; label: string; logo: DepositMeth
 const BIND_REGISTRY_KEY = "winzo_bind_registry"; // { "easypaisa:03001234567": "<uid>" }
 
 function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }: { balance: number; uid: string; onClose: () => void; onWithdraw: (amount: number, method: WithdrawMethodId) => void; onSubmitted?: () => void; toast: (m: string) => void }) {
-  const C = { card: "#222121", card2: "#2B2A28", border: "rgba(240,150,14,0.18)", grad: "linear-gradient(90deg, #F0960E 0%, #F5B73B 100%)" };
+  const C = { card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)", grad: "linear-gradient(90deg, #B1835A 0%, #D9AD82 100%)" };
   const srvMe = useServerMe();
 
   const [screen, setScreen] = useState<"main" | "bind" | "loading" | "done">("main");
@@ -1523,16 +1537,16 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
   const TopBar = ({ title, onBack, brand }: { title: string; onBack: () => void; brand?: boolean }) => (
     <div
       className="sticky top-0 z-10 h-12 flex items-center justify-center border-b flex-shrink-0"
-      style={brand ? { background: b.grad, borderColor: "rgba(255,255,255,0.15)" } : { background: "linear-gradient(90deg, #222121 0%, #222121 50%, #222121 100%)", borderColor: C.border }}
+      style={brand ? { background: b.grad, borderColor: "rgba(255,255,255,0.15)" } : { background: "linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 50%, #FFFFFF 100%)", borderColor: C.border }}
     >
-      <button onClick={onBack} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#F5F3F0]" aria-label="Back">
+      <button onClick={onBack} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#1E2637]" aria-label="Back">
         <ChevronRight className="w-5 h-5 rotate-180" />
       </button>
-      <h2 className="text-[15px] font-black text-[#F5F3F0] flex items-center gap-2">
+      <h2 className="text-[15px] font-black text-[#1E2637] flex items-center gap-2">
         {brand && <MethodLogo id={pm.logo} size={22} />}
         {title}
       </h2>
-      <button onClick={() => toast("Customer service is online 24/7")} className="absolute right-2 w-9 h-9 flex items-center justify-center text-[#F5F3F0]/90" aria-label="Help">
+      <button onClick={() => toast("Customer service is online 24/7")} className="absolute right-2 w-9 h-9 flex items-center justify-center text-[#1E2637]/90" aria-label="Help">
         <Headphones className="w-[18px] h-[18px]" />
       </button>
     </div>
@@ -1543,14 +1557,14 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
       <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `${color}22` }}>
         <Icon className="w-4 h-4" style={{ color }} />
       </span>
-      <h3 className="text-[13.5px] font-black text-[#F5F3F0]">{title}</h3>
+      <h3 className="text-[13.5px] font-black text-[#1E2637]">{title}</h3>
     </div>
   );
 
   const rules = [
     { text: <>Need to bet <b className="text-[#FF6B6B]">Rs 0.00</b> to be able to withdraw</>, color: "#FF6B6B" },
     { text: <>Withdrawal time <b className="text-[#FFB300]">00:00 - 23:59</b></>, color: "#FFB300" },
-    { text: <>Remaining withdrawals today <b className="text-[#F08C1A]">{remainingToday}</b></>, color: "#F08C1A" },
+    { text: <>Remaining withdrawals today <b className="text-[#A0703F]">{remainingToday}</b></>, color: "#A0703F" },
     { text: <>Withdrawal amount range <b className="text-[#2BD06D]">Rs {money(WITHDRAW_MIN)} - Rs {money(WITHDRAW_MAX)}</b></>, color: "#2BD06D" },
     { text: <>After a successful request, funds usually arrive within <b className="text-[#3FA2FF]">5 minutes to 2 hours</b></>, color: "#3FA2FF" },
     { text: <>Please confirm your beneficiary account details before withdrawing. If the details are wrong, the company is not responsible for the loss</>, color: "#A06BFF" },
@@ -1562,8 +1576,8 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
       <style>{DEPOSIT_CSS}</style>
       <div
         ref={scrollRef}
-        className="relative w-full max-w-md h-full overflow-y-auto overflow-x-hidden flex flex-col md:border-x md:border-[#454037]"
-        style={{ background: "radial-gradient(120% 50% at 50% 0%, #222121 0%, #1A1918 55%)" }}
+        className="relative w-full max-w-md h-full overflow-y-auto overflow-x-hidden flex flex-col md:border-x md:border-[#EADFD3]"
+        style={{ background: "radial-gradient(120% 50% at 50% 0%, #FFFFFF 0%, #F2F3F5 55%)" }}
       >
         {screen === "main" && (() => {
           const amtOk = amount >= WITHDRAW_MIN && amount <= WITHDRAW_MAX && amount <= balance;
@@ -1690,41 +1704,41 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
 
               <div className="p-4 rounded-2xl border space-y-3.5" style={{ backgroundColor: C.card, borderColor: C.border }}>
                 <div>
-                  <label className="text-[12px] font-bold text-[#F5F3F0]">Bank name</label>
-                  <div className="mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#2B2A28]" style={{ borderColor: `${b.main}40` }}>
+                  <label className="text-[12px] font-bold text-[#1E2637]">Bank name</label>
+                  <div className="mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#F7F3EE]" style={{ borderColor: `${b.main}40` }}>
                     <MethodLogo id={pm.logo} size={24} />
-                    <span className="flex-1 text-[15px] font-bold text-[#F5F3F0]">{pm.label}</span>
-                    <Lock className="w-4 h-4 text-[#A8A5A1]" />
+                    <span className="flex-1 text-[15px] font-bold text-[#1E2637]">{pm.label}</span>
+                    <Lock className="w-4 h-4 text-[#7D8597]" />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[12px] font-bold text-[#F5F3F0] flex items-center gap-1.5">Full name {lockedName && <span className="text-[10px] font-semibold text-[#FFB300] flex items-center gap-0.5"><Lock className="w-3 h-3" /> Locked</span>}</label>
-                  <div className={`mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 ${lockedName ? "bg-[#1A1918]" : "bg-[#2B2A28]"}`} style={{ borderColor: `${b.main}55` }}>
-                    <User className="w-4 h-4 text-[#A8A5A1]" />
+                  <label className="text-[12px] font-bold text-[#1E2637] flex items-center gap-1.5">Full name {lockedName && <span className="text-[10px] font-semibold text-[#FFB300] flex items-center gap-0.5"><Lock className="w-3 h-3" /> Locked</span>}</label>
+                  <div className={`mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 ${lockedName ? "bg-[#F2F3F5]" : "bg-[#F7F3EE]"}`} style={{ borderColor: `${b.main}55` }}>
+                    <User className="w-4 h-4 text-[#768096]" />
                     <input
                       value={lockedName || bindName}
                       disabled={!!lockedName}
                       onChange={(e) => { setBindName(e.target.value.replace(/[^a-zA-Z\s]/g, "").slice(0, 40)); setBindError(""); }}
                       placeholder="Please enter your full name"
-                      className="dp-input flex-1 min-w-0 bg-transparent outline-none text-[#F5F3F0] placeholder:text-[#A8A5A1] disabled:text-[#A8A5A1]"
+                      className="dp-input flex-1 min-w-0 bg-transparent outline-none text-[#1E2637] placeholder:text-[#A0A7B6] disabled:text-[#768096]"
                     />
                   </div>
-                  <p className="mt-1 text-[10.5px] text-[#A8A5A1]">
+                  <p className="mt-1 text-[10.5px] text-[#768096]">
                     {lockedName ? "Your name is locked to the first account you bound and can't be changed." : "Enter the name exactly as on your account. It can't be changed later."}
                   </p>
                 </div>
 
                 <div>
-                  <label className="text-[12px] font-bold text-[#F5F3F0]">{pm.label} account number</label>
-                  <div className="mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#2B2A28]" style={{ borderColor: `${b.main}55` }}>
-                    <Smartphone className="w-4 h-4 text-[#A8A5A1]" />
+                  <label className="text-[12px] font-bold text-[#1E2637]">{pm.label} account number</label>
+                  <div className="mt-1.5 flex items-center gap-2 h-12 px-3 rounded-xl border-2 bg-[#F7F3EE]" style={{ borderColor: `${b.main}55` }}>
+                    <Smartphone className="w-4 h-4 text-[#768096]" />
                     <input
                       inputMode="numeric"
                       value={bindAccount}
                       onChange={(e) => { setBindAccount(e.target.value.replace(/\D/g, "").slice(0, 11)); setBindError(""); }}
                       placeholder="03XXXXXXXXX"
-                      className="dp-input flex-1 min-w-0 bg-transparent outline-none text-[#F5F3F0] placeholder:text-[#A8A5A1]"
+                      className="dp-input flex-1 min-w-0 bg-transparent outline-none text-[#1E2637] placeholder:text-[#A0A7B6]"
                     />
                   </div>
                 </div>
@@ -1735,7 +1749,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
                   </div>
                 )}
 
-                <button onClick={saveBind} className="w-full py-3.5 rounded-full text-[15px] font-black text-[#F5F3F0] shadow-lg active:scale-[0.98] transition" style={{ background: b.grad }}>
+                <button onClick={saveBind} className="w-full py-3.5 rounded-full text-[15px] font-black text-[#1E2637] shadow-lg active:scale-[0.98] transition" style={{ background: b.grad }}>
                   Save
                 </button>
               </div>
@@ -1748,7 +1762,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
                   { t: "You can bind a different account number for each method.", c: "#2BD06D" },
                   { t: "To change a bound account, contact customer service.", c: "#3FA2FF" },
                 ].map((r) => (
-                  <div key={r.t} className="p-2.5 rounded-xl border-l-[3px] text-[11.5px] text-[#D6D2CC]" style={{ background: `${r.c}10`, borderColor: r.c }}>{r.t}</div>
+                  <div key={r.t} className="p-2.5 rounded-xl border-l-[3px] text-[11.5px] text-[#4A5060]" style={{ background: `${r.c}10`, borderColor: r.c }}>{r.t}</div>
                 ))}
               </div>
             </div>
@@ -1764,19 +1778,19 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
               <div className="relative w-28 h-28 flex items-center justify-center">
                 <span className="absolute inset-0 rounded-full bg-[#2BD06D]/25" style={{ animation: "dpRipple 1.8s ease-out infinite" }} />
                 <div className="relative w-24 h-24 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(43,208,109,0.45)]" style={{ background: "linear-gradient(135deg, #2BD06D, #0E9F4F)", animation: "dpPop .6s ease both" }}>
-                  <Check className="w-12 h-12 text-[#F5F3F0]" strokeWidth={3} />
+                  <Check className="w-12 h-12 text-[#1E2637]" strokeWidth={3} />
                 </div>
               </div>
-              <h3 className="mt-6 text-[19px] font-black text-[#F5F3F0]">Withdrawal submitted</h3>
-              <p className="mt-2 text-[12.5px] text-[#A8A5A1] leading-relaxed">Your withdrawal is being processed. It usually takes 5 minutes to 2 hours.</p>
+              <h3 className="mt-6 text-[19px] font-black text-[#1E2637]">Withdrawal submitted</h3>
+              <p className="mt-2 text-[12.5px] text-[#768096] leading-relaxed">Your withdrawal is being processed. It usually takes 5 minutes to 2 hours.</p>
               <div className="mt-5 w-full p-4 rounded-2xl border text-left space-y-2 text-[12px]" style={{ backgroundColor: C.card, borderColor: C.border }}>
-                <div className="flex justify-between items-center"><span className="text-[#A8A5A1]">Method</span><span className="flex items-center gap-1.5 text-[#F5F3F0] font-bold"><MethodLogo id={pm.logo} size={18} />{pm.label}</span></div>
-                <div className="flex justify-between"><span className="text-[#A8A5A1]">Account</span><span className="text-[#F5F3F0] font-mono">{mask(lastOrder.account)}</span></div>
-                <div className="flex justify-between"><span className="text-[#A8A5A1]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(lastOrder.amount)}</span></div>
-                <div className="flex justify-between"><span className="text-[#A8A5A1]">Status</span><span className="font-black text-[#FFB300]">Processing</span></div>
-                <div className="flex justify-between"><span className="text-[#A8A5A1]">Order</span><span className="font-mono text-[#F5F3F0] text-[11px]">{lastOrder.orderNo}</span></div>
+                <div className="flex justify-between items-center"><span className="text-[#768096]">Method</span><span className="flex items-center gap-1.5 text-[#1E2637] font-bold"><MethodLogo id={pm.logo} size={18} />{pm.label}</span></div>
+                <div className="flex justify-between"><span className="text-[#768096]">Account</span><span className="text-[#1E2637] font-mono">{mask(lastOrder.account)}</span></div>
+                <div className="flex justify-between"><span className="text-[#768096]">Amount</span><span className="font-black text-[#FFB300]">Rs {money(lastOrder.amount)}</span></div>
+                <div className="flex justify-between"><span className="text-[#768096]">Status</span><span className="font-black text-[#FFB300]">Processing</span></div>
+                <div className="flex justify-between"><span className="text-[#768096]">Order</span><span className="font-mono text-[#1E2637] text-[11px]">{lastOrder.orderNo}</span></div>
               </div>
-              <button onClick={() => setScreen("main")} className="mt-6 w-full py-3.5 rounded-full text-[15px] font-black text-[#FFFFFF] shadow-[0_8px_22px_rgba(240,150,14,0.35)]" style={{ background: C.grad }}>
+              <button onClick={() => setScreen("main")} className="mt-6 w-full py-3.5 rounded-full text-[15px] font-black text-[#FFFFFF] shadow-[0_8px_22px_rgba(177,131,90,0.35)]" style={{ background: C.grad }}>
                 Back to withdraw
               </button>
             </div>
@@ -1891,7 +1905,7 @@ function AccountReveal({ account, name, className, style }: { account: string; n
 // HISTORY PAGE (PakVIP style: method tabs + status + date filter) //
 // ============================================================== //
 function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; toast: (m: string) => void }) {
-  const C = { card: "#222121", card2: "#2B2A28", border: "rgba(240,150,14,0.18)" };
+  const C = { card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)" };
   const isDeposit = type === "deposit";
   type Tab = "easypaisa" | "jazzcash" | "usdt";
   type StatusFilter = "All" | "Processing" | "Completed" | "Rejected";
@@ -1967,13 +1981,13 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
   return (
     <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
       <style>{DEPOSIT_CSS}</style>
-      <div className="relative w-full max-w-md h-full flex flex-col bg-[#1A1918]">
+      <div className="relative w-full max-w-md h-full flex flex-col bg-[#F2F3F5]">
         {/* Top bar */}
-        <div className="h-12 flex items-center justify-center border-b flex-shrink-0" style={{ background: "linear-gradient(90deg, #222121 0%, #222121 50%, #222121 100%)", borderColor: C.border }}>
-          <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#F5F3F0]" aria-label="Back">
+        <div className="h-12 flex items-center justify-center border-b flex-shrink-0" style={{ background: "linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 50%, #FFFFFF 100%)", borderColor: C.border }}>
+          <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#1E2637]" aria-label="Back">
             <ChevronRight className="w-5 h-5 rotate-180" />
           </button>
-          <h2 className="text-[15px] font-black text-[#F5F3F0]">{isDeposit ? "Deposit history" : "Withdrawal history"}</h2>
+          <h2 className="text-[15px] font-black text-[#1E2637]">{isDeposit ? "Deposit history" : "Withdrawal history"}</h2>
         </div>
 
         {/* Method tabs with logos */}
@@ -1988,8 +2002,8 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
                 className="flex-1 min-w-[104px] h-11 px-3 rounded-xl flex items-center justify-center gap-2 border transition active:scale-95"
                 style={active ? { background: br.grad, borderColor: "transparent", boxShadow: `0 6px 16px ${br.main}55` } : { backgroundColor: C.card, borderColor: C.border }}
               >
-                <span className="rounded-lg bg-[#222121] p-[2px] flex items-center justify-center"><MethodLogo id={t.logo} size={22} /></span>
-                <span className={`text-[13px] font-black ${active ? "text-[#F5F3F0]" : "text-[#D6D2CC]"}`}>{t.label}</span>
+                <span className="rounded-lg bg-white p-[2px] flex items-center justify-center"><MethodLogo id={t.logo} size={22} /></span>
+                <span className={`text-[13px] font-black ${active ? "text-[#1E2637]" : "text-[#4A5060]"}`}>{t.label}</span>
               </button>
             );
           })}
@@ -1998,15 +2012,15 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
         {/* Filters: status + date */}
         <div className="px-3 pt-3 grid grid-cols-2 gap-2 flex-shrink-0">
           <button onClick={openStatus} className="h-11 px-3.5 rounded-xl border flex items-center justify-between" style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <span className="text-[13px] font-semibold text-[#F5F3F0]">{status}</span>
-            <ChevronDown className="w-4 h-4 text-[#A8A5A1]" />
+            <span className="text-[13px] font-semibold text-[#1E2637]">{status}</span>
+            <ChevronDown className="w-4 h-4 text-[#768096]" />
           </button>
           <button onClick={openDate} className="h-11 px-3.5 rounded-xl border flex items-center justify-between" style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <span className={`text-[13px] font-semibold ${date ? "text-[#F5F3F0]" : "text-[#A8A5A1]"}`}>{date || "Choose a date"}</span>
+            <span className={`text-[13px] font-semibold ${date ? "text-[#1E2637]" : "text-[#768096]"}`}>{date || "Choose a date"}</span>
             {date ? (
-              <X onClick={(e) => { e.stopPropagation(); busyLoad(() => setDate(null)); }} className="w-4 h-4 text-[#A8A5A1]" />
+              <X onClick={(e) => { e.stopPropagation(); busyLoad(() => setDate(null)); }} className="w-4 h-4 text-[#768096]" />
             ) : (
-              <Calendar className="w-4 h-4 text-[#A8A5A1]" />
+              <Calendar className="w-4 h-4 text-[#768096]" />
             )}
           </button>
         </div>
@@ -2072,11 +2086,11 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
           <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/60" onClick={() => setSheet(null)}>
             <div className="rounded-t-3xl border-t pb-5" style={{ backgroundColor: C.card, borderColor: C.border }} onClick={(e) => e.stopPropagation()}>
               <div className="h-12 px-4 flex items-center justify-between border-b border-white/[0.06]">
-                <button onClick={() => setSheet(null)} className="text-[14px] font-semibold text-[#A8A5A1]">Cancel</button>
-                <span className="text-[14px] font-black text-[#F5F3F0]">{sheet === "status" ? "Select status" : "Choose a date"}</span>
+                <button onClick={() => setSheet(null)} className="text-[14px] font-semibold text-[#768096]">Cancel</button>
+                <span className="text-[14px] font-black text-[#1E2637]">{sheet === "status" ? "Select status" : "Choose a date"}</span>
                 <button
                   onClick={() => { const isStatus = sheet === "status"; setSheet(null); busyLoad(() => { if (isStatus) setStatus(tempStatus); else setDate(tempDate); }); }}
-                  className="text-[14px] font-black text-[#F08C1A]"
+                  className="text-[14px] font-black text-[#A0703F]"
                 >
                   Confirm
                 </button>
@@ -2088,25 +2102,25 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
                     <button key={s} onClick={() => setTempStatus(s)} className="w-full h-12 px-5 flex items-center justify-between">
                       <span className="flex items-center gap-2.5">
                         {s !== "All" && <span className="w-2 h-2 rounded-full" style={{ background: statusColor(s) }} />}
-                        <span className={`text-[14px] ${tempStatus === s ? "font-black text-[#F5F3F0]" : "font-medium text-[#A8A5A1]"}`}>{s}</span>
+                        <span className={`text-[14px] ${tempStatus === s ? "font-black text-[#1E2637]" : "font-medium text-[#768096]"}`}>{s}</span>
                       </span>
-                      {tempStatus === s && <Check className="w-4 h-4 text-[#F08C1A]" strokeWidth={3} />}
+                      {tempStatus === s && <Check className="w-4 h-4 text-[#A0703F]" strokeWidth={3} />}
                     </button>
                   ))}
                 </div>
               ) : (
                 <div className="px-4 pt-3">
                   <div className="flex items-center justify-between mb-3">
-                    <button onClick={() => shiftMonth(-1)} className="w-9 h-9 rounded-full bg-[#2B2A28] flex items-center justify-center text-[#F5F3F0]" aria-label="Previous month">
+                    <button onClick={() => shiftMonth(-1)} className="w-9 h-9 rounded-full bg-[#F7F3EE] flex items-center justify-center text-[#1E2637]" aria-label="Previous month">
                       <ChevronRight className="w-4 h-4 rotate-180" />
                     </button>
-                    <span className="text-[15px] font-black text-[#F5F3F0]">{MONTHS[viewMonth.m]} {viewMonth.y}</span>
-                    <button onClick={() => shiftMonth(1)} className="w-9 h-9 rounded-full bg-[#2B2A28] flex items-center justify-center text-[#F5F3F0]" aria-label="Next month">
+                    <span className="text-[15px] font-black text-[#1E2637]">{MONTHS[viewMonth.m]} {viewMonth.y}</span>
+                    <button onClick={() => shiftMonth(1)} className="w-9 h-9 rounded-full bg-[#F7F3EE] flex items-center justify-center text-[#1E2637]" aria-label="Next month">
                       <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
                   <div className="grid grid-cols-7 text-center mb-1">
-                    {WEEK.map((w) => <span key={w} className="text-[11px] font-bold text-[#A8A5A1] py-1">{w}</span>)}
+                    {WEEK.map((w) => <span key={w} className="text-[11px] font-bold text-[#7D8597] py-1">{w}</span>)}
                   </div>
                   <div className="grid grid-cols-7 gap-y-1 text-center">
                     {cells.map((d, i) => {
@@ -2118,8 +2132,8 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
                       return (
                         <button key={i} onClick={() => setTempDate(ds)} className="relative mx-auto w-10 h-10 rounded-full flex items-center justify-center">
                           <span
-                            className={`w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold ${sel ? "text-[#FFFFFF]" : isToday ? "text-[#F08C1A] border border-[#F0960E]/60" : "text-[#F5F3F0]"}`}
-                            style={sel ? { background: THEME.gradient } : undefined}
+                            className={`w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold ${sel ? "text-[#FFFFFF]" : isToday ? "text-[#A0703F] border border-[#B1835A]/60" : "text-[#1E2637]"}`}
+                            style={sel ? { background: LIGHT.gradient } : undefined}
                           >
                             {d}
                           </span>
@@ -2128,7 +2142,7 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
                       );
                     })}
                   </div>
-                  <button onClick={() => setTempDate(null)} className="mt-3 w-full h-10 rounded-xl border text-[13px] font-semibold text-[#A8A5A1]" style={{ borderColor: C.border }}>
+                  <button onClick={() => setTempDate(null)} className="mt-3 w-full h-10 rounded-xl border text-[13px] font-semibold text-[#768096]" style={{ borderColor: C.border }}>
                     Show all dates
                   </button>
                 </div>
@@ -5627,14 +5641,14 @@ export function WinzoApp() {
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             className="w-full max-w-sm rounded-3xl border p-5 space-y-4"
-            style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
+            style={{ backgroundColor: LIGHT.bgL2, borderColor: LIGHT.border }}
           >
-            <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: THEME.border }}>
+            <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: LIGHT.border }}>
               <div className="flex items-center gap-1.5">
-                <Headphones className="w-4 h-4 text-[#F08C1A]" />
-                <h3 className="font-black text-sm text-[#F5F3F0]">Star Club 24/7 Customer Care</h3>
+                <Headphones className="w-4 h-4 text-[#A0703F]" />
+                <h3 className="font-black text-sm text-[#1E2637]">92 Flash 24/7 Customer Care</h3>
               </div>
-              <button onClick={() => setShowSupportModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center text-[#A8A5A1]" style={{ backgroundColor: THEME.bgPill }}>
+              <button onClick={() => setShowSupportModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center text-[#768096]" style={{ backgroundColor: LIGHT.bgPill }}>
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -5644,36 +5658,36 @@ export function WinzoApp() {
                 href="https://t.me/prediction_officials"
                 target="_blank"
                 rel="noreferrer"
-                className="p-3 rounded-xl bg-[#2B2A28] hover:bg-[#3B3833] flex items-center justify-between border border-[#454037] transition"
+                className="p-3 rounded-xl bg-[#F7F3EE] hover:bg-[#EDE3D8] flex items-center justify-between border border-[#EADFD3] transition"
               >
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-[#F0960E]/20 text-[#F08C1A] flex items-center justify-center font-bold">
+                  <div className="w-8 h-8 rounded-full bg-[#B1835A]/20 text-[#A0703F] flex items-center justify-center font-bold">
                     TG
                   </div>
                   <div className="text-left">
-                    <span className="block text-xs font-bold text-[#F5F3F0]">Official Telegram Channel</span>
-                    <span className="text-[10px] text-[#A8A5A1]">@prediction_officials</span>
+                    <span className="block text-xs font-bold text-[#1E2637]">Official Telegram Channel</span>
+                    <span className="text-[10px] text-[#768096]">@prediction_officials</span>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#A8A5A1]" />
+                <ChevronRight className="w-4 h-4 text-[#768096]" />
               </a>
 
               <a
                 href="https://wa.me/923001234567"
                 target="_blank"
                 rel="noreferrer"
-                className="p-3 rounded-xl bg-[#2B2A28] hover:bg-[#3B3833] flex items-center justify-between border border-[#454037] transition"
+                className="p-3 rounded-xl bg-[#F7F3EE] hover:bg-[#EDE3D8] flex items-center justify-between border border-[#EADFD3] transition"
               >
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-full bg-[#17B15E]/20 text-[#17B15E] flex items-center justify-center font-bold">
                     WA
                   </div>
                   <div className="text-left">
-                    <span className="block text-xs font-bold text-[#F5F3F0]">WhatsApp VIP Support</span>
-                    <span className="text-[10px] text-[#A8A5A1]">+92 300 1234567</span>
+                    <span className="block text-xs font-bold text-[#1E2637]">WhatsApp VIP Support</span>
+                    <span className="text-[10px] text-[#768096]">+92 300 1234567</span>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#A8A5A1]" />
+                <ChevronRight className="w-4 h-4 text-[#768096]" />
               </a>
 
               <button
@@ -5681,7 +5695,7 @@ export function WinzoApp() {
                   setShowSupportModal(false);
                   triggerToast("Connecting to live agent in Pakistan...");
                 }}
-                className="w-full p-3 rounded-xl bg-[#F0960E]/15 text-[#F08C1A] border border-[#F0960E]/30 font-bold text-xs flex items-center justify-center gap-1.5"
+                className="w-full p-3 rounded-xl bg-[#B1835A]/15 text-[#A0703F] border border-[#B1835A]/30 font-bold text-xs flex items-center justify-center gap-1.5"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>Start Live Chat Support</span>
@@ -5698,20 +5712,20 @@ export function WinzoApp() {
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div
             className="w-full max-w-sm rounded-3xl border p-5 space-y-3.5"
-            style={{ backgroundColor: THEME.bgL2, borderColor: THEME.border }}
+            style={{ backgroundColor: LIGHT.bgL2, borderColor: LIGHT.border }}
           >
-            <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: THEME.border }}>
+            <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: LIGHT.border }}>
               <div className="flex items-center gap-1.5">
-                <Bell className="w-4 h-4 text-[#F0960E]" />
-                <h3 className="font-black text-sm text-[#F5F3F0]">Star Club Official Announcement</h3>
+                <Bell className="w-4 h-4 text-[#B1835A]" />
+                <h3 className="font-black text-sm text-[#1E2637]">92 Flash Official Announcement</h3>
               </div>
-              <button onClick={() => setShowNoticeModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center text-[#A8A5A1]" style={{ backgroundColor: THEME.bgPill }}>
+              <button onClick={() => setShowNoticeModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center text-[#768096]" style={{ backgroundColor: LIGHT.bgPill }}>
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#2B2A28] text-xs text-[#A8A5A1] space-y-2 leading-relaxed">
-              <p className="font-bold text-[#F5F3F0]">Dear Star Club Members,</p>
+            <div className="p-3 rounded-xl bg-[#F7F3EE] text-xs text-[#768096] space-y-2 leading-relaxed">
+              <p className="font-bold text-[#1E2637]">Dear 92 Flash Members,</p>
               <p>
                 1. JazzCash and EasyPaisa automatic deposit and withdrawal channels are running at 100% capacity with 0% fee.
               </p>
@@ -5719,14 +5733,14 @@ export function WinzoApp() {
                 2. Get an exclusive bonus on your first deposit.
               </p>
               <p>
-                3. Download the official Star Club Android APK from the homepage for faster loading and exclusive daily check-in gifts.
+                3. Download the official 92 Flash Android APK from the homepage for faster loading and exclusive daily check-in gifts.
               </p>
             </div>
 
             <button
               onClick={() => setShowNoticeModal(false)}
               className="w-full py-2.5 rounded-xl font-bold text-xs text-[#FFFFFF]"
-              style={{ background: THEME.gradient }}
+              style={{ background: LIGHT.gradient }}
             >
               I Understand
             </button>
