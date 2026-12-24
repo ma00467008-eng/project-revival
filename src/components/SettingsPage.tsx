@@ -1,62 +1,22 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, Copy, Pencil, Lock, Mail, KeyRound, X, Headphones, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { emailStatus, requestBindCode, bindEmailWithCode, requestPasswordCode, verifyPasswordCode, resetPasswordWithCode, useCodeTimer, CODE_VALID_MINUTES } from "@/lib/email-client";
+import { Loader2, ChevronRight, Copy, Pencil, Lock, Mail, KeyRound, X, Headphones, Eye, EyeOff, ShieldCheck } from "lucide-react";
 
 // ------------------------------------------------------------------ //
 // SETTINGS PAGE: avatar, nickname, UID, change password,             //
 // forgot password (email code), bind email (1 email per account)     //
 // ------------------------------------------------------------------ //
-// NOTE: this app has no backend, so data is saved in this browser and
-// the "email code" is simulated (shown in a toast). To send real emails,
-// the codes must be generated and emailed by a server.
+// Email codes are real: they are made on the server and sent by email
+// (src/lib/email.server.ts). Bound emails are saved on the server too.
 
 type Profile = { nickname: string; uid: string; avatar: number; lastLogin: string };
 type Avatar = { bg: string; emoji: string; img?: string };
 
-const EMAIL_BIND_KEY = "winzo_email_bindings"; // { "03001234567": "me@mail.com" }
-const CODE_SECONDS = 60;
-
-const readBindings = (): Record<string, string> => {
-  try { return JSON.parse(localStorage.getItem(EMAIL_BIND_KEY) || "{}"); } catch { return {}; }
-};
-const writeBindings = (b: Record<string, string>) => localStorage.setItem(EMAIL_BIND_KEY, JSON.stringify(b));
 const isEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const maskEmail = (e: string) => {
   const [u = "", d = ""] = e.split("@");
   return `${u.slice(0, 2)}${"*".repeat(Math.max(2, u.length - 2))}@${d}`;
 };
-const normPhone = (raw: string) => {
-  const d = raw.replace(/\D/g, "");
-  if (/^3\d{9}$/.test(d)) return "0" + d;
-  if (/^03\d{9}$/.test(d)) return d;
-  if (/^923\d{9}$/.test(d)) return "0" + d.slice(2);
-  return null;
-};
-
-// Code sender with a 60 second window + resend
-function useEmailCode(toast: (m: string) => void) {
-  const [code, setCode] = useState<string | null>(null);
-  const [left, setLeft] = useState(0);
-  useEffect(() => {
-    if (left <= 0) return;
-    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [left]);
-  const send = (email: string) => {
-    const c = String(Math.floor(100000 + Math.random() * 900000));
-    setCode(c);
-    setLeft(CODE_SECONDS);
-    // Replace this toast with a real email send from your server
-    toast(`Code sent to ${maskEmail(email)} (demo code: ${c})`);
-  };
-  const check = (input: string): string | null => {
-    if (!code) return "Please request a verification code first";
-    if (left <= 0) return "Code expired. Please tap Resend";
-    if (input.trim() !== code) return "Incorrect verification code";
-    return null;
-  };
-  const reset = () => { setCode(null); setLeft(0); };
-  return { send, check, reset, left, sent: code !== null };
-}
 
 const card = "rounded-2xl border p-4 bg-[#222121] border-[#454037]";
 const inputCls = "w-full h-11 rounded-xl bg-[#1A1918] border border-[#454037] px-3 text-[14px] text-white placeholder:text-[#A8A5A1] outline-none focus:border-[#F0960E]";
@@ -75,12 +35,12 @@ function PwInput({ value, onChange, placeholder }: { value: string; onChange: (v
   );
 }
 
-function CodeRow({ value, onChange, left, sent, onSend, disabled }: { value: string; onChange: (v: string) => void; left: number; sent: boolean; onSend: () => void; disabled?: boolean }) {
+function CodeRow({ value, onChange, left, sent, onSend, disabled, busy }: { value: string; onChange: (v: string) => void; left: number; sent: boolean; onSend: () => void; disabled?: boolean; busy?: boolean }) {
   return (
     <div className="flex gap-2">
       <input value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="6-digit code" className={inputCls} />
-      <button onClick={onSend} disabled={left > 0 || disabled} className="flex-shrink-0 px-4 rounded-xl text-[13px] font-black text-[#FFFFFF] disabled:opacity-50" style={btnBg}>
-        {left > 0 ? `${left}s` : sent ? "Resend" : "Send code"}
+      <button onClick={onSend} disabled={left > 0 || disabled || busy} className="flex-shrink-0 min-w-[92px] px-4 rounded-xl text-[13px] font-black text-[#FFFFFF] disabled:opacity-50 flex items-center justify-center" style={btnBg}>
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : left > 0 ? `${left}s` : sent ? "Resend" : "Send code"}
       </button>
     </div>
   );
@@ -123,26 +83,36 @@ export function SettingsPage({
   const [newPw, setNewPw] = useState("");
   const [newPw2, setNewPw2] = useState("");
 
-  // bind email
+  // bind email (saved on the server)
+  const [emailLoading, setEmailLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [bindCode, setBindCode] = useState("");
-  const bindSender = useEmailCode(toast);
+  const [bindBusy, setBindBusy] = useState(false);
+  const bindSender = useCodeTimer();
 
-  // forgot password
+  // forgot password (code sent to the bound email)
   const [fStep, setFStep] = useState<"form" | "code" | "reset" | "nomail">("form");
-  const [fPhone, setFPhone] = useState("");
-  const [fEmail, setFEmail] = useState("");
   const [fCode, setFCode] = useState("");
   const [fPw, setFPw] = useState("");
   const [fPw2, setFPw2] = useState("");
   const [fError, setFError] = useState("");
-  const forgotSender = useEmailCode(toast);
+  const [fBusy, setFBusy] = useState(false);
+  const forgotSender = useCodeTimer();
 
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    setBoundEmail(readBindings()[phone] || "");
     return () => { document.body.style.overflow = prev; };
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    setEmailLoading(true);
+    emailStatus().then((r) => {
+      if (!alive) return;
+      setEmailLoading(false);
+      if (r.ok) setBoundEmail(r.email || "");
+    });
+    return () => { alive = false; };
   }, [phone]);
 
   const validNewPw = (a: string, b: string): string | null => {
@@ -173,56 +143,64 @@ export function SettingsPage({
     toast("Password updated");
   };
 
-  const sendBindCode = () => {
+  const sendBindCode = async () => {
     const e = email.trim().toLowerCase();
     if (!isEmail(e)) return toast("Please enter a valid email address");
-    const b = readBindings();
-    if (Object.entries(b).some(([p, m]) => m === e && p !== phone)) return toast("This email is already bound to another account");
-    bindSender.send(e);
+    const r = await bindSender.send(() => requestBindCode(e));
+    toast(r.error || `Verification code sent to ${maskEmail(e)}. Check your inbox and spam folder.`);
   };
 
-  const bindEmail = () => {
+  const bindEmail = async () => {
+    if (bindBusy) return;
     const e = email.trim().toLowerCase();
-    const err = bindSender.check(bindCode);
-    if (err) return toast(err);
-    const b = readBindings();
-    if (b[phone]) return toast("An email is already bound to this account");
-    if (Object.entries(b).some(([p, m]) => m === e && p !== phone)) return toast("This email is already bound to another account");
-    b[phone] = e;
-    writeBindings(b);
-    setBoundEmail(e);
+    if (!isEmail(e)) return toast("Please enter a valid email address");
+    if (!bindSender.sent) return toast("Please tap Send code first");
+    if (!/^\d{6}$/.test(bindCode)) return toast("Please enter the 6-digit code from the email");
+    setBindBusy(true);
+    const r = await bindEmailWithCode(e, bindCode);
+    setBindBusy(false);
+    if (!r.ok) return toast(r.message);
+    setBoundEmail(r.email || e);
     setEmail(""); setBindCode(""); bindSender.reset();
     toast("Email bound successfully");
   };
 
   const openForgot = () => {
-    setFStep("form"); setFPhone(""); setFEmail(""); setFCode(""); setFPw(""); setFPw2(""); setFError("");
+    setFStep(boundEmail ? "form" : "nomail"); setFCode(""); setFPw(""); setFPw2(""); setFError("");
     forgotSender.reset();
     setSheet("forgot");
   };
 
-  const forgotSubmit = () => {
+  const forgotSend = async () => {
     setFError("");
-    const p = normPhone(fPhone);
-    if (!p || getPassword(p) === null) return setFError("No account found for this phone number");
-    const bound = readBindings()[p];
-    if (!bound) return setFStep("nomail");
-    if (bound !== fEmail.trim().toLowerCase()) return setFError("This email is not bound to this account");
-    forgotSender.send(bound);
+    const r = await forgotSender.send(requestPasswordCode);
+    if (r.error) {
+      if (/no email/i.test(r.error)) return setFStep("nomail");
+      return setFError(r.error);
+    }
+    toast(`Verification code sent to ${maskEmail(boundEmail)}`);
     setFStep("code");
   };
 
-  const forgotVerify = () => {
-    const err = forgotSender.check(fCode);
-    if (err) return setFError(err);
+  const forgotVerify = async () => {
+    if (fBusy) return;
+    if (!/^\d{6}$/.test(fCode)) return setFError("Please enter the 6-digit code from the email");
+    setFBusy(true);
+    const r = await verifyPasswordCode(fCode);
+    setFBusy(false);
+    if (!r.ok) return setFError(r.message);
     setFError("");
     setFStep("reset");
   };
 
-  const forgotReset = () => {
+  const forgotReset = async () => {
+    if (fBusy) return;
     const err = validNewPw(fPw, fPw2);
     if (err) return setFError(err);
-    setPassword(normPhone(fPhone)!, fPw);
+    setFBusy(true);
+    const r = await resetPasswordWithCode(fCode, fPw);
+    setFBusy(false);
+    if (!r.ok) return setFError(r.message);
     setSheet(null);
     toast("Password updated. Please use your new password");
   };
@@ -274,7 +252,9 @@ export function SettingsPage({
           {/* Bind email */}
           <div className={card + " space-y-2.5"}>
             <div className="flex items-center gap-2"><Mail className="w-4 h-4 text-[#F08C1A]" /><h3 className="text-[14px] font-black">Bind email</h3></div>
-            {boundEmail ? (
+            {emailLoading ? (
+              <div className="h-11 flex items-center justify-center text-[#A8A5A1]"><Loader2 className="w-5 h-5 animate-spin" /></div>
+            ) : boundEmail ? (
               <div className="flex items-center justify-between h-11 rounded-xl bg-[#1A1918] border border-[#454037] px-3">
                 <span className="text-[14px] text-[#F5F3F0]">{maskEmail(boundEmail)}</span>
                 <span className="flex items-center gap-1 text-[12px] font-bold text-[#17B15E]"><Lock className="w-3.5 h-3.5" /> Locked</span>
@@ -282,14 +262,14 @@ export function SettingsPage({
             ) : (
               <>
                 <input value={email} onChange={(e) => setEmail(e.target.value)} disabled={bindSender.left > 0} type="email" placeholder="Enter your email" className={inputCls} />
-                <CodeRow value={bindCode} onChange={setBindCode} left={bindSender.left} sent={bindSender.sent} onSend={sendBindCode} />
-                <button onClick={bindEmail} className={btnCls} style={btnBg}>Bind email</button>
+                <CodeRow value={bindCode} onChange={setBindCode} left={bindSender.left} sent={bindSender.sent} busy={bindSender.busy} onSend={sendBindCode} />
+                <button onClick={bindEmail} disabled={bindBusy} className={btnCls} style={btnBg}>{bindBusy ? "Binding..." : "Bind email"}</button>
               </>
             )}
             <ul className="text-[11px] text-[#A8A5A1] space-y-1 list-disc pl-4">
               <li>One email can only be bound to one account.</li>
               <li>Once bound, the email is locked. Contact customer service to change it.</li>
-              <li>The verification code is valid for {CODE_SECONDS} seconds.</li>
+              <li>The code is sent to your email and is valid for {CODE_VALID_MINUTES} minutes. Check your spam folder if you can't find it.</li>
             </ul>
           </div>
         </div>
@@ -320,17 +300,18 @@ export function SettingsPage({
           <Sheet title="Forgot password" onClose={() => setSheet(null)}>
             {fStep === "form" && (
               <>
-                <p className="text-[12px] text-[#A8A5A1]">Enter your phone number and the email bound to your account.</p>
-                <input value={fPhone} onChange={(e) => setFPhone(e.target.value.replace(/\D/g, "").slice(0, 12))} inputMode="numeric" placeholder="Phone number (03XXXXXXXXX)" className={inputCls} />
-                <input value={fEmail} onChange={(e) => setFEmail(e.target.value)} type="email" placeholder="Bound email" className={inputCls} />
-                <button onClick={forgotSubmit} className={btnCls} style={btnBg}>Send verification code</button>
+                <p className="text-[13px] text-[#D6D2CC]">We will send a 6-digit code to the email bound to your account:</p>
+                <div className="h-11 rounded-xl bg-[#1A1918] border border-[#454037] px-3 flex items-center text-[14px]">{maskEmail(boundEmail)}</div>
+                <button onClick={forgotSend} disabled={forgotSender.busy || forgotSender.left > 0} className={btnCls} style={btnBg}>
+                  {forgotSender.busy ? "Sending..." : forgotSender.left > 0 ? `Wait ${forgotSender.left}s` : "Send verification code"}
+                </button>
               </>
             )}
             {fStep === "code" && (
               <>
-                <p className="text-[12px] text-[#A8A5A1]">Enter the code sent to {maskEmail(fEmail.trim().toLowerCase())} within {CODE_SECONDS} seconds.</p>
-                <CodeRow value={fCode} onChange={setFCode} left={forgotSender.left} sent={forgotSender.sent} onSend={() => forgotSender.send(fEmail.trim().toLowerCase())} />
-                <button onClick={forgotVerify} className={btnCls} style={btnBg}>Verify</button>
+                <p className="text-[12px] text-[#A8A5A1]">Enter the code sent to {maskEmail(boundEmail)}. It is valid for {CODE_VALID_MINUTES} minutes.</p>
+                <CodeRow value={fCode} onChange={setFCode} left={forgotSender.left} sent={forgotSender.sent} busy={forgotSender.busy} onSend={forgotSend} />
+                <button onClick={forgotVerify} disabled={fBusy} className={btnCls} style={btnBg}>{fBusy ? "Checking..." : "Verify"}</button>
               </>
             )}
             {fStep === "reset" && (
@@ -338,7 +319,7 @@ export function SettingsPage({
                 <div className="flex items-center gap-2 text-[12px] text-[#17B15E]"><ShieldCheck className="w-4 h-4" /> Verified. Set your new password.</div>
                 <PwInput value={fPw} onChange={setFPw} placeholder="New password" />
                 <PwInput value={fPw2} onChange={setFPw2} placeholder="Confirm new password" />
-                <button onClick={forgotReset} className={btnCls} style={btnBg}>Update password</button>
+                <button onClick={forgotReset} disabled={fBusy} className={btnCls} style={btnBg}>{fBusy ? "Updating..." : "Update password"}</button>
               </>
             )}
             {fStep === "nomail" && (
