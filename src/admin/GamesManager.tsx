@@ -1,4 +1,3 @@
-import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Edit3, EyeOff, Search, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +8,8 @@ import {
   type GameItem,
   type GameOverride,
   readGameOverrides,
-  writeGameOverrides,
+  fetchGameOverrides,
+  saveGameOverridesLive,
 } from "@/lib/game-catalog";
 
 // Admin Games section: pick a category first, then manage every website game in it.
@@ -28,17 +28,27 @@ export default function GamesManager() {
     return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("winzo-games-config", load); };
   }, []);
 
+  const [status, setStatus] = useState<{ kind: "saving" | "ok" | "error"; text: string } | null>(null);
+  const push = async (next: Record<string, GameOverride>) => {
+    setOverrides(next);
+    setStatus({ kind: "saving", text: "Saving to all players..." });
+    const err = await saveGameOverridesLive(next);
+    if (err) setStatus({ kind: "error", text: `Not saved for players: ${err}` });
+    else {
+      setStatus({ kind: "ok", text: "Live for all players ✓" });
+      setTimeout(() => setStatus((s) => (s?.kind === "ok" ? null : s)), 2500);
+    }
+  };
   const save = (id: string, ov: GameOverride | null) => {
     const next = { ...overrides };
     if (ov) next[id] = ov; else delete next[id];
-    setOverrides(next);
-    writeGameOverrides(next);
-    (supabase as any).rpc("update_site_setting", {
-      p_key: GAMES_CONFIG_KEY,
-      p_value: next,
-      p_pin: "19102010"
-    });
+    push(next);
   };
+  // load the live settings from the server when the Games section opens
+  useEffect(() => { fetchGameOverrides().then((live) => { if (live) setOverrides(live); }); }, []);
+  const statusBar = status && (
+    <div className={`text-xs font-semibold px-3 py-2 rounded-lg ${status.kind === "error" ? "bg-red-500/15 text-red-300" : status.kind === "ok" ? "bg-emerald-500/15 text-emerald-300" : "bg-[#17223b] text-[#8290aa]"}`}>{status.text}</div>
+  );
   
   const section = GAME_SECTIONS.find((s) => s.id === categoryId) ?? null;
 
@@ -48,8 +58,9 @@ export default function GamesManager() {
       <div className="admin-panel p-5 space-y-4">
         <div>
           <h3 className="text-base font-bold text-white">Game Catalog</h3>
-          <p className="text-xs text-[#8290aa]">Choose a category to manage its games. Changes show on the website straight away.</p>
+          <p className="text-xs text-[#8290aa]">Choose a category to manage its games. Maintenance, hide, name and photo changes go live for every player straight away (no Publish needed).</p>
         </div>
+        {statusBar}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {GAME_SECTIONS.map((s) => {
             const maint = s.games.filter((g) => overrides[g.id]?.isMaintenance).length;
@@ -83,9 +94,7 @@ export default function GamesManager() {
   const setAllMaint = (on: boolean) => {
     const next = { ...overrides };
     section.games.forEach((g) => { next[g.id] = { ...next[g.id], isMaintenance: on }; });
-    setOverrides(next);
-    writeGameOverrides(next);
-    (supabase as any).rpc("update_site_setting", { p_key: GAMES_CONFIG_KEY, p_value: next, p_pin: "19102010" });
+    push(next);
   };
 
   return (
@@ -113,6 +122,7 @@ export default function GamesManager() {
           </div>
         )}
       </div>
+      {statusBar}
 
       {section.games.length === 0 ? (
         <div className="py-16 text-center text-sm text-[#8290aa]">No games in this category on the website yet.</div>
