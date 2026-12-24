@@ -3,7 +3,8 @@ import { useState, useEffect, useRef, Fragment } from "react";
 import { createFileRoute } from '@tanstack/react-router'
 import { SettingsPage } from "@/components/SettingsPage";
 import VipPage from "@/components/VipPage";
-import { SupportCenter } from "@/components/SupportCenter";
+import { SupportCenter, type SupportStart } from "@/components/SupportCenter";
+import { useAgentLines } from "@/lib/support-store";
 import { TopUpCouponsPage, type TopUpCoupon, type CouponTab } from "@/components/CouponsPage";
 import WinGoGame from "@/components/WinGoGame";
 import TrxWinGoGame from "@/components/TrxWinGoGame";
@@ -686,7 +687,7 @@ function GuideArt({ step, small, qr }: { step: 1 | 2 | 3; small?: boolean; qr?: 
   );
 }
 
-function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number; onClose: () => void; onSubmitted?: () => void; toast: (m: string) => void }) {
+function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { balance: number; onClose: () => void; onSubmitted?: () => void; toast: (m: string) => void; onVoucher?: (o: DepositOrder) => void }) {
   const bonusCfg = getBonusConfig();
   const DEPOSIT_BONUS = bonusCfg.depositBonusEnabled ? bonusCfg.depositBonusPct / 100 : 0;
   const bonusPct = bonusCfg.depositBonusEnabled ? bonusCfg.depositBonusPct : 0;
@@ -1087,6 +1088,11 @@ function DepositFlow({ balance, onClose, onSubmitted, toast }: { balance: number
                         <span>Order number</span>
                         <button onClick={() => copy(o.orderNo, "Order number copied")}>{o.orderNo}<PvIcon name="copy" /></button>
                       </div>
+                      {o.status !== "Completed" && onVoucher && (
+                        <button onClick={() => onVoucher(o)} className="mt-2 w-full h-9 rounded-full text-[13px] font-bold text-white active:opacity-80" style={{ background: "#FA5A5A" }}>
+                          Submit deposit voucher
+                        </button>
+                      )}
                     </div>
                   ))
                 )}
@@ -1904,7 +1910,7 @@ function AccountReveal({ account, name, className, style }: { account: string; n
 // ============================================================== //
 // HISTORY PAGE (PakVIP style: method tabs + status + date filter) //
 // ============================================================== //
-function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; toast: (m: string) => void }) {
+function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; toast: (m: string) => void; onVoucher?: (o: DepositOrder) => void }) {
   const C = { card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)" };
   const isDeposit = type === "deposit";
   type Tab = "easypaisa" | "jazzcash" | "usdt";
@@ -2044,6 +2050,11 @@ function HistoryPage({ type, uid, onClose, toast }: { type: "deposit" | "withdra
                     <span>Order number</span>
                     <button onClick={() => copy(o.orderNo)}>{o.orderNo}<PvIcon name="copy" /></button>
                   </div>
+                  {o.status !== "Completed" && onVoucher && (
+                    <button onClick={() => onVoucher(o)} className="mt-2 w-full h-9 rounded-full text-[13px] font-bold text-white active:opacity-80" style={{ background: "#FA5A5A" }}>
+                      Submit deposit voucher
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -4028,6 +4039,11 @@ export function WinzoApp() {
   useUrdu(language.includes("Urdu"));
   type AccountPage = "tx" | "bets" | "notify" | "gift" | "coupons" | "stats" | "guide" | "about" | "settings" | "support" | "vip";
   const [accountPage, _setAccountPage] = useState<AccountPage | null>(null);
+  // where the Self Service Center opens (deposit voucher from a history card, or live chat)
+  const [supportStart, setSupportStart] = useState<SupportStart | null>(null);
+  const openSupport = (start: SupportStart | null) => { setSupportStart(start); _setAccountPage("support"); };
+  const toVoucher = (o: DepositOrder) => openSupport({ s: "voucher", order: { orderNo: o.orderNo, amount: o.amount, method: o.method, time: o.time, status: o.status === "Processing" ? "Pending" : o.status } });
+  const agentLines = useAgentLines();
 
   // ---------- Page links: every section has its own address ----------
   // 92flash11.site/earn, /wallet, /account, /vip, /deposit, /login, /register?invitationCode=123 ...
@@ -5161,9 +5177,9 @@ export function WinzoApp() {
               onGameStats={() => setAccountPage("stats")}
               onLanguage={() => setShowLanguagePicker(true)}
               onSettings={() => setAccountPage("settings")}
-              onFeedback={() => openAfterLoading(() => _setAccountPage("support"))}
+              onFeedback={() => openAfterLoading(() => openSupport(null))}
               onAnnouncement={() => setAccountPage("notify")}
-              onCustomerService={() => openAfterLoading(() => _setAccountPage("support"))}
+              onCustomerService={() => openAfterLoading(() => openSupport(null))}
               onGuide={() => setAccountPage("guide")}
               onAbout={() => setAccountPage("about")}
               extraTop={!!user?.phone && srvMe?.is_admin ? (
@@ -5338,7 +5354,7 @@ export function WinzoApp() {
         <MaintenancePage title="Deposit" message={payMaint.message} onClose={() => setShowDepositModal(false)} />
       )}
       {showDepositModal && !payMaint.deposit && (
-        <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} onSubmitted={() => { setShowDepositModal(false); _setHistoryView("deposit"); }} toast={triggerToast} />
+        <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} onSubmitted={() => { setShowDepositModal(false); _setHistoryView("deposit"); }} toast={triggerToast} onVoucher={toVoucher} />
       )}
 
       {pageLoading && <PageLoader />}
@@ -5352,6 +5368,7 @@ export function WinzoApp() {
           uid={profile.uid || "guest"}
           onClose={() => setHistoryView(null)}
           toast={triggerToast}
+          onVoucher={toVoucher}
         />
       )}
 
@@ -5365,7 +5382,8 @@ export function WinzoApp() {
             SW.resetPassword(pw).then((r) => { if (!r.ok) triggerToast(r.message || "Could not update password"); });
           }}
           toast={triggerToast}
-          onClose={() => setAccountPage(null)}
+          start={supportStart}
+          onClose={() => { setAccountPage(null); setSupportStart(null); }}
         />
       )}
       {accountPage === "settings" && user && (
@@ -5654,46 +5672,32 @@ export function WinzoApp() {
             </div>
 
             <div className="space-y-2">
-              <a
-                href="https://t.me/prediction_officials"
-                target="_blank"
-                rel="noreferrer"
-                className="p-3 rounded-xl bg-[#F7F3EE] hover:bg-[#EDE3D8] flex items-center justify-between border border-[#EADFD3] transition"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-[#B1835A]/20 text-[#A0703F] flex items-center justify-center font-bold">
-                    TG
+              {(agentLines || []).map((l, k) => (
+                <a
+                  key={`${l.link}-${k}`}
+                  href={l.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-3 rounded-xl bg-[#F7F3EE] hover:bg-[#EDE3D8] flex items-center justify-between border border-[#EADFD3] transition"
+                >
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-[#B1835A]/20 text-[#A0703F] flex items-center justify-center font-bold text-[11px]">
+                      {/t\.me|telegram/i.test(l.link) ? "TG" : /wa\.me|whatsapp/i.test(l.link) ? "WA" : l.name.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="text-left">
+                      <span className="block text-xs font-bold text-[#1E2637]">{l.name}</span>
+                      {l.sub && <span className="text-[10px] text-[#768096]">{l.sub}</span>}
+                    </div>
                   </div>
-                  <div className="text-left">
-                    <span className="block text-xs font-bold text-[#1E2637]">Official Telegram Channel</span>
-                    <span className="text-[10px] text-[#768096]">@prediction_officials</span>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#768096]" />
-              </a>
-
-              <a
-                href="https://wa.me/923001234567"
-                target="_blank"
-                rel="noreferrer"
-                className="p-3 rounded-xl bg-[#F7F3EE] hover:bg-[#EDE3D8] flex items-center justify-between border border-[#EADFD3] transition"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-[#17B15E]/20 text-[#17B15E] flex items-center justify-center font-bold">
-                    WA
-                  </div>
-                  <div className="text-left">
-                    <span className="block text-xs font-bold text-[#1E2637]">WhatsApp VIP Support</span>
-                    <span className="text-[10px] text-[#768096]">+92 300 1234567</span>
-                  </div>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[#768096]" />
-              </a>
+                  <ChevronRight className="w-4 h-4 text-[#768096]" />
+                </a>
+              ))}
 
               <button
                 onClick={() => {
                   setShowSupportModal(false);
-                  triggerToast("Connecting to live agent in Pakistan...");
+                  if (!user) { askLogin(); return; }
+                  openSupport({ s: "chat" });
                 }}
                 className="w-full p-3 rounded-xl bg-[#B1835A]/15 text-[#A0703F] border border-[#B1835A]/30 font-bold text-xs flex items-center justify-center gap-1.5"
               >
