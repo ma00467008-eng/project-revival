@@ -4479,7 +4479,13 @@ export function WinzoApp() {
       >
         {/* Left: Star Club logo */}
         <div className="flex items-center min-w-0">
-          <img src="/logo-starclub.png" alt="Star Club" className="h-[34px] w-auto max-w-[170px] object-contain drop-shadow-[0_2px_6px_rgba(240,150,14,0.25)]" />
+          <img src="/logo-92flash.png" alt="Star Club" className="h-[40px] w-[40px] flex-shrink-0 object-contain drop-shadow-[0_2px_6px_rgba(240,150,14,0.35)]" />
+          <span
+            className="ml-1.5 text-[20px] font-black italic tracking-wide whitespace-nowrap"
+            style={{ background: "linear-gradient(180deg, #FFF3B0 0%, #F7C948 45%, #D9931A 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.45))" }}
+          >
+            Star Club
+          </span>
         </div>
 
         {/* Right: notification + balance */}
