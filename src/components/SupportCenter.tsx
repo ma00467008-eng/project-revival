@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Home, Headphones, Image as ImageIcon, Send, X, Lock, Upload, Search, FileText, Video, Loader2, CheckCircle2 } from "lucide-react";
 import * as SW from "@/lib/server-wallet";
+import { emailStatus, requestPasswordCode, verifyPasswordCode, resetPasswordWithCode, useCodeTimer, CODE_VALID_MINUTES } from "@/lib/email-client";
 import {
   submitWorkOrder, myWorkOrders, myChat, myChatUnread, sendMyChat, uploadSupportFile, compressImage, imageToDataUrl, extOf,
   usePolled, supportError, fmtTime, CATEGORY_LABEL, STATUS_COLOR, MAX_UPLOAD_MB,
@@ -17,8 +18,6 @@ type WithdrawRow = { orderNo: string; amount: number; method: string; account: s
 export type SupportStart = { s: "chat" } | { s: "voucher"; order: SupportDeposit };
 
 const C = { bg: "#F7F8FF", card: "#FFFFFF", text: "#1F2430", sub: "#7A8091", line: "#ECEEF5", red: "#FA5A5A" };
-const EMAIL_BIND_KEY = "winzo_email_bindings";
-const CODE_SECONDS = 60;
 
 const readJSON = <T,>(key: string, fallback: T): T => {
   try { const r = localStorage.getItem(key); return r ? (JSON.parse(r) as T) : fallback; } catch { return fallback; }
@@ -383,43 +382,59 @@ function WithdrawForm({ order, toast, onDone }: { order: WithdrawRow; toast: (m:
   );
 }
 
-// ---------- 3. Change login password ----------
-function PasswordFlow({ phone, setPassword, toast, onAgent, onDone }: {
+// ---------- 3. Change login password (real email code) ----------
+function PasswordFlow({ phone: _phone, setPassword: _setPassword, toast, onAgent, onDone }: {
   phone: string; setPassword: (p: string, pw: string) => void; toast: (m: string) => void; onAgent: () => void; onDone: () => void;
 }) {
-  const bound = readJSON<Record<string, string>>(EMAIL_BIND_KEY, {})[phone] || "";
+  const [bound, setBound] = useState<string | null>(null); // null = loading
   const [step, setStep] = useState<"ask" | "code" | "reset" | "nomail">("ask");
-  const [code, setCode] = useState<string | null>(null);
   const [input, setInput] = useState("");
-  const [left, setLeft] = useState(0);
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
+  const timer = useCodeTimer();
 
   useEffect(() => {
-    if (left <= 0) return;
-    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [left]);
+    let alive = true;
+    emailStatus().then((r) => { if (alive) setBound(r.ok ? r.email || "" : ""); });
+    return () => { alive = false; };
+  }, []);
 
-  const send = () => {
-    const c = String(Math.floor(100000 + Math.random() * 900000));
-    setCode(c); setLeft(CODE_SECONDS);
-    // Replace with a real email send from your server
-    toast(`Code sent to ${maskEmail(bound)} (demo code: ${c})`);
+  const send = async () => {
+    const r = await timer.send(requestPasswordCode);
+    if (r.error) {
+      if (/no email/i.test(r.error)) setStep("nomail");
+      toast(r.error);
+      return false;
+    }
+    toast(`Code sent to ${maskEmail(bound || "")}. Check your inbox and spam folder.`);
+    return true;
   };
-  const yes = () => { if (!bound) return setStep("nomail"); setStep("code"); send(); };
+  const yes = async () => {
+    if (bound === null) return;
+    if (!bound) return setStep("nomail");
+    setStep("code");
+    if (!timer.sent) await send();
+  };
   const no = async () => { if (busy) return; setBusy(true); await onAgent(); setBusy(false); };
-  const verify = () => {
-    if (!code) return toast("Please request a code");
-    if (left <= 0) return toast("Code expired. Please tap Resend");
-    if (input.trim() !== code) return toast("Incorrect verification code");
+  const verify = async () => {
+    if (busy) return;
+    if (!timer.sent) return toast("Please request a code");
+    if (!/^\d{6}$/.test(input)) return toast("Please enter the 6-digit code from the email");
+    setBusy(true);
+    const r = await verifyPasswordCode(input);
+    setBusy(false);
+    if (!r.ok) return toast(r.message);
     setStep("reset");
   };
-  const save = () => {
+  const save = async () => {
+    if (busy) return;
     if (pw.length < 6) return toast("Password must be at least 6 characters");
     if (pw !== pw2) return toast("Passwords do not match");
-    setPassword(phone, pw);
+    setBusy(true);
+    const r = await resetPasswordWithCode(input, pw);
+    setBusy(false);
+    if (!r.ok) return toast(r.message);
     toast("Password updated. Please use your new password");
     onDone();
   };
@@ -430,21 +445,26 @@ function PasswordFlow({ phone, setPassword, toast, onAgent, onDone }: {
       {step === "ask" && (
         <div className="rounded-xl p-4 space-y-4" style={{ background: C.card }}>
           <p className="text-[15px]" style={{ color: C.text }}>Can you receive a verification code on the email bound to this account?</p>
+          {bound && <p className="text-[13px]" style={{ color: C.sub }}>Bound email: {maskEmail(bound)}</p>}
           <div className="grid grid-cols-2 gap-3">
-            <button onClick={yes} className="h-11 rounded-full text-[#1E2637] text-[15px]" style={{ background: C.red }}>Yes</button>
+            <button onClick={yes} disabled={bound === null || timer.busy} className="h-11 rounded-full text-[#1E2637] text-[15px] disabled:opacity-50 flex items-center justify-center" style={{ background: C.red }}>
+              {bound === null || timer.busy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Yes"}
+            </button>
             <button onClick={no} disabled={busy} className="h-11 rounded-full text-[15px] border disabled:opacity-50" style={{ color: C.red, borderColor: C.red }}>No</button>
           </div>
-          <p className="text-[12px]" style={{ color: C.sub }}>Yes: we send you a code and you set a new password. No: customer service will help you in live chat.</p>
+          <p className="text-[12px]" style={{ color: C.sub }}>Yes: we email you a code and you set a new password. No: customer service will help you in live chat.</p>
         </div>
       )}
       {step === "code" && (
         <div className="space-y-3">
-          <p className="text-[13px]" style={{ color: C.sub }}>Enter the code sent to {maskEmail(bound)} within {CODE_SECONDS} seconds.</p>
+          <p className="text-[13px]" style={{ color: C.sub }}>Enter the code sent to {maskEmail(bound || "")}. It is valid for {CODE_VALID_MINUTES} minutes.</p>
           <div className="flex gap-2">
             <input value={input} onChange={(e) => setInput(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="Verification code" className={inp} style={{ background: C.card, color: C.text }} />
-            <button onClick={send} disabled={left > 0} className="flex-shrink-0 px-4 rounded-lg text-[#1E2637] text-[13px] disabled:opacity-50" style={{ background: C.red }}>{left > 0 ? `${left}s` : "Resend"}</button>
+            <button onClick={send} disabled={timer.left > 0 || timer.busy} className="flex-shrink-0 min-w-[84px] px-4 rounded-lg text-[#1E2637] text-[13px] disabled:opacity-50 flex items-center justify-center" style={{ background: C.red }}>
+              {timer.busy ? <Loader2 className="w-4 h-4 animate-spin" /> : timer.left > 0 ? `${timer.left}s` : "Resend"}
+            </button>
           </div>
-          <RedButton onClick={verify}>Next</RedButton>
+          <RedButton onClick={verify} disabled={busy}>{busy ? "Checking..." : "Next"}</RedButton>
           <button onClick={no} className="w-full text-[13px] underline" style={{ color: C.sub }}>Didn't get the code? Talk to customer service</button>
         </div>
       )}
@@ -452,12 +472,12 @@ function PasswordFlow({ phone, setPassword, toast, onAgent, onDone }: {
         <div className="space-y-3">
           <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" className={inp} style={{ background: C.card, color: C.text }} />
           <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Confirm new password" className={inp} style={{ background: C.card, color: C.text }} />
-          <RedButton onClick={save}>Confirm</RedButton>
+          <RedButton onClick={save} disabled={busy}>{busy ? "Saving..." : "Confirm"}</RedButton>
         </div>
       )}
       {step === "nomail" && (
         <div className="rounded-xl p-4 space-y-4" style={{ background: C.card }}>
-          <p className="text-[14px]" style={{ color: C.text }}>No email is bound to this account, so we can't send a code. Customer service will help you change your password in live chat.</p>
+          <p className="text-[14px]" style={{ color: C.text }}>No email is bound to this account, so we can't send a code. You can bind one in Settings, or customer service will help you change your password in live chat.</p>
           <RedButton onClick={no} disabled={busy}>Talk to customer service</RedButton>
         </div>
       )}
