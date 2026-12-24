@@ -111,10 +111,10 @@ const colorsOf = (n: number): BetColor[] => {
 
 // PakVIP authentic palette
 const C = {
-  bg: "#F7F8FF", card: "#FFFFFF", card2: "#F6F6F6", card3: "#F6F6F6",
-  border: "#EFEFF3", text: "#1E2637", text2: "#768096", text3: "#A8AEBB",
+  bg: "#1A1918", card: "#222121", card2: "#3B3833", card3: "#3B3833",
+  border: "#454037", text: "#F5F3F0", text2: "#A8A5A1", text3: "#7E7B77",
   green: "#18B660", red: "#FB5B5B", violet: "#C86EFF", big: "#FEAA57", small: "#6EA8F4",
-  cyan: "#B1835A", lime: "#D9AD82", gold: "#FEAA57",
+  cyan: "#F0960E", lime: "#F5B73B", gold: "#FEAA57",
 };
 const GRAD = GOLD;
 
@@ -655,7 +655,7 @@ export default function TrxWinGoGame({
           }}
         >
           {/* Subtle Tron Network Watermark */}
-          <div className="absolute right-2 -bottom-4 text-7xl font-black text-black/[0.06] pointer-events-none select-none">
+          <div className="absolute right-2 -bottom-4 text-7xl font-black text-[#F5F3F0]/[0.06] pointer-events-none select-none">
             TRON
           </div>
 
@@ -722,7 +722,7 @@ export default function TrxWinGoGame({
                     isLast
                       ? {
                           background: ballBg(latestResult),
-                          borderColor: "#FFFFFF",
+                          borderColor: "#454037",
                           color: "#FFFFFF",
                           boxShadow: "0 0 12px rgba(255,255,255,0.3)",
                         }
@@ -769,7 +769,7 @@ export default function TrxWinGoGame({
           </div>
 
           {/* 10 Number Balls (0-9): same layout as WinGo (2 rows of 5, 55px balls) */}
-          <div className="my-[13px] h-[130px] rounded-[10px] flex flex-wrap justify-between" style={{ backgroundColor: "#F7F8FF", padding: "6.5px 10px" }}>
+          <div className="my-[13px] h-[130px] rounded-[10px] flex flex-wrap justify-between" style={{ backgroundColor: "#1A1918", padding: "6.5px 10px" }}>
             {Array.from({ length: 10 }, (_, n) => (
               <button key={n} onClick={() => openSheet(String(n) as Select)} className="w-[55px] h-1/2 flex items-center justify-center active:scale-90 transition">
                 <Ball n={n} size={55} />
@@ -851,7 +851,7 @@ export default function TrxWinGoGame({
               style={
                 tab === k
                   ? { background: `linear-gradient(90deg, ${C.lime}, ${C.cyan})`, color: "#fff" }
-                  : { backgroundColor: C.card, color: "#929292" }
+                  : { backgroundColor: C.card, color: "#A8A5A1" }
               }
             >
               {l}
@@ -1011,7 +1011,7 @@ export default function TrxWinGoGame({
               href={`https://tronscan.org/#/block/${blockView.blockNumber}`}
               target="_blank"
               rel="noreferrer"
-              className="mt-4 w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 text-black transition active:scale-95"
+              className="mt-4 w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 text-[#F5F3F0] transition active:scale-95"
               style={{ background: `linear-gradient(90deg, ${C.lime}, ${C.cyan})` }}
             >
               Verify on Tronscan <ExternalLink className="w-3.5 h-3.5" />
@@ -1147,7 +1147,7 @@ export default function TrxWinGoGame({
             </div>
 
             {/* Inner White/Gray Card: Bonus / Lose amount + Period */}
-            <div className="rounded-2xl bg-white py-4 px-3 text-center shadow-lg"
+            <div className="rounded-2xl bg-[#222121] py-4 px-3 text-center shadow-lg"
               style={{ color: popup.won ? "#F36F21" : "#4B5D82" }}>
               <div className="text-sm font-bold uppercase tracking-wider">
                 {popup.won ? "Bonus" : "Lose"}
