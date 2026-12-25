@@ -1,26 +1,43 @@
-// Deposit / withdrawal maintenance switch, read on the server.
-// The setting lives in a private site_settings row that browsers can't read
-// directly, so players get it through this function instead.
+// Browser-callable server functions for admin member notes (nickname + Active/Deposit Base).
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
-const KEY = "winzo_admin_payment_maintenance";
+type Out = { ok: true; notes: Record<string, { nick?: string | undefined; base?: "active" | "deposit" | undefined }> } | { ok: false; error: string; message: string };
 
-export const getPaymentMaintLive = createServerFn({ method: "GET" }).handler(async () => {
+async function run(fn: () => Promise<Record<string, { nick?: string | undefined; base?: "active" | "deposit" | undefined }>>): Promise<Out> {
+  const { NotesError } = await import("./admin-notes.server");
   try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await (supabaseAdmin as any).from("site_settings").select("value").eq("key", KEY).maybeSingle();
-    if (error) return { ok: false as const };
-    const v = data?.value || {};
-    // One switch now: "enabled". Older saves only had deposit / withdraw.
-    const on = typeof v.enabled === "boolean" ? v.enabled : !!(v.deposit || v.withdraw);
-    return {
-      ok: true as const,
-      enabled: on,
-      deposit: on,
-      withdraw: on,
-      message: "",
-    };
-  } catch {
-    return { ok: false as const };
+    return { ok: true, notes: await fn() };
+  } catch (e) {
+    if (e instanceof NotesError) return { ok: false, error: e.code, message: e.message };
+    console.error("[admin-notes]", e);
+    return { ok: false, error: "SERVER", message: "Something went wrong. Please try again." };
   }
-});
+}
+
+export const getMemberNotes = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ token: z.string().min(1).max(500) }))
+  .handler(({ data }) =>
+    run(async () => {
+      const s = await import("./admin-notes.server");
+      await s.requireAdmin(data.token);
+      return s.readNotes(data.token);
+    }),
+  );
+
+export const saveMemberNote = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      token: z.string().min(1).max(500),
+      uid: z.string().min(1).max(40),
+      nick: z.string().max(80).optional(),
+      base: z.enum(["active", "deposit", "none"]).optional(),
+    }),
+  )
+  .handler(({ data }) =>
+    run(async () => {
+      const s = await import("./admin-notes.server");
+      await s.requireAdmin(data.token);
+      return s.writeNote(data.uid, { nick: data.nick, base: data.base === "none" ? undefined : data.base }, data.token);
+    }),
+  );
