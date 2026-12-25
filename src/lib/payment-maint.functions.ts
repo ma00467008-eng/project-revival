@@ -1,43 +1,52 @@
-// Browser-callable server functions for admin member notes (nickname + Active/Deposit Base).
+// Deposit / withdrawal maintenance switch, read on the server.
+// Tries the server service key first, then the public connection
+// (works once winzo_admin_payment_maintenance is in the public read list).
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
+import { createClient } from "@supabase/supabase-js";
 
-type Out = { ok: true; notes: Record<string, { nick?: string | undefined; base?: "active" | "deposit" | undefined }> } | { ok: false; error: string; message: string };
+const KEY = "winzo_admin_payment_maintenance";
 
-async function run(fn: () => Promise<Record<string, { nick?: string | undefined; base?: "active" | "deposit" | undefined }>>): Promise<Out> {
-  const { NotesError } = await import("./admin-notes.server");
-  try {
-    return { ok: true, notes: await fn() };
-  } catch (e) {
-    if (e instanceof NotesError) return { ok: false, error: e.code, message: e.message };
-    console.error("[admin-notes]", e);
-    return { ok: false, error: "SERVER", message: "Something went wrong. Please try again." };
-  }
+function shape(v: any) {
+  v = v || {};
+  // One switch now: "enabled". Older saves only had deposit / withdraw.
+  const on = typeof v.enabled === "boolean" ? v.enabled : !!(v.deposit || v.withdraw);
+  return { ok: true as const, enabled: on, deposit: on, withdraw: on, message: "" };
 }
 
-export const getMemberNotes = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ token: z.string().min(1).max(500) }))
-  .handler(({ data }) =>
-    run(async () => {
-      const s = await import("./admin-notes.server");
-      await s.requireAdmin(data.token);
-      return s.readNotes(data.token);
-    }),
-  );
+async function readPublic(): Promise<any | undefined> {
+  const env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {};
+  const vite: Record<string, string | undefined> = (import.meta as any).env || {};
+  const url = env["SUPABASE_URL"] || vite["VITE_SUPABASE_URL"];
+  const key = env["SUPABASE_PUBLISHABLE_KEY"] || vite["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) return undefined;
+  const isNewKey = key.startsWith("sb_publishable_") || key.startsWith("sb_secret_");
+  const client = createClient(url, key, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input: any, init?: any) => {
+        const headers = new Headers(init?.headers);
+        if (isNewKey && headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
+        headers.set("apikey", key);
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
+  const { data, error } = await (client as any).from("site_settings").select("value").eq("key", KEY).maybeSingle();
+  if (error || !data) return undefined;
+  return data.value;
+}
 
-export const saveMemberNote = createServerFn({ method: "POST" })
-  .inputValidator(
-    z.object({
-      token: z.string().min(1).max(500),
-      uid: z.string().min(1).max(40),
-      nick: z.string().max(80).optional(),
-      base: z.enum(["active", "deposit", "none"]).optional(),
-    }),
-  )
-  .handler(({ data }) =>
-    run(async () => {
-      const s = await import("./admin-notes.server");
-      await s.requireAdmin(data.token);
-      return s.writeNote(data.uid, { nick: data.nick, base: data.base === "none" ? undefined : data.base }, data.token);
-    }),
-  );
+export const getPaymentMaintLive = createServerFn({ method: "GET" }).handler(async () => {
+  // 1) Server service key.
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any).from("site_settings").select("value").eq("key", KEY).maybeSingle();
+    if (!error) return shape(data?.value);
+  } catch {}
+  // 2) Public connection.
+  try {
+    const v = await readPublic();
+    if (v !== undefined) return shape(v);
+  } catch {}
+  return { ok: false as const };
+});
