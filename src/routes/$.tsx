@@ -89,7 +89,6 @@ import {
   ChevronLeft as ChevronLeftIcon,
   ScanLine,
   AlertTriangle,
-  Image as ImageIcon,
 } from "lucide-react";
 
 // ============================================================== //
@@ -381,29 +380,29 @@ const PAY_STEPS: Record<DepositMethodId, string[]> = {
     "Open the Easypaisa app and log in with your MPIN.",
     "Tap \"Scan QR\" and scan the code on this page, or choose \"Send Money\" → \"Easypaisa Account\" and enter the account number shown.",
     "Enter the exact order amount and confirm the payment.",
-    "Copy the Transaction ID (TID) from the Easypaisa receipt and take a screenshot.",
-    "Come back here, tap \"I paid\" and submit the TID and screenshot.",
+    "Copy the Transaction ID (TID) from the Easypaisa receipt.",
+    "Come back here, tap \"I paid\" and submit the TID.",
   ],
   jazzcash: [
     "Open the JazzCash app and log in with your MPIN.",
     "Tap \"Scan QR\" and scan the code on this page, or choose \"Money Transfer\" → \"Mobile Account\" and enter the account number shown.",
     "Enter the exact order amount and confirm the payment.",
-    "Copy the Transaction ID (TID) from the JazzCash receipt and take a screenshot.",
-    "Come back here, tap \"I paid\" and submit the TID and screenshot.",
+    "Copy the Transaction ID (TID) from the JazzCash receipt.",
+    "Come back here, tap \"I paid\" and submit the TID.",
   ],
   trc20: [
     "Open your crypto wallet (Binance, Trust Wallet, TronLink, etc).",
     "Choose USDT and select the TRON (TRC20) network only.",
     "Scan the QR or paste the address shown and send the exact amount.",
-    "Copy the transaction hash (TxID) and take a screenshot.",
-    "Come back here, tap \"I paid\" and submit the TxID and screenshot.",
+    "Copy the transaction hash (TxID).",
+    "Come back here, tap \"I paid\" and submit the TxID.",
   ],
   bep20: [
     "Open your crypto wallet (Binance, Trust Wallet, MetaMask, etc).",
     "Choose USDT and select the BNB Smart Chain (BEP20) network only.",
     "Scan the QR or paste the address shown and send the exact amount.",
-    "Copy the transaction hash (TxID) and take a screenshot.",
-    "Come back here, tap \"I paid\" and submit the TxID and screenshot.",
+    "Copy the transaction hash (TxID).",
+    "Come back here, tap \"I paid\" and submit the TxID.",
   ],
 };
 
@@ -411,7 +410,7 @@ const DEPOSIT_RULES = [
   { title: "Exact amount only", text: "Send exactly the order amount. A different amount cannot be matched and will not be credited.", color: "#FF5C5C" },
   { title: "10 minute limit", text: "Each QR / account is valid for 10 minutes. If time runs out, create a new deposit order.", color: "#FFB300" },
   { title: "One order, one payment", text: "Do not save the QR or pay the same order twice. Every order has a unique order number.", color: "#A0703F" },
-  { title: "Don't cancel after paying", text: "Never cancel an order after sending money. Submit your TID and screenshot instead.", color: "#A06BFF" },
+  { title: "Don't cancel after paying", text: "Never cancel an order after sending money. Submit your TID instead.", color: "#A06BFF" },
   { title: "Processing time", text: "Orders are normally confirmed within 5 minutes and can take up to 2 hours.", color: "#3FA2FF" },
   { title: "Need help?", text: "Contact customer service with your order number if your deposit is not credited.", color: "#2BD06D" },
 ];
@@ -704,7 +703,6 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
   const [orderNo, setOrderNo] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(600);
   const [txId, setTxId] = useState("");
-  const [shot, setShot] = useState<string>("");
   const [guide, setGuide] = useState<0 | 1 | 2 | 3>(0);
   const [notesOpen, setNotesOpen] = useState(false);
   const [orders, setOrders] = useState<DepositOrder[]>([]);
@@ -802,7 +800,6 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
       setOrderNo(newOrderNo());
       setSecondsLeft(600);
       setTxId("");
-      setShot("");
       setGuide(0);
       setStep("account");
     }, ms);
@@ -856,11 +853,10 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
 
   const submitProof = async () => {
     if (!/^\d{11,12}$/.test(txId.trim())) return toast("Enter the full 11 or 12-digit Transaction ID");
-    if (!shot) return toast("Please upload the payment screenshot");
     setStep("submitting");
     const started = Date.now();
     // the order goes straight to the admin Deposits queue on the server
-    const r = await SW.createDeposit({ id: orderNo, method, amount, sender: fromAccount.trim(), trx: txId.trim(), proof: shot });
+    const r = await SW.createDeposit({ id: orderNo, method, amount, sender: fromAccount.trim(), trx: txId.trim(), proof: "" });
     if (!r.ok) {
       setStep("proof");
       return toast(r.message || "Could not submit the order. Please try again.");
@@ -1313,7 +1309,7 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
               </div>
             )}
 
-            {/* Transaction ID + screenshot */}
+            {/* Transaction ID */}
             {step === "proof" && (
               <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55" onClick={() => setStep("qr")}>
                 <div className="w-full max-w-md rounded-t-[22px] bg-[#222121] p-5 pb-6 dp-fade max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -1321,7 +1317,7 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
                     <h4 className="text-[19px] font-black text-[#F5F3F0]">Enter your Transaction ID</h4>
                     <button onClick={() => setStep("qr")} aria-label="Close" className="w-[46px] h-[34px] rounded-full bg-[#2B2A28] flex items-center justify-center"><X className="w-4 h-4" /></button>
                   </div>
-                  <p className="mt-2 text-[13px] text-[#667085]">Already paid? Enter the full 11/12-digit Transaction ID from your receipt and upload the payment screenshot.</p>
+                  <p className="mt-2 text-[13px] text-[#667085]">Already paid? Enter the full 11/12-digit Transaction ID from your receipt.</p>
                   <input
                     value={txId}
                     onChange={(e) => setTxId(e.target.value.replace(/\D/g, "").slice(0, 12))}
@@ -1330,18 +1326,6 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
                     className="dp-input mt-3 w-full h-[52px] px-4 rounded-[12px] border-2 border-[#454037] bg-[#222121] text-[#F5F3F0] outline-none focus:border-[#10894E] placeholder:text-[#98A2B3] tracking-wider"
                   />
                   <p className="mt-1.5 text-[12px] text-[#98A2B3]">Only the full ID is accepted · 11 or 12 digits.</p>
-                  <label className="mt-3 flex flex-col items-center justify-center h-36 rounded-[12px] border-2 border-dashed border-[#454037] bg-[#2B2A28] cursor-pointer overflow-hidden">
-                    {shot ? (
-                      <img src={shot} alt="Payment screenshot" className="w-full h-full object-contain" />
-                    ) : (
-                      <>
-                        <ImageIcon className="w-7 h-7 text-[#98A2B3]" />
-                        <span className="mt-2 text-[12.5px] text-[#667085]">Tap to upload your payment screenshot</span>
-                      </>
-                    )}
-                    <input type="file" accept="image/*" className="hidden"
-                      onChange={(e) => { const f = e.target.files?.[0]; if (f) SW.imageToDataUrl(f).then(setShot).catch(() => toast("Could not read this image. Please choose another one.")); }} />
-                  </label>
                   <button onClick={submitProof} className="mt-4 w-full h-[50px] rounded-[12px] text-[16px] font-black text-white active:scale-[0.98]" style={{ background: "#10894E" }}>
                     Submit
                   </button>
