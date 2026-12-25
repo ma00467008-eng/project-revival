@@ -6,14 +6,12 @@ import {
   Activity,
   AlertCircle,
   ArrowDownToLine,
-  ArrowLeft,
   ArrowUpFromLine,
   BadgePercent,
   BarChart3,
   Bell,
   Check,
   ChevronRight,
-  CircleAlert,
   CircleCheck,
   CircleX,
   Clock3,
@@ -47,7 +45,6 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Ticket,
   TrendingDown,
@@ -510,10 +507,9 @@ function ActionPinHost() {
 }
 
 export default function AdminApp() {
-  const [isAdminAuth, setIsAdminAuth] = useState(false);
-  const [loginPhone, setLoginPhone] = useState("");
-  const [loginPass, setLoginPass] = useState("");
-  const [loginError, setLoginError] = useState("");
+  // "checking" until the server confirms the signed-in account is an admin
+  const [authState, setAuthState] = useState<"checking" | "admin" | "denied">("checking");
+  const isAdminAuth = authState === "admin";
   const [activeSection, setActiveSectionRaw] = useState<AdminSection>("Dashboard");
   // Deposits & Withdrawals pages open directly (no PIN needed to view them)
   const setActiveSection = (s: AdminSection) => {
@@ -609,14 +605,19 @@ export default function AdminApp() {
 
   // Initialize from LocalStorage or Defaults
   // Admin access is checked by the server (the account must be marked admin there)
+  // No login form: the panel opens only for a player account that is signed in and marked admin.
   useEffect(() => {
     (async () => {
-      if (await SW.adminSession()) { setIsAdminAuth(true); return; }
-      const playerToken = SW.getToken();
-      if (playerToken) {
+      try {
+        const playerToken = SW.getToken();
+        if (!playerToken) { SW.adminLogout(); setAuthState("denied"); return; }
         SW.setAdminToken(playerToken);
-        if (await SW.adminSession()) { setIsAdminAuth(true); return; }
+        if (await SW.adminSession()) { setAuthState("admin"); return; }
         SW.adminLogout();
+        setAuthState("denied");
+      } catch {
+        SW.adminLogout();
+        setAuthState("denied");
       }
     })();
   }, []);
@@ -809,82 +810,9 @@ export default function AdminApp() {
     syncToCloud(GIFT_CODES_KEY, updated);
   };
 
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const d = loginPhone.replace(/\D/g, "");
-    const phone = /^3\d{9}$/.test(d) ? "0" + d : /^923\d{9}$/.test(d) ? "0" + d.slice(2) : d;
-    const r = await SW.adminLogin(phone, loginPass);
-    if (r.ok) {
-      setIsAdminAuth(true);
-      setLoginError("");
-    } else {
-      setLoginError(r.message || "Invalid admin phone or password.");
-    }
-  };
-
+  // Not an admin (or not signed in): show nothing at all
   if (!isAdminAuth) {
-    return (
-      <div className="min-h-screen bg-[#0b1020] text-[#edf1fa] flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-[#11182a] border border-[#263047] rounded-2xl p-6 md:p-8 shadow-2xl">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 bg-gradient-to-tr from-[#635bff] to-[#21d9cc] rounded-xl flex items-center justify-center font-extrabold text-white text-2xl shadow-lg">
-              WP
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-white leading-tight">STAR CLUB</h1>
-              <p className="text-xs text-[#21d9cc] font-semibold tracking-wider">OPERATOR CONSOLE</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleAdminLogin} className="space-y-4">
-            {loginError && (
-              <div className="p-3 bg-red-500/15 border border-red-500/40 rounded-xl text-red-400 text-xs flex items-center gap-2">
-                <CircleAlert className="w-4 h-4 shrink-0" />
-                {loginError}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-semibold text-[#8290aa] mb-1.5">Admin Phone</label>
-              <div className="relative">
-                <Smartphone className="w-4 h-4 text-[#8290aa] absolute left-3 top-3.5" />
-                <input
-                  type="text"
-                  value={loginPhone}
-                  onChange={(e) => setLoginPhone(e.target.value)}
-                  placeholder="Admin phone number"
-                  className="w-full bg-[#17223b] border border-[#263047] rounded-xl pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#635bff]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#8290aa] mb-1.5">Password</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#8290aa] absolute left-3 top-3.5" />
-                <input
-                  type="password"
-                  value={loginPass}
-                  onChange={(e) => setLoginPass(e.target.value)}
-                  placeholder="Enter password"
-                  className="w-full bg-[#17223b] border border-[#263047] rounded-xl pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#635bff]"
-                />
-              </div>
-            </div>
-
-            <Button type="submit" className="w-full bg-[#635bff] hover:bg-[#5248e5] text-white py-2.5 rounded-xl font-bold text-sm">
-              Sign In to Operator Console
-            </Button>
-
-            <div className="text-center pt-2">
-              <Link to="/$" params={{ _splat: "" }} className="text-xs text-[#8290aa] hover:text-white flex items-center justify-center gap-1">
-                <ArrowLeft className="w-3.5 h-3.5" /> Return to Player Site
-              </Link>
-            </div>
-          </form>
-        </div>
-      </div>
-    );
+    return <div className="min-h-screen bg-black" />;
   }
 
   const pendingDepositsCount = deposits.filter((d) => d.status === "Pending").length;
@@ -942,7 +870,7 @@ export default function AdminApp() {
             <span>Super Admin</span>
           </div>
           <button
-            onClick={() => setIsAdminAuth(false)}
+            onClick={() => { SW.adminLogout(); window.location.href = "/"; }}
             className="p-1.5 text-[#8290aa] hover:text-red-400 rounded-lg hover:bg-white/5 ml-auto"
             title="Log out of admin"
           >
