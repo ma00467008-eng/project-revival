@@ -118,11 +118,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+// Phones narrower than this (in CSS pixels) get the whole site scaled down to fit.
+const MOBILE_DESIGN_WIDTH = 430;
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
         <HeadContent />
+        {/* Mobile size: phones narrower than the design width show the whole app scaled down
+            evenly, like other mobile game sites. Wider screens keep their normal size. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var W=MOBILE_DESIGN_WIDTH;function want(){var sw=Math.min(screen.width,screen.height);if(window.matchMedia&&matchMedia('(orientation: landscape)').matches)sw=Math.max(screen.width,screen.height);return sw<W?'width='+W+', user-scalable=no, viewport-fit=cover':'width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover';}function fit(){var c=want();var ms=document.querySelectorAll('meta[name="viewport"]');for(var i=0;i<ms.length;i++){if(ms[i].getAttribute('content')!==c)ms[i].setAttribute('content',c);}}fit();try{new MutationObserver(fit).observe(document.head,{childList:true,subtree:true,attributes:true,attributeFilter:['content']});}catch(e){}window.addEventListener('orientationchange',function(){setTimeout(fit,150);});})();`.replace("MOBILE_DESIGN_WIDTH", String(MOBILE_DESIGN_WIDTH)),
+          }}
+        />
       </head>
       <body>
         {children}
