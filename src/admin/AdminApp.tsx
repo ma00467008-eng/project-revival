@@ -1546,7 +1546,10 @@ async function refreshMemberNotes() {
   try {
     const r = await getMemberNotes({ data: { token: SW.getAdminToken() } });
     if (r.ok) publishNotes(r.notes);
-  } catch {}
+    else console.warn("[member notes]", r.message);
+  } catch (e) {
+    console.warn("[member notes]", e);
+  }
 }
 function useMemberNotes() {
   const [, force] = useState(0);
@@ -1583,6 +1586,13 @@ function MemberEditor({ uid, phone, rank, showRank = true, onDone, onRankChanged
   const [rk, setRk] = useState<MemberRank>(rank);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // load the latest notes from the server when the editor opens
+  useEffect(() => {
+    refreshMemberNotes().then(() => {
+      const n = notesCache[uid];
+      if (n) { setNick(n.nick || ""); setBase(n.base || "none"); }
+    });
+  }, [uid]);
   const save = async () => {
     setBusy(true); setErr("");
     try {
@@ -1593,14 +1603,14 @@ function MemberEditor({ uid, phone, rank, showRank = true, onDone, onRankChanged
         onRankChanged?.();
         SW.adminRefreshNow();
       }
-      const r = await saveMemberNote({ data: { token: SW.getAdminToken(), uid, nick: nick.trim(), base } });
-      if (!r.ok) { setBusy(false); return setErr(r.message); }
+      const r = await saveMemberNote({ data: { token: SW.getAdminToken(), uid: String(uid), nick: nick.trim().slice(0, 40), base } });
+      if (!r || !r.ok) { setBusy(false); return setErr((r as any)?.message || "Could not save. Please try again."); }
       publishNotes(r.notes);
       setBusy(false);
       onDone();
-    } catch {
+    } catch (e: any) {
       setBusy(false);
-      setErr("Network error. Check the internet and try again.");
+      setErr("Could not save: " + (e?.message || "network error. Check the internet and try again."));
     }
   };
   const pill = (on: boolean, tone: string) => `flex-1 text-[11px] h-8 ${on ? tone : "bg-[#0f1830] text-[#8290aa] hover:text-white"}`;
