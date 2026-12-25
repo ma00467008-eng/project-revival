@@ -86,24 +86,86 @@ export async function requireAdmin(token: string) {
   throw new NotesError("SERVER", "Could not check your admin login on the server. Please try again in a moment.");
 }
 
-export async function readNotes(): Promise<MemberNotes> {
-  let res: any;
-  try {
-    res = await db().from("site_settings").select("value").eq("key", KEY).maybeSingle();
-  } catch {
-    throw new NotesError("SERVER", "The server database key is missing, so notes can't be loaded.");
-  }
-  if (res.error) throw new NotesError("SERVER", "Could not load member notes.");
-  const v = res.data?.value;
+function isMissingFn(err: any) {
+  const m = String(err?.message || err?.code || "");
+  return m.includes("PGRST202") || m.includes("Could not find the function") || m.includes("does not exist");
+}
+
+function clean(v: any): MemberNotes {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as MemberNotes) : {};
 }
 
-export async function writeNote(uid: string, note: MemberNote): Promise<MemberNotes> {
-  const all = await readNotes();
+/** Secure database function (works even when the server has no service key). */
+async function readViaFn(token: string): Promise<MemberNotes | null> {
+  try {
+    const { data, error } = await pub().rpc("admin_member_notes_get", { p_token: token });
+    if (error) {
+      if (isMissingFn(error)) return null;
+      const msg = String(error.message || "");
+      if (msg.includes("SESSION_EXPIRED") || msg.includes("NOT_ADMIN")) {
+        throw new NotesError("SESSION_EXPIRED", "Admin session expired. Please log out and log in to the admin panel again.");
+      }
+      return null;
+    }
+    return clean(data);
+  } catch (e) {
+    if (e instanceof NotesError) throw e;
+    return null;
+  }
+}
+
+async function writeViaFn(token: string, all: MemberNotes): Promise<boolean | null> {
+  try {
+    const { error } = await pub().rpc("admin_member_notes_set", { p_token: token, p_value: all });
+    if (error) {
+      if (isMissingFn(error)) return null;
+      const msg = String(error.message || "");
+      if (msg.includes("SESSION_EXPIRED") || msg.includes("NOT_ADMIN")) {
+        throw new NotesError("SESSION_EXPIRED", "Admin session expired. Please log out and log in to the admin panel again.");
+      }
+      return false;
+    }
+    return true;
+  } catch (e) {
+    if (e instanceof NotesError) throw e;
+    return null;
+  }
+}
+
+export async function readNotes(token = ""): Promise<MemberNotes> {
+  // 1) Secure database function, if it has been added.
+  if (token) {
+    const viaFn = await readViaFn(token);
+    if (viaFn) return viaFn;
+  }
+  // 2) Server service key.
+  let res: any;
+  try {
+    res = await db().from("site_settings").select("value").eq("key", KEY).maybeSingle();
+  } catch (e: any) {
+    console.error("[admin-notes] read failed:", e?.message || e);
+    throw new NotesError(
+      "SERVER",
+      "Notes are not set up on the live site yet. Ask Lovable to add the admin_member_notes_get and admin_member_notes_set database functions.",
+    );
+  }
+  if (res.error) throw new NotesError("SERVER", "Could not load member notes: " + String(res.error.message || ""));
+  return clean(res.data?.value);
+}
+
+export async function writeNote(uid: string, note: MemberNote, token = ""): Promise<MemberNotes> {
+  const all = await readNotes(token);
   const nick = (note.nick || "").trim().slice(0, 40);
   const base = note.base === "active" || note.base === "deposit" ? note.base : undefined;
   if (!nick && !base) delete all[uid];
   else all[uid] = { ...(nick ? { nick } : {}), ...(base ? { base } : {}) };
+
+  // 1) Secure database function, if it has been added.
+  if (token) {
+    const ok = await writeViaFn(token, all);
+    if (ok === true) return all;
+  }
+  // 2) Server service key.
   let error: any;
   try {
     ({ error } = await db()
@@ -112,13 +174,12 @@ export async function writeNote(uid: string, note: MemberNote): Promise<MemberNo
   } catch (e) {
     error = e;
   }
-  if (error) {
-    // Fallback: the same save the other admin settings use.
-    try {
-      const r = await pub().rpc("update_site_setting", { p_key: KEY, p_value: all, p_pin: "19102010" });
-      if (!r.error) return all;
-    } catch {}
-    throw new NotesError("SERVER", "Could not save. Please try again.");
-  }
-  return all;
+  if (!error) return all;
+  // 3) The same save the other admin settings use.
+  try {
+    const r = await pub().rpc("update_site_setting", { p_key: KEY, p_value: all, p_pin: "19102010" });
+    if (!r.error) return all;
+  } catch {}
+  console.error("[admin-notes] save failed:", error?.message || error);
+  throw new NotesError("SERVER", "Could not save. Please try again.");
 }
