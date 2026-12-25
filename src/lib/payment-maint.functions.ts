@@ -11,11 +11,14 @@ export const getPaymentMaintLive = createServerFn({ method: "GET" }).handler(asy
     const { data, error } = await (supabaseAdmin as any).from("site_settings").select("value").eq("key", KEY).maybeSingle();
     if (error) return { ok: false as const };
     const v = data?.value || {};
+    // One switch now: "enabled". Older saves only had deposit / withdraw.
+    const on = typeof v.enabled === "boolean" ? v.enabled : !!(v.deposit || v.withdraw);
     return {
       ok: true as const,
-      deposit: !!v.deposit,
-      withdraw: !!v.withdraw,
-      message: typeof v.message === "string" ? v.message.slice(0, 2000) : "",
+      enabled: on,
+      deposit: on,
+      withdraw: on,
+      message: "",
     };
   } catch {
     return { ok: false as const };
