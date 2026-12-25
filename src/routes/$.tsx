@@ -3766,9 +3766,9 @@ export function WinzoApp() {
   // Modals
   const [showDepositModal, _setShowDepositModal] = useState(false);
   const [showWithdrawModal, _setShowWithdrawModal] = useState(false);
-  // Deposit / withdrawal maintenance (Admin > Settings); re-checked each time either page opens
-  const payMaint = usePaymentMaint(`${showDepositModal}-${showWithdrawModal}`);
+  // One maintenance switch (Admin > Settings); re-checked each time a deposit, withdraw or history page opens
   const [historyView, _setHistoryView] = useState<"deposit" | "withdraw" | null>(null);
+  const payMaint = usePaymentMaint(`${showDepositModal}-${showWithdrawModal}-${historyView}`);
   const [showChestModal, setShowChestModal] = useState(false);
   const [showTurntableModal, setShowTurntableModal] = useState(false);
   const [showSupportModal, _setShowSupportModal] = useState(false);
@@ -5360,10 +5360,10 @@ export function WinzoApp() {
           </div>
         </div>
       )}
-      {showDepositModal && payMaint.deposit && (
-        <MaintenancePage title="Deposit" message={payMaint.message} onClose={() => setShowDepositModal(false)} />
+      {showDepositModal && payMaint.enabled && (
+        <MaintenancePage onClose={() => setShowDepositModal(false)} />
       )}
-      {showDepositModal && !payMaint.deposit && (
+      {showDepositModal && !payMaint.enabled && (
         <DepositFlow balance={user?.balance ?? 0} onClose={() => setShowDepositModal(false)} onSubmitted={() => { setShowDepositModal(false); _setHistoryView("deposit"); }} toast={triggerToast} onVoucher={toVoucher} />
       )}
 
@@ -5372,7 +5372,10 @@ export function WinzoApp() {
       {confirmGame && <EnterGameConfirm game={confirmGame} onConfirm={confirmEnterGame} onCancel={() => setConfirmGame(null)} />}
       {enteringGame && <InoutLoader game={enteringGame.game} durationMs={enteringGame.ms} />}
 
-      {historyView && (
+      {historyView && payMaint.enabled && (
+        <MaintenancePage onClose={() => setHistoryView(null)} />
+      )}
+      {historyView && !payMaint.enabled && (
         <HistoryPage
           type={historyView}
           uid={profile.uid || "guest"}
@@ -5452,10 +5455,10 @@ export function WinzoApp() {
         />
       )}
 
-      {showWithdrawModal && payMaint.withdraw && (
-        <MaintenancePage title="Withdraw" message={payMaint.message} onClose={() => setShowWithdrawModal(false)} />
+      {showWithdrawModal && payMaint.enabled && (
+        <MaintenancePage onClose={() => setShowWithdrawModal(false)} />
       )}
-      {showWithdrawModal && !payMaint.withdraw && (
+      {showWithdrawModal && !payMaint.enabled && (
         <WithdrawFlow
           balance={user?.balance ?? 0}
           uid={profile.uid || "guest"}
