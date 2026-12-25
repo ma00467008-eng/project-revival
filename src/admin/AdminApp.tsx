@@ -71,7 +71,6 @@ import AgencySettings, { AGENCY_KEYS } from "@/components/AgencySettings";
 import VipSettings from "@/admin/VipSettings";
 import { PaymentMaintenanceSettings } from "@/components/PaymentMaintenance";
 import { VIP_CONFIG_KEY } from "@/lib/server-wallet";
-import { getMemberNotes, saveMemberNote } from "@/lib/admin-notes.functions";
 import {
   type BonusConfig,
   getBonusConfig,
@@ -627,11 +626,12 @@ export default function AdminApp() {
     const [pl, deps, wds] = await Promise.all([SW.adminPlayers(), SW.adminDeposits(), SW.adminWithdrawals()]);
     // Staff = accounts that can open this admin panel (the current admin account included)
     const staff = new Set((pl || []).filter((p) => p.is_admin).map((p) => p.phone));
+    if (pl) publishNotes(notesFromPlayers(pl));
     if (pl) setUsers(pl.map((p) => ({
       phone: p.phone, uid: p.uid, balance: p.balance, totalDeposit: p.total_deposit, totalWithdraw: p.total_withdraw,
       vipLevel: p.vip, registeredAt: p.created_at ? new Date(p.created_at).toISOString().slice(0, 16).replace("T", " ") : "-",
       isSuspended: p.suspended, depositRestricted: p.deposit_restricted, withdrawRestricted: p.withdraw_restricted,
-      notes: p.notes || (p.is_admin ? "Staff" : ""), isStaff: !!p.is_admin, depositCount: p.deposit_count, wagerRequired: p.wager_required,
+      notes: splitNotes(p.notes || "").text || (p.is_admin ? "Staff" : ""), isStaff: !!p.is_admin, depositCount: p.deposit_count, wagerRequired: p.wager_required,
       wagerDone: p.wager_done, riskCount: p.risk_count, risks: p.risks || [],
       wagerLog: (p.wager_log || []).map((l) => ({ ...l, amount: Number(l.amount) })),
     })));
@@ -1098,11 +1098,15 @@ export default function AdminApp() {
             setSelectedUser(null);
           }}
           onSave={async (updatedUser) => {
+            // keep the hidden nickname / base tag that lives with the operator notes
+            const fresh = await SW.adminPlayers();
+            const cur = fresh?.find((x) => x.phone === updatedUser.phone);
+            const keepTag = cur ? splitNotes(cur.notes || "").note : (notesCache[String(updatedUser.uid)] || {});
             const r = await SW.adminUpdatePlayer(updatedUser.phone, {
               suspended: !!updatedUser.isSuspended,
               depositRestricted: !!updatedUser.depositRestricted,
               withdrawRestricted: !!updatedUser.withdrawRestricted,
-              notes: updatedUser.notes || "",
+              notes: joinNotes(updatedUser.notes || "", keepTag),
             });
             if (!r.ok) { alert(r.message || "Could not save"); return; }
             setSelectedUser(null);
@@ -1535,18 +1539,49 @@ async function loadWalletLog(phone: string) {
   };
 }
 
-/* Member notes: admin-only nickname + Active/Deposit Base tag, saved on the server. */
+/* Member notes: admin-only nickname + Active/Deposit Base tag.
+   Saved inside the player's operator notes (only admins can read them), as a hidden
+   last line, so it works with the existing admin login and needs no extra setup. */
 type MemberBase = "active" | "deposit";
 type MemberNote = { nick?: string | undefined; base?: MemberBase | undefined };
 type MemberRank = "agent" | "head" | "none";
+const TAG_RE = /\s*\u27E6nb:(\{[^\u27E7]*\})\u27E7\s*$/;
+function splitNotes(raw: string): { text: string; note: MemberNote } {
+  const s = String(raw || "");
+  const m = s.match(TAG_RE);
+  if (!m) return { text: s, note: {} };
+  let note: MemberNote = {};
+  try {
+    const j = JSON.parse(m[1] || "{}");
+    const nick = typeof j.n === "string" ? j.n.slice(0, 40) : "";
+    const base = j.b === "active" || j.b === "deposit" ? (j.b as MemberBase) : undefined;
+    note = { ...(nick ? { nick } : {}), ...(base ? { base } : {}) };
+  } catch {}
+  return { text: s.slice(0, m.index).replace(/\s+$/, ""), note };
+}
+function joinNotes(text: string, note: MemberNote): string {
+  const clean = splitNotes(text).text.replace(/\s+$/, "");
+  const nick = (note.nick || "").replace(/[\u27E6\u27E7]/g, "").trim().slice(0, 40);
+  const base = note.base === "active" || note.base === "deposit" ? note.base : undefined;
+  if (!nick && !base) return clean;
+  const tag = "\u27E6nb:" + JSON.stringify({ ...(nick ? { n: nick } : {}), ...(base ? { b: base } : {}) }) + "\u27E7";
+  return clean ? clean + "\n" + tag : tag;
+}
+function notesFromPlayers(pl: Array<{ uid: any; notes?: string | null }>): Record<string, MemberNote> {
+  const out: Record<string, MemberNote> = {};
+  for (const p of pl) {
+    const n = splitNotes(p.notes || "").note;
+    if (n.nick || n.base) out[String(p.uid)] = n;
+  }
+  return out;
+}
 let notesCache: Record<string, MemberNote> = {};
 const notesSubs = new Set<() => void>();
 const publishNotes = (n: Record<string, MemberNote>) => { notesCache = n || {}; notesSubs.forEach((f) => f()); };
 async function refreshMemberNotes() {
   try {
-    const r = await getMemberNotes({ data: { token: SW.getAdminToken() } });
-    if (r.ok) publishNotes(r.notes);
-    else console.warn("[member notes]", r.message);
+    const pl = await SW.adminPlayers();
+    if (pl) publishNotes(notesFromPlayers(pl));
   } catch (e) {
     console.warn("[member notes]", e);
   }
@@ -1603,9 +1638,22 @@ function MemberEditor({ uid, phone, rank, showRank = true, onDone, onRankChanged
         onRankChanged?.();
         SW.adminRefreshNow();
       }
-      const r = await saveMemberNote({ data: { token: SW.getAdminToken(), uid: String(uid), nick: nick.trim().slice(0, 40), base } });
-      if (!r || !r.ok) { setBusy(false); return setErr((r as any)?.message || "Could not save. Please try again."); }
-      publishNotes(r.notes);
+      const pl = await SW.adminPlayers();
+      if (!pl) { setBusy(false); return setErr("Could not reach the server. Log in again if this keeps happening."); }
+      const p = pl.find((x) => String(x.uid) === String(uid)) || pl.find((x) => x.phone === phone);
+      if (!p) { setBusy(false); return setErr("Player not found."); }
+      const next: MemberNote = { ...(nick.trim() ? { nick: nick.trim().slice(0, 40) } : {}), ...(base !== "none" ? { base } : {}) };
+      const r: any = await SW.adminUpdatePlayer(p.phone, {
+        suspended: !!p.suspended,
+        depositRestricted: !!p.deposit_restricted,
+        withdrawRestricted: !!p.withdraw_restricted,
+        notes: joinNotes(p.notes || "", next),
+      });
+      if (!r || !r.ok) { setBusy(false); return setErr(r?.message || SW.errorText(r?.error) || "Could not save. Please try again."); }
+      const all = { ...notesCache };
+      if (next.nick || next.base) all[String(uid)] = next; else delete all[String(uid)];
+      publishNotes(all);
+      SW.adminRefreshNow();
       setBusy(false);
       onDone();
     } catch (e: any) {
