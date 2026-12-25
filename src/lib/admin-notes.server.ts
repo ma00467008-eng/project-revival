@@ -19,12 +19,19 @@ export class NotesError extends Error {
 /** Throws unless the token belongs to a live admin session. */
 export async function requireAdmin(token: string) {
   if (!token) throw new NotesError("SESSION_EXPIRED", "Please log in to the admin panel again.");
-  const { data, error } = await db().rpc("admin_check_pin", { p_token: token, p_pin: "" });
-  const e = data?.error;
-  // an empty PIN is never right: these answers only come back for a real admin session
-  if (error || !(e === "PIN_REQUIRED" || e === "PIN_LOCKED" || e === "PIN_NOT_SET")) {
-    throw new NotesError("NOT_ADMIN", "Admin session expired. Please log in again.");
-  }
+  // 1) Same check the Agents list uses: only a live admin session gets ok:true back.
+  try {
+    const { data, error } = await db().rpc("admin_agents", { p_token: token });
+    if (!error && data && data.ok === true) return;
+  } catch {}
+  // 2) Fallback: the PIN check. An empty PIN is never right, so these answers
+  //    only come back for a real admin session.
+  try {
+    const { data, error } = await db().rpc("admin_check_pin", { p_token: token, p_pin: "" });
+    const e = data?.error;
+    if (!error && (e === "PIN_REQUIRED" || e === "PIN_LOCKED" || e === "PIN_NOT_SET" || e === "WRONG_PIN")) return;
+  } catch {}
+  throw new NotesError("NOT_ADMIN", "Admin session expired. Please log out and log in to the admin panel again.");
 }
 
 export async function readNotes(): Promise<MemberNotes> {
