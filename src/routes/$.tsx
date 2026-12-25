@@ -1911,7 +1911,7 @@ function AccountReveal({ account, name, className, style }: { account: string; n
 // HISTORY PAGE (PakVIP style: method tabs + status + date filter) //
 // ============================================================== //
 function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit" | "withdraw"; uid: string; onClose: () => void; toast: (m: string) => void; onVoucher?: (o: DepositOrder) => void }) {
-  const C = { card: "#FFFFFF", card2: "#F7F3EE", border: "rgba(177,131,90,0.18)" };
+  const C = { card: "#222121", card2: "#2B2A28", border: "#454037" };
   const isDeposit = type === "deposit";
   type Tab = "easypaisa" | "jazzcash" | "usdt";
   type StatusFilter = "All" | "Processing" | "Completed" | "Rejected";
@@ -1987,13 +1987,13 @@ function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit"
   return (
     <div className="fixed inset-0 z-50 flex justify-center bg-black/85">
       <style>{DEPOSIT_CSS}</style>
-      <div className="relative w-full max-w-md h-full flex flex-col bg-[#F2F3F5]">
+      <div className="relative w-full max-w-md h-full flex flex-col bg-[#1A1918]">
         {/* Top bar */}
-        <div className="h-12 flex items-center justify-center border-b flex-shrink-0" style={{ background: "linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 50%, #FFFFFF 100%)", borderColor: C.border }}>
-          <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#1E2637]" aria-label="Back">
+        <div className="h-12 flex items-center justify-center border-b flex-shrink-0" style={{ background: "#222121", borderColor: C.border }}>
+          <button onClick={onClose} className="absolute left-2 w-9 h-9 flex items-center justify-center text-[#F5F3F0]" aria-label="Back">
             <ChevronRight className="w-5 h-5 rotate-180" />
           </button>
-          <h2 className="text-[15px] font-black text-[#1E2637]">{isDeposit ? "Deposit history" : "Withdrawal history"}</h2>
+          <h2 className="text-[15px] font-black text-[#F5F3F0]">{isDeposit ? "Deposit history" : "Withdrawal history"}</h2>
         </div>
 
         {/* Method tabs with logos */}
@@ -2009,7 +2009,7 @@ function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit"
                 style={active ? { background: br.grad, borderColor: "transparent", boxShadow: `0 6px 16px ${br.main}55` } : { backgroundColor: C.card, borderColor: C.border }}
               >
                 <span className="rounded-lg bg-white p-[2px] flex items-center justify-center"><MethodLogo id={t.logo} size={22} /></span>
-                <span className={`text-[13px] font-black ${active ? "text-[#1E2637]" : "text-[#4A5060]"}`}>{t.label}</span>
+                <span className={`text-[13px] font-black ${active ? "text-[#1E2637]" : "text-[#A8A5A1]"}`}>{t.label}</span>
               </button>
             );
           })}
@@ -2018,15 +2018,15 @@ function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit"
         {/* Filters: status + date */}
         <div className="px-3 pt-3 grid grid-cols-2 gap-2 flex-shrink-0">
           <button onClick={openStatus} className="h-11 px-3.5 rounded-xl border flex items-center justify-between" style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <span className="text-[13px] font-semibold text-[#1E2637]">{status}</span>
-            <ChevronDown className="w-4 h-4 text-[#768096]" />
+            <span className="text-[13px] font-semibold text-[#F5F3F0]">{status}</span>
+            <ChevronDown className="w-4 h-4 text-[#A8A5A1]" />
           </button>
           <button onClick={openDate} className="h-11 px-3.5 rounded-xl border flex items-center justify-between" style={{ backgroundColor: C.card, borderColor: C.border }}>
-            <span className={`text-[13px] font-semibold ${date ? "text-[#1E2637]" : "text-[#768096]"}`}>{date || "Choose a date"}</span>
+            <span className={`text-[13px] font-semibold ${date ? "text-[#F5F3F0]" : "text-[#A8A5A1]"}`}>{date || "Choose a date"}</span>
             {date ? (
-              <X onClick={(e) => { e.stopPropagation(); busyLoad(() => setDate(null)); }} className="w-4 h-4 text-[#768096]" />
+              <X onClick={(e) => { e.stopPropagation(); busyLoad(() => setDate(null)); }} className="w-4 h-4 text-[#A8A5A1]" />
             ) : (
-              <Calendar className="w-4 h-4 text-[#768096]" />
+              <Calendar className="w-4 h-4 text-[#A8A5A1]" />
             )}
           </button>
         </div>
@@ -2097,11 +2097,11 @@ function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit"
           <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/60" onClick={() => setSheet(null)}>
             <div className="rounded-t-3xl border-t pb-5" style={{ backgroundColor: C.card, borderColor: C.border }} onClick={(e) => e.stopPropagation()}>
               <div className="h-12 px-4 flex items-center justify-between border-b border-white/[0.06]">
-                <button onClick={() => setSheet(null)} className="text-[14px] font-semibold text-[#768096]">Cancel</button>
-                <span className="text-[14px] font-black text-[#1E2637]">{sheet === "status" ? "Select status" : "Choose a date"}</span>
+                <button onClick={() => setSheet(null)} className="text-[14px] font-semibold text-[#A8A5A1]">Cancel</button>
+                <span className="text-[14px] font-black text-[#F5F3F0]">{sheet === "status" ? "Select status" : "Choose a date"}</span>
                 <button
                   onClick={() => { const isStatus = sheet === "status"; setSheet(null); busyLoad(() => { if (isStatus) setStatus(tempStatus); else setDate(tempDate); }); }}
-                  className="text-[14px] font-black text-[#A0703F]"
+                  className="text-[14px] font-black text-[#F0960E]"
                 >
                   Confirm
                 </button>
@@ -2113,25 +2113,25 @@ function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit"
                     <button key={s} onClick={() => setTempStatus(s)} className="w-full h-12 px-5 flex items-center justify-between">
                       <span className="flex items-center gap-2.5">
                         {s !== "All" && <span className="w-2 h-2 rounded-full" style={{ background: statusColor(s) }} />}
-                        <span className={`text-[14px] ${tempStatus === s ? "font-black text-[#1E2637]" : "font-medium text-[#768096]"}`}>{s}</span>
+                        <span className={`text-[14px] ${tempStatus === s ? "font-black text-[#F5F3F0]" : "font-medium text-[#A8A5A1]"}`}>{s}</span>
                       </span>
-                      {tempStatus === s && <Check className="w-4 h-4 text-[#A0703F]" strokeWidth={3} />}
+                      {tempStatus === s && <Check className="w-4 h-4 text-[#F0960E]" strokeWidth={3} />}
                     </button>
                   ))}
                 </div>
               ) : (
                 <div className="px-4 pt-3">
                   <div className="flex items-center justify-between mb-3">
-                    <button onClick={() => shiftMonth(-1)} className="w-9 h-9 rounded-full bg-[#F7F3EE] flex items-center justify-center text-[#1E2637]" aria-label="Previous month">
+                    <button onClick={() => shiftMonth(-1)} className="w-9 h-9 rounded-full bg-[#2B2A28] flex items-center justify-center text-[#F5F3F0]" aria-label="Previous month">
                       <ChevronRight className="w-4 h-4 rotate-180" />
                     </button>
-                    <span className="text-[15px] font-black text-[#1E2637]">{MONTHS[viewMonth.m]} {viewMonth.y}</span>
-                    <button onClick={() => shiftMonth(1)} className="w-9 h-9 rounded-full bg-[#F7F3EE] flex items-center justify-center text-[#1E2637]" aria-label="Next month">
+                    <span className="text-[15px] font-black text-[#F5F3F0]">{MONTHS[viewMonth.m]} {viewMonth.y}</span>
+                    <button onClick={() => shiftMonth(1)} className="w-9 h-9 rounded-full bg-[#2B2A28] flex items-center justify-center text-[#F5F3F0]" aria-label="Next month">
                       <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
                   <div className="grid grid-cols-7 text-center mb-1">
-                    {WEEK.map((w) => <span key={w} className="text-[11px] font-bold text-[#7D8597] py-1">{w}</span>)}
+                    {WEEK.map((w) => <span key={w} className="text-[11px] font-bold text-[#A8A5A1] py-1">{w}</span>)}
                   </div>
                   <div className="grid grid-cols-7 gap-y-1 text-center">
                     {cells.map((d, i) => {
@@ -2143,7 +2143,7 @@ function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit"
                       return (
                         <button key={i} onClick={() => setTempDate(ds)} className="relative mx-auto w-10 h-10 rounded-full flex items-center justify-center">
                           <span
-                            className={`w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold ${sel ? "text-[#FFFFFF]" : isToday ? "text-[#A0703F] border border-[#B1835A]/60" : "text-[#1E2637]"}`}
+                            className={`w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-bold ${sel ? "text-[#FFFFFF]" : isToday ? "text-[#F0960E] border border-[#F0960E]/60" : "text-[#F5F3F0]"}`}
                             style={sel ? { background: LIGHT.gradient } : undefined}
                           >
                             {d}
@@ -2153,7 +2153,7 @@ function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit"
                       );
                     })}
                   </div>
-                  <button onClick={() => setTempDate(null)} className="mt-3 w-full h-10 rounded-xl border text-[13px] font-semibold text-[#768096]" style={{ borderColor: C.border }}>
+                  <button onClick={() => setTempDate(null)} className="mt-3 w-full h-10 rounded-xl border text-[13px] font-semibold text-[#A8A5A1]" style={{ borderColor: C.border }}>
                     Show all dates
                   </button>
                 </div>
