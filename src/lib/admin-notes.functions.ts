@@ -21,7 +21,7 @@ export const getMemberNotes = createServerFn({ method: "POST" })
     run(async () => {
       const s = await import("./admin-notes.server");
       await s.requireAdmin(data.token);
-      return s.readNotes();
+      return s.readNotes(data.token);
     }),
   );
 
@@ -38,6 +38,6 @@ export const saveMemberNote = createServerFn({ method: "POST" })
     run(async () => {
       const s = await import("./admin-notes.server");
       await s.requireAdmin(data.token);
-      return s.writeNote(data.uid, { nick: data.nick, base: data.base === "none" ? undefined : data.base });
+      return s.writeNote(data.uid, { nick: data.nick, base: data.base === "none" ? undefined : data.base }, data.token);
     }),
   );
