@@ -611,6 +611,10 @@ export default function AdminApp() {
       try {
         const playerToken = SW.getToken();
         if (!playerToken) { SW.adminLogout(); setAuthState("denied"); return; }
+        // 1) the signed-in account itself must be marked admin on the server
+        const me = await SW.rpc("player_me", { p_token: playerToken }, true);
+        if (!me.ok || !(me as any).player?.is_admin) { SW.adminLogout(); setAuthState("denied"); return; }
+        // 2) and the server must accept it as a live admin session
         SW.setAdminToken(playerToken);
         if (await SW.adminSession()) { setAuthState("admin"); return; }
         SW.adminLogout();
