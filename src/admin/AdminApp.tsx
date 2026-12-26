@@ -2861,7 +2861,7 @@ function WithdrawalsManagerView({
       {wagerFor && (() => {
         const o = wagerFor.order;
         const firstDep = (users.find((u) => u.phone === o.userPhone)?.depositCount ?? 0) <= 1;
-        const cross = flagged(o) && firstDep; // cross-bet rejection rule: first deposit only
+        const cross = flagged(o); // cross bet: 3x real wager. First deposit players see 2x, later deposits see the full 3x
         return (
           <WagerModal
             title={wagerFor.mode === "reject" ? `Reject withdrawal ${o.id}` : `Add wager · ${o.userPhone}`}
@@ -2869,6 +2869,7 @@ function WithdrawalsManagerView({
             confirmLabel={wagerFor.mode === "reject" ? "Reject, refund & add wager" : "Add wager"}
             base={o.amount}
             defaultX={wagerFor.mode === "reject" && cross ? 3 : 2}
+            firstDeposit={firstDep}
             defaultReason={wagerFor.mode === "reject" ? (flagged(o) ? "Cross / double betting detected" : "Betting requirement not met") : ""}
             onClose={() => setWagerFor(null)}
             onConfirm={(amount, shown, reason) => {
@@ -2905,8 +2906,8 @@ function WithdrawalsManagerView({
 // -------------------------------------------------------------
 // WAGER MODAL (amount + reason both required)
 // -------------------------------------------------------------
-function WagerModal({ title, subtitle, confirmLabel, defaultReason, base, defaultX = 2, onClose, onConfirm }: {
-  title: string; subtitle: string; confirmLabel: string; defaultReason?: string; base?: number; defaultX?: number;
+function WagerModal({ title, subtitle, confirmLabel, defaultReason, base, defaultX = 2, firstDeposit = true, onClose, onConfirm }: {
+  title: string; subtitle: string; confirmLabel: string; defaultReason?: string; base?: number; defaultX?: number; firstDeposit?: boolean;
   onClose: () => void; onConfirm: (amount: number, shown: number, reason: string) => void;
 }) {
   const [baseStr, setBaseStr] = useState(base ? String(base) : "");
@@ -2914,7 +2915,8 @@ function WagerModal({ title, subtitle, confirmLabel, defaultReason, base, defaul
   const [reason, setReason] = useState(defaultReason || "");
   const [err, setErr] = useState("");
   const b = Number(baseStr) || 0, x = Number(xStr) || 0;
-  const real = Math.round(b * x * 100) / 100, shown = shownFor(real, x);
+  // Smaller shown wager is for first deposit players only. Later deposits see the real wager (3x shows 3x).
+  const real = Math.round(b * x * 100) / 100, shown = firstDeposit ? shownFor(real, x) : real;
   const submit = () => {
     if (!(b > 0)) return setErr("Enter the amount to multiply");
     if (!(x > 0)) return setErr("Pick a wager multiple");
@@ -3166,6 +3168,7 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
       {wagerUser && (
         <WagerModal
           title={`Add wager · ${wagerUser}`}
+          firstDeposit={completedDepositCount(wagerUser) <= 1}
           subtitle="The player must bet this amount before withdrawing."
           confirmLabel="Add wager"
           onClose={() => setWagerUser(null)}
