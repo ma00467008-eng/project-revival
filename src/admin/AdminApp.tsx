@@ -84,6 +84,7 @@ import {
   isRiskFlagged,
   notifyPlayer,
 } from "@/lib/bonus-engine";
+import { parseWagerTag, shownFor, shownRequired, wagerView, type WagerTag } from "@/lib/wager-display";
 
 const ADMIN_PHONE = "03457795157";
 
@@ -157,6 +158,7 @@ interface UserAccount {
   depositCount?: number;
   wagerRequired?: number;
   wagerDone?: number;
+  wagerTag?: WagerTag | undefined;
   riskCount?: number;
   risks?: { type: string; game: string; round: string; detail: string; time: string }[];
   wagerLog?: { source: string; amount: number; reason: string; time: string }[];
@@ -637,7 +639,7 @@ export default function AdminApp() {
       vipLevel: p.vip, registeredAt: p.created_at ? new Date(p.created_at).toISOString().slice(0, 16).replace("T", " ") : "-",
       isSuspended: p.suspended, depositRestricted: p.deposit_restricted, withdrawRestricted: p.withdraw_restricted,
       notes: splitNotes(p.notes || "").text || (p.is_admin ? "Staff" : ""), isStaff: !!p.is_admin, depositCount: p.deposit_count, wagerRequired: p.wager_required,
-      wagerDone: p.wager_done, riskCount: p.risk_count, risks: p.risks || [],
+      wagerDone: p.wager_done, wagerTag: splitNotes(p.notes || "").note.w, riskCount: p.risk_count, risks: p.risks || [],
       wagerLog: (p.wager_log || []).map((l) => ({ ...l, amount: Number(l.amount) })),
     })));
     const stamp = (iso: string) => (iso ? new Date(iso).toLocaleString("en-GB", { hour12: false }).replace(",", "") : "-");
@@ -1475,7 +1477,7 @@ async function loadWalletLog(phone: string) {
    Saved inside the player's operator notes (only admins can read them), as a hidden
    last line, so it works with the existing admin login and needs no extra setup. */
 type MemberBase = "active" | "deposit";
-type MemberNote = { nick?: string | undefined; base?: MemberBase | undefined };
+type MemberNote = { nick?: string | undefined; base?: MemberBase | undefined; w?: WagerTag | undefined };
 type MemberRank = "agent" | "head" | "none";
 const TAG_RE = /\s*\u27E6nb:(\{[^\u27E7]*\})\u27E7\s*$/;
 function splitNotes(raw: string): { text: string; note: MemberNote } {
@@ -1487,7 +1489,8 @@ function splitNotes(raw: string): { text: string; note: MemberNote } {
     const j = JSON.parse(m[1] || "{}");
     const nick = typeof j.n === "string" ? j.n.slice(0, 40) : "";
     const base = j.b === "active" || j.b === "deposit" ? (j.b as MemberBase) : undefined;
-    note = { ...(nick ? { nick } : {}), ...(base ? { base } : {}) };
+    const w = parseWagerTag(j.w);
+    note = { ...(nick ? { nick } : {}), ...(base ? { base } : {}), ...(w ? { w } : {}) };
   } catch {}
   return { text: s.slice(0, m.index).replace(/\s+$/, ""), note };
 }
@@ -1495,9 +1498,40 @@ function joinNotes(text: string, note: MemberNote): string {
   const clean = splitNotes(text).text.replace(/\s+$/, "");
   const nick = (note.nick || "").replace(/[\u27E6\u27E7]/g, "").trim().slice(0, 40);
   const base = note.base === "active" || note.base === "deposit" ? note.base : undefined;
-  if (!nick && !base) return clean;
-  const tag = "\u27E6nb:" + JSON.stringify({ ...(nick ? { n: nick } : {}), ...(base ? { b: base } : {}) }) + "\u27E7";
+  const w = parseWagerTag(note.w);
+  if (!nick && !base && !w) return clean;
+  const tag = "\u27E6nb:" + JSON.stringify({ ...(nick ? { n: nick } : {}), ...(base ? { b: base } : {}), ...(w ? { w } : {}) }) + "\u27E7";
   return clean ? clean + "\n" + tag : tag;
+}
+/**
+ * After a wager is added, store what the player should be shown.
+ * `pre` is the player before the change; real = amount the server added, shown = amount the player sees.
+ */
+async function tagShownWager(phone: string, pre: { wager_required: number; wager_done: number; notes?: string | null } | undefined, real: number, shown: number) {
+  const pl = await SW.adminPlayers();
+  const post = pl?.find((x) => x.phone === phone);
+  if (!post) return;
+  const note = splitNotes(post.notes || "").note;
+  const preTag = pre ? splitNotes(pre.notes || "").note.w ?? null : null;
+  const R = post.wager_required;
+  const continuing = !!pre && pre.wager_required > 0 && Math.abs(R - (pre.wager_required + real)) < 0.05;
+  let w: WagerTag | undefined;
+  if (continuing && pre) {
+    const s = shownRequired(pre.wager_required, pre.wager_done, preTag) + shown;
+    w = Math.abs(s - R) < 0.01 ? undefined : { r: R, s: Math.round(s * 100) / 100, d: pre.wager_done };
+  } else {
+    // the requirement started fresh with this wager
+    w = Math.abs(shown - real) < 0.01 || R <= 0 ? undefined : { r: R, s: Math.round(Math.min(R, shown * (R / real)) * 100) / 100, d: post.wager_done };
+  }
+  const same = JSON.stringify(note.w ?? null) === JSON.stringify(w ?? null);
+  if (same) return;
+  await SW.adminUpdatePlayer(phone, {
+    suspended: !!post.suspended, depositRestricted: !!post.deposit_restricted, withdrawRestricted: !!post.withdraw_restricted,
+    notes: joinNotes(post.notes || "", { ...note, w }),
+  });
+}
+async function freshPlayer(phone: string) {
+  return (await SW.adminPlayers())?.find((x) => x.phone === phone);
 }
 function notesFromPlayers(pl: Array<{ uid: any; notes?: string | null }>): Record<string, MemberNote> {
   const out: Record<string, MemberNote> = {};
@@ -1574,7 +1608,8 @@ function MemberEditor({ uid, phone, rank, showRank = true, onDone, onRankChanged
       if (!pl) { setBusy(false); return setErr("Could not reach the server. Log in again if this keeps happening."); }
       const p = pl.find((x) => String(x.uid) === String(uid)) || pl.find((x) => x.phone === phone);
       if (!p) { setBusy(false); return setErr("Player not found."); }
-      const next: MemberNote = { ...(nick.trim() ? { nick: nick.trim().slice(0, 40) } : {}), ...(base !== "none" ? { base } : {}) };
+      const keepW = splitNotes(p.notes || "").note.w;
+      const next: MemberNote = { ...(nick.trim() ? { nick: nick.trim().slice(0, 40) } : {}), ...(base !== "none" ? { base } : {}), ...(keepW ? { w: keepW } : {}) };
       const r: any = await SW.adminUpdatePlayer(p.phone, {
         suspended: !!p.suspended,
         depositRestricted: !!p.deposit_restricted,
@@ -2510,13 +2545,21 @@ function DepositsManagerView({
 
   // Approve / reject runs on the server right away: no Publish needed
   const handleApprove = async (order: DepositOrder) => {
+    const pre = await freshPlayer(order.userPhone);
     const r = await SW.adminDecideDeposit(order.id, true);
     if (!r.ok) { alert(r.message || "Could not approve"); return; }
+    const realW = Number(r['wager']) || 0;
+    if (realW > 0) {
+      const c = getBonusConfig(), no = Number(r['deposit_no']) || 1;
+      const x = no === 1 ? c.wagerFirstX : no === 2 ? c.wagerSecondX : c.wagerNextX;
+      await tagShownWager(order.userPhone, pre, realW, shownFor(realW, x));
+    }
     SW.adminRefreshNow();
     alert(
       `Deposit approved\n\nDeposit: Rs ${Number(r['deposit']).toLocaleString()}\nDeposit bonus: Rs ${Number(r['bonus']).toLocaleString()}` +
         (Number(r['first_bonus']) > 0 ? `\nFirst deposit bonus: Rs ${Number(r['first_bonus']).toLocaleString()}` : "") +
-        `\nTotal credited: Rs ${Number(r['total']).toLocaleString()}\nWager added (deposit #${r['deposit_no']}): Rs ${Number(r['wager']).toLocaleString()}`,
+        `\nTotal credited: Rs ${Number(r['total']).toLocaleString()}\nWager added (deposit #${r['deposit_no']}): Rs ${Number(r['wager']).toLocaleString()}` +
+        `\nPlayer sees: Rs ${shownFor(Number(r['wager']) || 0, (() => { const c = getBonusConfig(), no = Number(r['deposit_no']) || 1; return no === 1 ? c.wagerFirstX : no === 2 ? c.wagerSecondX : c.wagerNextX; })()).toLocaleString()}`,
     );
   };
 
@@ -2681,16 +2724,20 @@ function WithdrawalsManagerView({
     SW.adminRefreshNow();
   };
 
-  const handleAddWager = async (order: WithdrawalOrder, amount: number, reason: string) => {
+  const handleAddWager = async (order: WithdrawalOrder, amount: number, shown: number, reason: string) => {
+    const pre = await freshPlayer(order.userPhone);
     const r = await SW.adminAddWager(order.userPhone, amount, reason);
     if (!r.ok) { alert(r.message || "Could not add wager"); return; }
+    await tagShownWager(order.userPhone, pre, amount, shown);
     SW.adminRefreshNow();
   };
 
   // reject = refund to the player + required wager, all on the server
-  const handleReject = async (order: WithdrawalOrder, reason: string, wager: number) => {
+  const handleReject = async (order: WithdrawalOrder, reason: string, wager: number, shown: number) => {
+    const pre = await freshPlayer(order.userPhone);
     const r = await SW.adminDecideWithdrawal(order.id, false, reason, wager);
     if (!r.ok) { alert(r.message || "Could not reject"); return; }
+    if (wager > 0) await tagShownWager(order.userPhone, pre, wager, shown);
     SW.adminRefreshNow();
   };
 
@@ -2811,20 +2858,27 @@ function WithdrawalsManagerView({
         </table>
       </div>
 
-      {wagerFor && (
-        <WagerModal
-          title={wagerFor.mode === "reject" ? `Reject withdrawal ${wagerFor.order.id}` : `Add wager · ${wagerFor.order.userPhone}`}
-          subtitle={wagerFor.mode === "reject" ? `Rs ${wagerFor.order.amount.toLocaleString()} will be refunded to the player. A wager and reason are required.` : "The player must bet this amount before withdrawing again."}
-          confirmLabel={wagerFor.mode === "reject" ? "Reject, refund & add wager" : "Add wager"}
-          defaultReason={wagerFor.mode === "reject" ? (flagged(wagerFor.order) ? "Cross / double betting detected" : "Betting requirement not met") : ""}
-          onClose={() => setWagerFor(null)}
-          onConfirm={(amount, reason) => {
-            if (wagerFor.mode === "reject") { const o = wagerFor.order; handleReject(o, reason, amount); }
-            else handleAddWager(wagerFor.order, amount, reason);
-            setWagerFor(null);
-          }}
-        />
-      )}
+      {wagerFor && (() => {
+        const o = wagerFor.order;
+        const firstDep = (users.find((u) => u.phone === o.userPhone)?.depositCount ?? 0) <= 1;
+        const cross = flagged(o) && firstDep; // cross-bet rejection rule: first deposit only
+        return (
+          <WagerModal
+            title={wagerFor.mode === "reject" ? `Reject withdrawal ${o.id}` : `Add wager · ${o.userPhone}`}
+            subtitle={wagerFor.mode === "reject" ? `Rs ${o.amount.toLocaleString()} will be refunded to the player. Pick the wager and enter a reason.` : "The player must bet this before withdrawing again."}
+            confirmLabel={wagerFor.mode === "reject" ? "Reject, refund & add wager" : "Add wager"}
+            base={o.amount}
+            defaultX={wagerFor.mode === "reject" && cross ? 3 : 2}
+            defaultReason={wagerFor.mode === "reject" ? (flagged(o) ? "Cross / double betting detected" : "Betting requirement not met") : ""}
+            onClose={() => setWagerFor(null)}
+            onConfirm={(amount, shown, reason) => {
+              if (wagerFor.mode === "reject") handleReject(o, reason, amount, shown);
+              else handleAddWager(o, amount, shown, reason);
+              setWagerFor(null);
+            }}
+          />
+        );
+      })()}
 
       {riskFor && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setRiskFor(null)}>
@@ -2851,18 +2905,21 @@ function WithdrawalsManagerView({
 // -------------------------------------------------------------
 // WAGER MODAL (amount + reason both required)
 // -------------------------------------------------------------
-function WagerModal({ title, subtitle, confirmLabel, defaultReason, onClose, onConfirm }: {
-  title: string; subtitle: string; confirmLabel: string; defaultReason?: string;
-  onClose: () => void; onConfirm: (amount: number, reason: string) => void;
+function WagerModal({ title, subtitle, confirmLabel, defaultReason, base, defaultX = 2, onClose, onConfirm }: {
+  title: string; subtitle: string; confirmLabel: string; defaultReason?: string; base?: number; defaultX?: number;
+  onClose: () => void; onConfirm: (amount: number, shown: number, reason: string) => void;
 }) {
-  const [amount, setAmount] = useState("");
+  const [baseStr, setBaseStr] = useState(base ? String(base) : "");
+  const [xStr, setXStr] = useState(String(defaultX));
   const [reason, setReason] = useState(defaultReason || "");
   const [err, setErr] = useState("");
+  const b = Number(baseStr) || 0, x = Number(xStr) || 0;
+  const real = Math.round(b * x * 100) / 100, shown = shownFor(real, x);
   const submit = () => {
-    const a = Number(amount);
-    if (!(a > 0)) return setErr("Enter a wager amount greater than 0");
+    if (!(b > 0)) return setErr("Enter the amount to multiply");
+    if (!(x > 0)) return setErr("Pick a wager multiple");
     if (reason.trim().length < 3) return setErr("Enter a reason");
-    onConfirm(Math.round(a * 100) / 100, reason.trim());
+    onConfirm(real, shown, `${reason.trim()} (${x}x)`);
   };
   return (
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
@@ -2875,12 +2932,24 @@ function WagerModal({ title, subtitle, confirmLabel, defaultReason, onClose, onC
           <button onClick={onClose} className="text-[#8290aa] hover:text-white"><X className="w-4 h-4" /></button>
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-[#8290aa] mb-1">Wager amount (Rs)</label>
-          <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="e.g. 5000" className="bg-[#17223b] border-[#263047] text-white" />
-          <div className="flex gap-1.5 mt-1.5">
-            {[1000, 5000, 10000, 20000].map((v) => (
-              <button key={v} onClick={() => setAmount(String(v))} className="flex-1 text-[10px] py-1 rounded-md bg-[#17223b] border border-[#263047] text-[#c9d2e3] hover:border-[#21d9cc]">{v.toLocaleString()}</button>
+          <label className="block text-[11px] font-semibold text-[#8290aa] mb-1">{base ? "Withdrawal amount (Rs)" : "Amount to multiply (Rs)"}</label>
+          <Input inputMode="decimal" value={baseStr} onChange={(e) => setBaseStr(e.target.value.replace(/[^\d.]/g, ""))} placeholder="e.g. 500" className="bg-[#17223b] border-[#263047] text-white" />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-[#8290aa] mb-1">Wager</label>
+          <div className="flex gap-1.5">
+            {[1, 2, 3, 4, 5].map((v) => (
+              <button key={v} onClick={() => setXStr(String(v))} className={`flex-1 text-xs font-bold py-1.5 rounded-md border ${x === v ? "bg-[#21d9cc] text-[#0b1021] border-[#21d9cc]" : "bg-[#17223b] border-[#263047] text-[#c9d2e3] hover:border-[#21d9cc]"}`}>{v}x</button>
             ))}
+            <div className="flex items-center gap-1 w-20">
+              <Input inputMode="decimal" value={xStr} onChange={(e) => setXStr(e.target.value.replace(/[^\d.]/g, ""))} className="bg-[#17223b] border-[#263047] text-white h-8 px-2 text-xs" />
+              <span className="text-xs text-[#8290aa]">x</span>
+            </div>
+          </div>
+          <div className="mt-2 rounded-lg bg-[#17223b] border border-[#263047] p-2.5 text-[11px] space-y-0.5">
+            <div className="flex justify-between"><span className="text-[#8290aa]">Real wager</span><span className="font-mono font-bold text-white">Rs {real.toLocaleString()}</span></div>
+            <div className="flex justify-between"><span className="text-[#8290aa]">Player sees</span><span className="font-mono font-bold text-amber-300">Rs {shown.toLocaleString()}</span></div>
+            {real > 0 && shown < real && <div className="text-[10px] text-[#8290aa]">Each Rs 100 bet lowers the player's wager by Rs {Math.round((shown / real) * 100)}.</div>}
           </div>
         </div>
         <div>
@@ -2910,9 +2979,20 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
   const getRiskIncidents = (ph: string) => byPhone(ph)?.risks ?? [];
   const completedDepositCount = (ph: string) => byPhone(ph)?.depositCount ?? 0;
   const done = (r: { ok: boolean; message?: string }) => { if (!r.ok) alert(r.message || "Failed"); SW.adminRefreshNow(); };
-  const clearWager = (ph: string, reason: string) => { SW.adminClearWager(ph, reason).then(done); };
+  const clearWager = (ph: string, reason: string) => {
+    SW.adminClearWager(ph, reason).then(async (r) => {
+      if (r.ok) { const p = await freshPlayer(ph); const note = p ? splitNotes(p.notes || "").note : null;
+        if (p && note?.w) await SW.adminUpdatePlayer(ph, { suspended: !!p.suspended, depositRestricted: !!p.deposit_restricted, withdrawRestricted: !!p.withdraw_restricted, notes: joinNotes(p.notes || "", { ...note, w: undefined }) }); }
+      done(r);
+    });
+  };
   const clearRisk = (ph: string) => { SW.adminClearRisk(ph).then(done); };
-  const addWager = (ph: string, amount: number, _source: string, reason: string) => { SW.adminAddWager(ph, amount, reason).then(done); };
+  const addWager = async (ph: string, amount: number, shown: number, reason: string) => {
+    const pre = await freshPlayer(ph);
+    const r = await SW.adminAddWager(ph, amount, reason);
+    if (r.ok) await tagShownWager(ph, pre, amount, shown);
+    done(r);
+  };
   const notifyPlayer = (..._args: unknown[]) => {};
   const [cfg, setCfg] = useState<BonusConfig>(() => getBonusConfig());
   const [saved, setSaved] = useState("");
@@ -2935,7 +3015,7 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
     .filter((u) => u.phone.includes(search.trim()) || u.uid.includes(search.trim()))
     .map((u) => {
       const w = getWager(u.phone);
-      return { u, w, left: Math.max(0, w.required - w.done), risks: getRiskIncidents(u.phone), deposits: completedDepositCount(u.phone) };
+      return { u, w, left: Math.max(0, w.required - w.done), seen: wagerView(w.required, w.done, u.wagerTag ?? null), risks: getRiskIncidents(u.phone), deposits: completedDepositCount(u.phone) };
     });
   void tick;
 
@@ -3039,21 +3119,23 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
                 <th className="py-2.5 px-3">Required</th>
                 <th className="py-2.5 px-3">Bet so far</th>
                 <th className="py-2.5 px-3">Remaining</th>
+                <th className="py-2.5 px-3">Player sees left</th>
                 <th className="py-2.5 px-3">Cross / double bets</th>
                 <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {players.length === 0 ? (
-                <tr><td colSpan={7} className="py-8 text-center text-[#8290aa]">No players yet.</td></tr>
+                <tr><td colSpan={8} className="py-8 text-center text-[#8290aa]">No players yet.</td></tr>
               ) : (
-                players.map(({ u, w, left, risks, deposits }) => (
+                players.map(({ u, w, left, seen, risks, deposits }) => (
                   <tr key={u.phone} className="border-b border-[#1c263d]">
                     <td className="py-3 px-3"><div className="font-mono text-white">{u.phone}</div><div className="text-[10px] text-[#8290aa]">UID: {u.uid}</div></td>
                     <td className="py-3 px-3">{deposits}</td>
                     <td className="py-3 px-3 font-mono">Rs {w.required.toLocaleString()}</td>
                     <td className="py-3 px-3 font-mono text-blue-300">Rs {w.done.toLocaleString()}</td>
                     <td className={`py-3 px-3 font-mono font-bold ${left > 0 ? "text-amber-300" : "text-emerald-400"}`}>Rs {left.toLocaleString()}</td>
+                    <td className="py-3 px-3 font-mono text-[#c9d2e3]">Rs {seen.left.toLocaleString()}{seen.rate < 0.999 && left > 0 ? <span className="block text-[10px] text-[#8290aa]">bets count {Math.round(seen.rate * 100)}%</span> : null}</td>
                     <td className="py-3 px-3">
                       {risks.length > 0 ? (
                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${risks.length >= cfg.riskFlagThreshold ? "bg-rose-500/20 text-rose-300 border-rose-500/40" : "bg-amber-500/15 text-amber-300 border-amber-500/30"}`}>
@@ -3087,9 +3169,9 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
           subtitle="The player must bet this amount before withdrawing."
           confirmLabel="Add wager"
           onClose={() => setWagerUser(null)}
-          onConfirm={(amount, reason) => {
-            addWager(wagerUser, amount, "Admin", reason);
-            notifyPlayer(wagerUser, "Betting requirement added", `Rs ${amount.toLocaleString()} betting requirement was added to your account. Reason: ${reason}`);
+          onConfirm={(amount, shown, reason) => {
+            addWager(wagerUser, amount, shown, reason);
+            notifyPlayer(wagerUser, "Betting requirement added", `Rs ${shown.toLocaleString()} betting requirement was added to your account. Reason: ${reason}`);
             setWagerUser(null);
             setTick((t) => t + 1);
           }}
