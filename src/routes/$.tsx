@@ -22,6 +22,7 @@ import { DownloadAppBar, useRegisterAppWorker } from "@/components/DownloadApp";
 import { MaintenancePage, usePaymentMaint } from "@/components/PaymentMaintenance";
 import { type GameItem, RECOMMENDED_GAMES, TOP_GAMES, LOTTERY_GAMES, ORIGINAL_GAMES, SLOT_GAMES, FISHING_GAMES, CASINO_GAMES, PVC_GAMES, BUILT_GAME_IDS, GAMES_CONFIG_KEY, readGameOverrides, visibleGames, fetchGameOverrides, watchGameOverrides, type GameOverride } from "@/lib/game-catalog";
 import { getBonusConfig, firstDepositBonusFor } from "@/lib/bonus-engine";
+import { readWagerTag, wagerView } from "@/lib/wager-display";
 import * as SW from "@/lib/server-wallet";
 import AccountMain from "@/components/AccountMain";
 import { PvPage, PvNav, PvBalance, PvIcon, PvEmpty, PvSmartPick, WalletMain, EarnMain, Arrow as PvArrow } from "@/components/PakvipWallet";
@@ -1443,8 +1444,11 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
 
   const pm = WITHDRAW_METHODS.find((x) => x.id === method)!;
   const b = BRAND[pm.logo];
-  const wagerInfo = { required: srvMe?.wager_required ?? 0, done: srvMe?.wager_done ?? 0, log: [] as { source: string; reason: string }[] };
-  const wagerLeft = Math.max(0, wagerInfo.required - wagerInfo.done);
+  // the server counts the real wager; the player sees the smaller figure (see src/lib/wager-display.ts)
+  const wv = wagerView(srvMe?.wager_required ?? 0, srvMe?.wager_done ?? 0, readWagerTag(srvMe?.notes),
+    (srvMe?.deposit_count ?? 0) === 1 ? getBonusConfig().wagerFirstX : 1);
+  const wagerInfo = { required: wv.required, done: wv.done, log: [] as { source: string; reason: string }[] };
+  const wagerLeft = wv.left;
   const wagerPct = wagerInfo.required > 0 ? Math.min(100, (wagerInfo.done / wagerInfo.required) * 100) : 100;
   const bound = accounts.find((a) => a.method === method);
   const amount = Number(amountStr) || 0;
@@ -1510,7 +1514,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
     const r = await SW.createWithdrawal(order.orderNo, method, amount);
     if (!r.ok) {
       setScreen("main");
-      return toast(r.error === "WAGER_LEFT" ? `Complete your betting requirement first. Rs ${money(Number(r.left) || 0)} left to bet` : (r.message || "Withdrawal failed"));
+      return toast(r.error === "WAGER_LEFT" ? `Complete your betting requirement first. Rs ${money(Math.round((Number(r.left) || 0) * wv.rate * 100) / 100)} left to bet` : (r.message || "Withdrawal failed"));
     }
     loadMyWithdrawals().then(setOrders);
     // short 1-2s spinner, then straight to the withdrawal history (status: Processing)
@@ -1634,6 +1638,7 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
                 <div className="intro">
                   <div className="intro-l">
                     <p>Need to bet <span>Rs{money(wagerLeft)}</span> to be able to withdraw</p>
+                    {wagerLeft > 0 && wv.rate < 0.999 && <p>Bets count <span>{Math.round(wv.rate * 100)}%</span> toward this wager</p>}
                     <p>Withdraw time <span>00:00-23:59</span></p>
                     <p>Inday Remaining Withdrawal Times <span>{remainingToday}</span></p>
                     <p>Withdrawal amount range <span>Rs{money(WITHDRAW_MIN)}-Rs{money(WITHDRAW_MAX)}</span></p>
