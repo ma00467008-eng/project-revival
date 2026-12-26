@@ -36,7 +36,7 @@ export const DEFAULT_BONUS_CONFIG: BonusConfig = {
   lossBonusEnabled: true,
   lossBonusPct: 3,
   lossBonusWagerX: 1,
-  wagerFirstX: 1,
+  wagerFirstX: 2,
   wagerSecondX: 1,
   wagerNextX: 1,
   riskFlagThreshold: 2,
