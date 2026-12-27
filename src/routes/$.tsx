@@ -4043,13 +4043,13 @@ export function WinzoApp() {
   const submitSalaryWithdraw = async () => {
     const amt = Number(salaryAmount) || 0;
     if (!salaryMethod) return triggerToast("Please bind a withdrawal account first (Wallet → Withdraw)");
-    if (amt < 500 || amt > 50000) return triggerToast("Salary withdrawal must be Rs 500 - Rs 50,000");
-    if (amt > Math.max(agent?.salary_balance ?? 0, extraBal.salary)) return triggerToast("Not enough salary balance");
+    if (amt < 500 || amt > 50000) return triggerToast("Agent reward withdrawal must be Rs 500 - Rs 50,000");
+    if (amt > Math.max(agent?.salary_balance ?? 0, extraBal.salary)) return triggerToast("Not enough agent reward balance");
     setSalaryBusy(true);
     const r = await SW.withdrawSalary(`SAL${Date.now()}${Math.floor(Math.random() * 1000)}`, salaryMethod, amt);
     setSalaryBusy(false);
     if (!r.ok) return triggerToast(r.message || "Withdrawal failed");
-    triggerToast("Salary withdrawal submitted. It will be processed soon.");
+    triggerToast("Agent reward withdrawal submitted. It will be processed soon.");
     setSalaryOpen(false);
     SW.agentMe().then((a) => { if (a) setAgent(a); });
     loadExtraBal();
@@ -5046,10 +5046,10 @@ export function WinzoApp() {
               <div className="fixed inset-0 z-[80] bg-black/70 flex items-end justify-center" onClick={() => setSalaryOpen(false)}>
                 <div className="w-full max-w-md rounded-t-3xl p-5 space-y-3" style={{ backgroundColor: THEME.bgL2 }} onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between">
-                    <h3 className="text-[15px] font-black text-[#F5F3F0]">Withdraw salary</h3>
+                    <h3 className="text-[15px] font-black text-[#F5F3F0]">Withdraw agent reward</h3>
                     <button onClick={() => setSalaryOpen(false)} className="text-[#A8A5A1] text-sm">Close</button>
                   </div>
-                  <div className="text-[12px] text-[#A8A5A1]">Salary balance <b className="text-[#FFB300]">Rs {rs(Math.max(ag?.salary_balance ?? 0, extraBal.salary))}</b></div>
+                  <div className="text-[12px] text-[#A8A5A1]">Agent reward balance <b className="text-[#FFB300]">Rs {rs(Math.max(ag?.salary_balance ?? 0, extraBal.salary))}</b></div>
                   {salaryAccounts.length === 0 ? (
                     <div className="text-[12px] text-[#F2554F]">No withdrawal account bound. Bind one in Wallet → Withdraw first.</div>
                   ) : (
@@ -5063,10 +5063,10 @@ export function WinzoApp() {
                     </div>
                   )}
                   <input value={salaryAmount} onChange={(e) => setSalaryAmount(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" placeholder="Amount (Rs 500 - 50,000)" className="w-full h-11 px-3 rounded-xl bg-black/30 border border-[#454037] text-white text-[14px] outline-none" />
-                  <button disabled={salaryBusy} onClick={submitSalaryWithdraw} className="w-full py-3 rounded-full text-[14px] font-black text-[#FFFFFF] disabled:opacity-60" style={{ background: THEME.gradient }}>{salaryBusy ? "Submitting…" : "Withdraw salary"}</button>
+                  <button disabled={salaryBusy} onClick={submitSalaryWithdraw} className="w-full py-3 rounded-full text-[14px] font-black text-[#FFFFFF] disabled:opacity-60" style={{ background: THEME.gradient }}>{salaryBusy ? "Submitting…" : "Withdraw agent reward"}</button>
                   {(ag?.salaries.length ?? 0) > 0 && (
                     <div className="pt-1">
-                      <div className="text-[11px] font-bold text-[#A8A5A1] mb-1">Salary history</div>
+                      <div className="text-[11px] font-bold text-[#A8A5A1] mb-1">Agent reward history</div>
                       <div className="max-h-36 overflow-y-auto space-y-1">
                         {ag!.salaries.map((x, i) => (
                           <div key={i} className="flex justify-between text-[11px] px-2 py-1.5 rounded-lg bg-black/20">
