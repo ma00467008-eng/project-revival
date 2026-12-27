@@ -2313,6 +2313,142 @@ function UsersView({
 }
 
 // User Detail Modal / Drawer
+/**
+ * Store what the player should see as "wager left" after an admin change.
+ * Works from the player's live numbers, so it is correct whatever the server did.
+ */
+async function setShownLeft(phone: string, shownLeft: number) {
+  const p = await freshPlayer(phone);
+  if (!p) return;
+  const note = splitNotes(p.notes || "").note;
+  const R = p.wager_required, D = p.wager_done, realLeft = Math.max(0, R - D);
+  let w: WagerTag | undefined;
+  if (R > 0 && realLeft > 0.01 && Math.abs(shownLeft - realLeft) >= 0.01) {
+    const S = Math.max(0, Math.min(R, (Math.max(0, shownLeft) * R) / realLeft));
+    w = { r: R, s: Math.round(S * 100) / 100, d: D };
+  }
+  if (JSON.stringify(note.w ?? null) === JSON.stringify(w ?? null)) return;
+  await SW.adminUpdatePlayer(phone, {
+    suspended: !!p.suspended, depositRestricted: !!p.deposit_restricted, withdrawRestricted: !!p.withdraw_restricted,
+    notes: joinNotes(p.notes || "", { ...note, w }),
+  });
+}
+
+/* Manage user > Wager: shows the live wager and lets the admin add, deduct or remove it. */
+function UserWagerBox({ phone }: { phone: string }) {
+  const [pl, setPl] = useState<Awaited<ReturnType<typeof freshPlayer>>>(undefined);
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = async () => setPl(await freshPlayer(phone));
+  useEffect(() => { load(); }, [phone]);
+
+  const R = pl?.wager_required ?? 0, D = pl?.wager_done ?? 0;
+  const left = Math.max(0, R - D);
+  const tag = pl ? splitNotes(pl.notes || "").note.w ?? null : null;
+  const seen = wagerView(R, D, tag);
+  const rs = (n: number) => `Rs ${(Math.round(n * 100) / 100).toLocaleString()}`;
+
+  const run = async (label: string, fn: () => Promise<{ ok: boolean; message?: string }>) => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fn();
+      if (!r.ok) { setMsg({ ok: false, text: r.message || "Failed" }); return; }
+      setMsg({ ok: true, text: label });
+      setAmount(""); setReason("");
+      await load();
+      SW.adminRefreshNow();
+    } finally { setBusy(false); }
+  };
+  const amt = () => {
+    const a = Math.round((parseFloat(amount) || 0) * 100) / 100;
+    if (!(a > 0)) { setMsg({ ok: false, text: "Enter a wager amount." }); return 0; }
+    if (!reason.trim()) { setMsg({ ok: false, text: "Enter a reason." }); return 0; }
+    return a;
+  };
+
+  const add = () => {
+    const a = amt(); if (!a) return;
+    const shownBefore = seen.left;
+    run(`Added ${rs(a)} wager. Player now sees ${rs(shownBefore + a)} left.`, async () => {
+      const r = await SW.adminAddWager(phone, a, reason.trim());
+      if (r.ok) await setShownLeft(phone, shownBefore + a);
+      return r;
+    });
+  };
+  const deduct = () => {
+    const a = amt(); if (!a) return;
+    if (left <= 0) { setMsg({ ok: false, text: "This player has no wager to deduct." }); return; }
+    const cut = Math.min(a, left);
+    const newLeft = Math.round((left - cut) * 100) / 100;
+    const newShown = Math.max(0, Math.round((seen.left - cut * seen.rate) * 100) / 100);
+    run(newLeft > 0 ? `Deducted ${rs(cut)} wager. ${rs(newLeft)} left (player sees ${rs(newShown)}).` : "Wager fully removed.", async () => {
+      const c = await SW.adminClearWager(phone, `Deduct ${cut}: ${reason.trim()}`);
+      if (!c.ok || newLeft <= 0) { if (c.ok) await setShownLeft(phone, 0); return c; }
+      const r = await SW.adminAddWager(phone, newLeft, `Remaining after deduct: ${reason.trim()}`);
+      if (!r.ok) return r;
+      // make sure exactly the new amount is left, whatever the server kept as "bet so far"
+      const p = await freshPlayer(phone);
+      const gap = p ? Math.round((newLeft - Math.max(0, p.wager_required - p.wager_done)) * 100) / 100 : 0;
+      if (gap > 0.01) await SW.adminAddWager(phone, gap, `Remaining after deduct: ${reason.trim()}`);
+      await setShownLeft(phone, newShown);
+      return r;
+    });
+  };
+  const removeAll = () => {
+    if (left <= 0) { setMsg({ ok: false, text: "This player has no wager to remove." }); return; }
+    if (!reason.trim()) { setMsg({ ok: false, text: "Enter a reason." }); return; }
+    if (!confirm(`Remove the whole wager (${rs(left)}) for ${phone}?`)) return;
+    run("Wager removed. The player can withdraw.", async () => {
+      const c = await SW.adminClearWager(phone, reason.trim());
+      if (c.ok) await setShownLeft(phone, 0);
+      return c;
+    });
+  };
+
+  return (
+    <div className="p-4 bg-[#141d33] rounded-xl border border-[#263047] space-y-3">
+      <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
+        <Percent className="w-4 h-4 text-amber-400" /> Wager (betting requirement)
+      </h4>
+      {!pl ? (
+        <div className="text-[11px] text-[#8290aa]">Loading…</div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div className="p-2 rounded-lg bg-[#17223b]"><div className="text-[10px] text-[#8290aa]">Required</div><div className="text-xs font-bold font-mono text-white">{rs(R)}</div></div>
+          <div className="p-2 rounded-lg bg-[#17223b]"><div className="text-[10px] text-[#8290aa]">Bet so far</div><div className="text-xs font-bold font-mono text-blue-300">{rs(Math.min(D, R))}</div></div>
+          <div className="p-2 rounded-lg bg-[#17223b]"><div className="text-[10px] text-[#8290aa]">Remaining</div><div className={`text-xs font-bold font-mono ${left > 0 ? "text-amber-300" : "text-emerald-400"}`}>{rs(left)}</div></div>
+          <div className="p-2 rounded-lg bg-[#17223b]"><div className="text-[10px] text-[#8290aa]">Player sees left</div><div className="text-xs font-bold font-mono text-[#c9d2e3]">{rs(seen.left)}</div>{seen.rate < 0.999 && left > 0 ? <div className="text-[9px] text-[#8290aa]">bets count {Math.round(seen.rate * 100)}%</div> : null}</div>
+        </div>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label className="text-[11px] text-[#8290aa] block mb-1">Wager amount (PKR)</label>
+          <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 1000" className="w-full bg-[#1b253d] border border-[#263047] rounded-lg px-3 py-1.5 text-xs text-white" />
+        </div>
+        <div>
+          <label className="text-[11px] text-[#8290aa] block mb-1">Reason</label>
+          <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Bonus wager, Correction" className="w-full bg-[#1b253d] border border-[#263047] rounded-lg px-3 py-1.5 text-xs text-white" />
+        </div>
+      </div>
+      {msg && <div className={`text-[11px] ${msg.ok ? "text-emerald-400" : "text-rose-400"}`}>{msg.text}</div>}
+      <div className="flex gap-2">
+        <Button disabled={busy} onClick={add} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-1.5 rounded-lg">
+          <PlusCircle className="w-4 h-4 mr-1" /> Add wager
+        </Button>
+        <Button disabled={busy} onClick={deduct} className="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs py-1.5 rounded-lg">
+          <MinusCircle className="w-4 h-4 mr-1" /> Deduct wager
+        </Button>
+        <Button disabled={busy} onClick={removeAll} className="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs py-1.5 rounded-lg">
+          <Trash2 className="w-4 h-4 mr-1" /> Remove all
+        </Button>
+      </div>
+      <p className="text-[10px] text-[#8290aa]">Add puts more betting on top of what is left. Deduct lowers what is left by the amount. Remove all clears it so the player can withdraw.</p>
+    </div>
+  );
+}
+
 function UserDetailModal({
   user,
   onClose,
@@ -2443,6 +2579,9 @@ function UserDetailModal({
               </Button>
             </div>
           </div>
+
+          {/* Wager: current numbers + add / deduct / remove */}
+          <UserWagerBox phone={currentUser.phone} />
 
           {/* Agent role: copies the user into the Agents section */}
           <UserAgentRole phone={currentUser.phone} />
