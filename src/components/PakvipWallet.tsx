@@ -503,8 +503,8 @@ export function EarnMain(p: EarnMainProps) {
           </div>
         </div>
       </div>
-      {page === "rules" && <InvitationRulesPage onBack={() => setPage(null)} onRebate={() => setPage("rebate")} />}
-      {page === "rebate" && <RebateRatioPage onBack={() => setPage(null)} />}
+      {page === "rules" && <InvitationRulesPage onBack={() => setPage(null)} onRebate={() => setPage("rebate")} rate={p.live?.rate} />}
+      {page === "rebate" && <RebateRatioPage onBack={() => setPage(null)} rate={p.live?.rate} />}
       {page === "agent" && <AgentLinePage onBack={() => setPage(null)} />}
       {page === "commission" && <CommissionDetailsPage onBack={() => setPage(null)} history={p.history} money={p.money} />}
     </PvPage>
