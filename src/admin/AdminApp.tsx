@@ -1399,7 +1399,7 @@ function DashboardView({
 // -------------------------------------------------------------
 /* ===================================================================== */
 /* AGENTS: players inviting people with their link.                      */
-/* Stats close every night at 12 AM (Pakistan time); commission (0.30%   */
+/* Stats close every night at 12 AM (Pakistan time); commission (selected %   */
 /* of team bets) is added automatically, salary is added here by hand.   */
 /* ===================================================================== */
 const agentRs = (n: number) => `Rs ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -1426,7 +1426,7 @@ function AgentStatsGrid({ title, s }: { title: string; s: SW.AgentStats }) {
         </div>
       ))}
       <div className="flex justify-between text-[12px] pt-2"><span className="text-[#8290aa]">Team bets</span><span className="text-white font-semibold">{agentRs(s.team_bet)}</span></div>
-      <div className="flex justify-between text-[12px]"><span className="text-[#8290aa]">Commission (0.30%)</span><span className="text-emerald-400 font-bold">{agentRs(s.commission)}</span></div>
+      <div className="flex justify-between text-[12px]"><span className="text-[#8290aa]">Commission</span><span className="text-emerald-400 font-bold">{agentRs(s.commission)}</span></div>
     </div>
   );
 }
