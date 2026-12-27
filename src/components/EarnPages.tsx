@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { PvPage, PvNav, PvEmpty } from "./PakvipWallet";
 import { useAgentLines } from "@/lib/support-store";
-import { ER_SPRITE, ER_LV, ER_SERVER_BG, ER_SERVICE_ICON } from "./earnAssets";
+import { ER_SPRITE, ER_SERVER_BG, ER_SERVICE_ICON } from "./earnAssets";
 
 // ============================================================
 // Earn sub-pages copied from pakvip21.com:
@@ -123,7 +123,7 @@ const Use = ({ id, className }: { id: string; className?: string }) => (
 // ------------------------------------------------------------
 // Invitation rules
 // ------------------------------------------------------------
-export function InvitationRulesPage({ onBack, onRebate }: { onBack: () => void; onRebate: () => void }) {
+export function InvitationRulesPage({ onBack, onRebate, rate }: { onBack: () => void; onRebate: () => void; rate?: number | undefined }) {
   const Box = ({ no, children }: { no: string; children: ReactNode }) => (
     <div className="er-box">
       <Use id="er-rulehead" />
@@ -131,6 +131,7 @@ export function InvitationRulesPage({ onBack, onRebate }: { onBack: () => void; 
       <div className="tx">{children}</div>
     </div>
   );
+  const pct = fmtRate(rate);
   return (
     <Shell title="Rules" onBack={onBack}>
       <div className="er-rule">
@@ -140,61 +141,33 @@ export function InvitationRulesPage({ onBack, onRebate }: { onBack: () => void; 
         </div>
         <Box no="01"><p>There are 6 subordinate levels in inviting friends, if A invites B, then B is a level 1 subordinate of A. If B invites C, then C is a level 1 subordinate of B and also a level 2 subordinate of A. If C invites D, then D is a level 1 subordinate of C, at the same time a level 2 subordinate of B and also a level 3 subordinate of A.</p></Box>
         <Box no="02"><p>When inviting friends to register, you must send the invitation link provided or enter the invitation code manually so that your friends become your level 1 subordinates.</p></Box>
-        <Box no="03"><p>The invitee registers via the inviter's invitation code and completes the deposit, shortly after that the commission will be received immediately</p></Box>
-        <Box no="04"><p>The calculation of yesterday's commission starts every morning at 01:00. After the commission calculation is completed, the commission is rewarded to the wallet and can be viewed through the commission collection record.</p></Box>
-        <Box no="05">
-          <p>Commission rates vary depending on your agency level on that day<br />Number of Teams: How many downline deposits you have to date.<br />Team Deposits: The total number of deposits made by your downline in one day.<br />Team Deposit: Your downline deposits within one day.</p>
-          <div className="er-grade">
-            <div className="th"><div>Rebate level</div><div>Team Number</div><div>Team Betting</div><div>Team Deposit</div></div>
-            {AGENCY_LEVELS.map((l) => (
-              <div className="tr" key={l.lv}>
-                <div><div className="er-lv" style={{ backgroundImage: `url(${ER_LV})` }}><span>L{l.lv}</span></div></div>
-                <div>{l.teamNumber}</div>
-                <div>{l.teamBetting}</div>
-                <div>{l.teamDeposit}</div>
-              </div>
-            ))}
-          </div>
-        </Box>
-        <Box no="06">
-          <p>The commission percentage depends on the membership level. The higher the membership level, the higher the bonus percentage. Different game types also have different payout percentages.<br />The commission rate is specifically explained as follows</p>
+        <Box no="03"><p>Your commission is {pct} of the total bets made by your whole team (levels 1–6) in one day. Example: team bets Rs 100,000 → commission Rs {(100000 * (rate ?? 0) / 100).toLocaleString()}.</p></Box>
+        <Box no="04"><p>The rate is the same for every game and every level. There is no other commission and no level bonus.</p>
           <button className="lk" onClick={onRebate}>View rebate ratio &gt;&gt;</button>
         </Box>
-        <Box no="07"><p>TOP20 commission rankings will be randomly awarded with a separate bonus</p></Box>
-        <Box no="08"><p>The final interpretation of this activity belongs to Star Club</p></Box>
+        <Box no="05"><p>After 12:00 AM (Pakistan time) yesterday's commission is added to your wallet once and can be seen in Commission detail.</p></Box>
+        <Box no="06"><p>The final interpretation of this activity belongs to Star Club</p></Box>
       </div>
     </Shell>
   );
 }
 
+const fmtRate = (r?: number | undefined) => (r === undefined || !Number.isFinite(r) ? "—" : `${Number(r.toFixed(4))}%`);
+
 // ------------------------------------------------------------
 // Rebate ratio
 // ------------------------------------------------------------
-export function RebateRatioPage({ onBack }: { onBack: () => void }) {
-  const [tab, setTab] = useState(0);
-  const cur = REBATE_RATIO[tab]!;
+export function RebateRatioPage({ onBack, rate }: { onBack: () => void; rate?: number | undefined }) {
   return (
     <Shell title="Rebate ratio" onBack={onBack}>
       <div className="er-rb">
-        <div className="er-tabs">
-          {REBATE_RATIO.map((t, i) => (
-            <button key={t.key} className={i === tab ? "on" : ""} onClick={() => setTab(i)}>
-              <Use id={t.icon} />
-              <span>{t.name}</span>
-            </button>
-          ))}
-        </div>
-        {cur.levels.map((row, lv) => (
-          <div className="er-card" key={`${cur.key}-${lv}`}>
-            <div className="title">Rebate level<b>L{lv}</b></div>
-            {row.map((v, k) => (
-              <div className="li" key={k}>
-                <Use id="er-round" />
-                <div><span className="sum">{k + 1} level lower level commission rebate</span><span className="num">{v}</span></div>
-              </div>
-            ))}
+        <div className="er-card">
+          <div className="title">Team commission</div>
+          <div className="li">
+            <Use id="er-round" />
+            <div><span className="sum">All games · levels 1–6 · % of total team bets</span><span className="num">{fmtRate(rate)}</span></div>
           </div>
-        ))}
+        </div>
       </div>
     </Shell>
   );
