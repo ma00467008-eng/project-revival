@@ -260,7 +260,7 @@ export function WalletMain(p: WalletMainProps) {
               {showSalary && (
                 <div className="xw-r">
                   <i className="g">Rs</i>
-                  <div className="xw-l"><b>Salary wallet</b><span>Withdraw only · can't be used in games</span></div>
+                  <div className="xw-l"><b>Agent reward</b><span>Withdraw only · can't be used in games</span></div>
                   <div className="xw-e">
                     <div className="xw-v g">{p.money(salary)}</div>
                     {p.onSalaryWithdraw && salary > 0 && <button onClick={p.onSalaryWithdraw}>Withdraw</button>}
@@ -449,7 +449,7 @@ export function EarnMain(p: EarnMainProps) {
             {(p.showSalary || p.salaryBalance > 0) && (
               <div className="xw-r">
                 <i className="g">Rs</i>
-                <div className="xw-l"><b>Salary wallet{p.headAgent ? " · Head agent" : ""}</b><span>Withdraw only · can't be used in games</span></div>
+                <div className="xw-l"><b>Agent reward{p.headAgent ? " · Head agent" : ""}</b><span>Withdraw only · can't be used in games</span></div>
                 <div className="xw-e">
                   <div className="xw-v g">{p.money(p.salaryBalance)}</div>
                   <button onClick={p.onSalaryWithdraw}>Withdraw</button>
