@@ -38,7 +38,7 @@ const DEFAULT_PARTNER: Partner = {
     { type: 3, rechargeAmount: 5000, betAmount: 5000, rewardAmount: 288 },
   ],
 };
-const DEFAULT_COMMISSION: Commission = { rate: 0.3, autoPay: false };
+const DEFAULT_COMMISSION: Commission = { rate: 0.23, autoPay: false };
 
 function read<T>(key: string, fallback: T): T {
   try {
