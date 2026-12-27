@@ -154,6 +154,7 @@ async function loadMyWithdrawals(): Promise<WithdrawOrder[]> {
   return list.map((w) => ({
     orderNo: w.id, amount: w.amount, method: w.method as WithdrawMethodId, account: w.account, time: stampOf(w.created_at),
     status: w.status === "Pending" ? "Processing" : w.status === "Approved" ? "Completed" : "Rejected",
+    reason: w.status === "Rejected" ? String(w.reason || "").trim() : "",
   }));
 }
 // live copy of the logged-in player from the server
@@ -1376,7 +1377,25 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
 // ============================================================== //
 type WithdrawMethodId = "easypaisa" | "jazzcash" | "usdt";
 type BoundAccount = { method: WithdrawMethodId; bank: string; name: string; account: string; boundAt: string };
-type WithdrawOrder = { orderNo: string; amount: number; method: WithdrawMethodId; account: string; time: string; status: "Processing" | "Completed" | "Rejected" };
+type WithdrawOrder = { orderNo: string; amount: number; method: WithdrawMethodId; account: string; time: string; status: "Processing" | "Completed" | "Rejected"; reason?: string };
+// Small red tag with the rejection reason. Long reasons are cut with "…"; tap to read all of it.
+function RejectReason({ reason }: { reason: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <em
+      onClick={() => setOpen((v) => !v)}
+      title={reason}
+      style={{
+        marginLeft: "auto", maxWidth: open ? "62%" : "52%", fontStyle: "normal", fontSize: 10, lineHeight: "15px",
+        padding: "1px 6px", borderRadius: 4, color: "#F2554F", background: "rgba(242,85,79,0.12)",
+        border: "1px solid rgba(242,85,79,0.35)", cursor: "pointer", textAlign: "left",
+        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: open ? "normal" : "nowrap", wordBreak: "break-word",
+      }}
+    >
+      {reason}
+    </em>
+  );
+}
 
 const WITHDRAW_MIN = 500;
 const WITHDRAW_MAX = 50000;
@@ -1665,7 +1684,8 @@ function WithdrawFlow({ balance, uid, onClose, onWithdraw, onSubmitted, toast }:
                         <div className="wh-i" key={o.orderNo}>
                           <div className="wh-ih">
                             <span>Withdraw</span>
-                            <span className={o.status === "Completed" ? "g" : o.status === "Processing" ? "r" : ""}>{o.status}</span>
+                            {o.status === "Rejected" && o.reason ? <RejectReason reason={o.reason} /> : null}
+                            <span className={o.status === "Completed" ? "g" : o.status === "Processing" ? "r" : ""} style={o.status === "Rejected" && o.reason ? { marginLeft: 6, flexShrink: 0 } : undefined}>{o.status}</span>
                           </div>
                           <div className="wh-ib">
                             <div><span>Balance</span><span>Rs{money(o.amount)}</span></div>
@@ -2056,7 +2076,8 @@ function HistoryPage({ type, uid, onClose, toast, onVoucher }: { type: "deposit"
                     <div className="wh-i" key={o.orderNo}>
                       <div className="wh-ih">
                         <span>Withdraw</span>
-                        <span className={o.status === "Completed" ? "g" : o.status === "Processing" ? "r" : ""}>{o.status}</span>
+                        {o.status === "Rejected" && o.reason ? <RejectReason reason={o.reason} /> : null}
+                        <span className={o.status === "Completed" ? "g" : o.status === "Processing" ? "r" : ""} style={o.status === "Rejected" && o.reason ? { marginLeft: 6, flexShrink: 0 } : undefined}>{o.status}</span>
                       </div>
                       <div className="wh-ib">
                         <div><span>Balance</span><span>Rs{money(o.amount)}</span></div>
