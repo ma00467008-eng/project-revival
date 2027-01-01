@@ -394,6 +394,13 @@ function saveLocal(key: string, value: unknown) {
   const text = JSON.stringify(value);
   try { localStorage.setItem(key, text); return; } catch {}
   writeSnapshot(readSnapshot());
+  try { localStorage.setItem(key, text); return; } catch {}
+  // Still full: drop game result feeds cached on this device (they reload on their own).
+  // Player bets, logins and settings are never removed.
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i) || "";
+    if (/^winzo_(wingo|k3|5d|trx|moto)_(feed|blocks)_/.test(k)) localStorage.removeItem(k);
+  }
   localStorage.setItem(key, text); // still full: throws, and the screen shows "Storage is full"
 }
 // Shrink any old full-copy snapshot as soon as the admin panel loads.
