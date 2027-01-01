@@ -85,6 +85,7 @@ import {
   notifyPlayer,
 } from "@/lib/bonus-engine";
 import { parseWagerTag, shownFor, shownRequired, wagerView, type WagerTag } from "@/lib/wager-display";
+import { stableJSON } from "@/lib/game-catalog";
 
 const ADMIN_PHONE = "03457795157";
 
@@ -96,6 +97,13 @@ const PROMOS_KEY = "winzo_admin_promos";
 const POPUPS_KEY = "winzo_admin_popups";
 const GIFT_CODES_KEY = "winzo_admin_gift_codes";
 const GAMES_CONFIG_KEY = "winzo_admin_games_config";
+
+// QR pictures: at most 420px, and whichever of PNG / JPEG comes out smaller (photos of a QR are huge as PNG)
+async function qrFileToDataUrl(file: File): Promise<string> {
+  const png = await imageFileToDataUrl(file, 420, "image/png");
+  const jpg = await imageFileToDataUrl(file, 420, "image/jpeg");
+  return jpg.length < png.length ? jpg : png;
+}
 
 // Reads a picture from the gallery and shrinks it so it fits in browser storage
 function imageFileToDataUrl(file: File, maxW: number, type: "image/jpeg" | "image/png" = "image/jpeg"): Promise<string> {
@@ -251,7 +259,7 @@ interface GiftCode {
 
 const DEFAULT_GAMES: GameItem[] = [
   { id: "g1", name: "Aviator Crash", category: "Lottery", provider: "Spribe", icon: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=300&auto=format&fit=crop&q=80", winRate: 97.0, isMaintenance: false, isHidden: false },
-  { id: "g2", name: "Win Go 1Min", category: "Lottery", provider: "Star Club Original", icon: "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&auto=format&fit=crop&q=80", winRate: 98.2, isMaintenance: false, isHidden: false },
+  { id: "g2", name: "Win Go 1Min", category: "Lottery", provider: "NOVAPLAY Original", icon: "https://images.unsplash.com/photo-1518609878373-06d740f60d8b?w=300&auto=format&fit=crop&q=80", winRate: 98.2, isMaintenance: false, isHidden: false },
   { id: "g3", name: "Super Ace", category: "Slots", provider: "JILI", icon: "https://images.unsplash.com/photo-1596838132731-3301c3fd4317?w=300&auto=format&fit=crop&q=80", winRate: 96.5, isMaintenance: false, isHidden: false },
   { id: "g4", name: "Fortune Gems", category: "Slots", provider: "JILI", icon: "https://images.unsplash.com/photo-1606167668584-78701c57f13d?w=300&auto=format&fit=crop&q=80", winRate: 95.8, isMaintenance: false, isHidden: false },
   { id: "g5", name: "Mega Ace", category: "Slots", provider: "JILI", icon: "https://images.unsplash.com/photo-1511512578047-dfb367046420?w=300&auto=format&fit=crop&q=80", winRate: 96.2, isMaintenance: false, isHidden: false },
@@ -345,41 +353,102 @@ const PUBLISH_KEYS = [
   ...AGENCY_KEYS,
   VIP_CONFIG_KEY,
 ];
-const normJSON = (raw: string | null): string | null => {
+// Compare with sorted keys: the database returns keys in its own order, which used to
+// make Publish think a setting was still changed right after publishing it.
+// In the games setting, "__" system entries (maintenance copy) are saved live, so skip them.
+const canonValue = (key: string, value: unknown): string => stableJSON(value, key === GAMES_CONFIG_KEY);
+const normJSON = (raw: string | null, key = ""): string | null => {
   if (raw == null) return null;
-  try { return JSON.stringify(JSON.parse(raw)); } catch { return raw; }
+  try { return canonValue(key, JSON.parse(raw)); } catch { return raw; }
+};
+// The snapshot keeps a short fingerprint of each published setting, not a full copy.
+// Full copies doubled every banner / popup / QR picture in browser storage and filled it up.
+const FP = "#fp1:";
+function fingerprint(text: string): string {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${FP}${text.length}:${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`;
+}
+/** Fingerprint of a snapshot entry (older snapshots still hold full copies). */
+const snapFp = (entry: string | null | undefined, key: string): string | null => {
+  if (entry == null) return null;
+  if (entry.startsWith(FP)) return entry;
+  return fingerprint(normJSON(entry, key) ?? entry);
 };
 function readSnapshot(): Record<string, string> {
   try { return JSON.parse(localStorage.getItem(PUBLISHED_SNAPSHOT_KEY) || "{}") || {}; } catch { return {}; }
 }
 function writeSnapshot(next: Record<string, string>) {
-  try { localStorage.setItem(PUBLISHED_SNAPSHOT_KEY, JSON.stringify(next)); } catch {}
+  const small: Record<string, string> = {};
+  Object.keys(next).forEach((k) => { const f = snapFp(next[k], k); if (f) small[k] = f; });
+  try { localStorage.setItem(PUBLISHED_SNAPSHOT_KEY, JSON.stringify(small)); } catch {}
 }
+/** Saves to browser storage; when it is full, first shrinks the old publish snapshot and tries again. */
+function saveLocal(key: string, value: unknown) {
+  const text = JSON.stringify(value);
+  try { localStorage.setItem(key, text); return; } catch {}
+  writeSnapshot(readSnapshot());
+  localStorage.setItem(key, text); // still full: throws, and the screen shows "Storage is full"
+}
+// Shrink any old full-copy snapshot as soon as the admin panel loads.
+if (typeof window !== "undefined") { try { writeSnapshot(readSnapshot()); } catch {} }
 /** True when this setting has edits that are not published yet. */
 function isKeyChanged(key: string, snap = readSnapshot()): boolean {
-  const local = normJSON(localStorage.getItem(key));
+  const local = normJSON(localStorage.getItem(key), key);
   if (local == null) return false;
-  return local !== (snap[key] ?? null);
+  return fingerprint(local) !== snapFp(snap[key], key);
 }
-/** Settings that differ from what players currently see. */
+// Settings the admin really edited on this device (pressed Save in Banners, Popups,
+// Gift codes, Payment, Bonus, Agency or VIP). Only these can turn the Publish button on,
+// so background refreshes from the server or other tabs can never make it ask again.
+const DIRTY_KEYS_KEY = "winzo_admin_dirty_keys";
+function readDirty(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(DIRTY_KEYS_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function writeDirty(keys: string[]) {
+  try { localStorage.setItem(DIRTY_KEYS_KEY, JSON.stringify(Array.from(new Set(keys)))); } catch {}
+}
+/** Edited settings that still differ from what players currently see. */
 function changedPublishKeys(): string[] {
   const snap = readSnapshot();
-  return PUBLISH_KEYS.filter((k) => isKeyChanged(k, snap));
+  const dirty = readDirty();
+  const still = dirty.filter((k) => PUBLISH_KEYS.includes(k) && isKeyChanged(k, snap));
+  if (still.length !== dirty.length) writeDirty(still); // edited back to the published value: nothing to publish
+  return still;
 }
-const syncToCloud = (_key: string, _value: any) => {
+const syncToCloud = (key: string, _value: any) => {
+  writeDirty([...readDirty(), key]);
   window.dispatchEvent(new Event(DIRTY_EVENT));
 };
 
 async function publishAllSettings(keys: string[]): Promise<{ ok: number; failed: string[] }> {
   let ok = 0;
   const failed: string[] = [];
+  if (!(await SW.ensureAdminPin("Publish changes"))) return { ok: 0, failed: ["Not published: PIN not entered"] };
   for (const key of keys) {
     const raw = localStorage.getItem(key);
     if (raw == null) continue;
     let value: any;
-    try { value = JSON.parse(raw); } catch { continue; }
-    const { error } = await (supabase as any).rpc("update_site_setting", { p_key: key, p_value: value, p_pin: "19102010" });
-    if (error) failed.push(`${key}: ${error.message}`);
+    try { value = JSON.parse(raw); } catch { failed.push(`${key}: saved value is damaged, edit it again`); continue; }
+    if (key === GAMES_CONFIG_KEY && value && typeof value === "object" && !Array.isArray(value)) {
+      // keep the live system entries (deposit / withdraw maintenance copy) instead of overwriting them
+      try {
+        const { data } = await (supabase as any).from("site_settings").select("value").eq("key", key).maybeSingle();
+        const live = data?.value && typeof data.value === "object" && !Array.isArray(data.value) ? data.value : {};
+        const merged: Record<string, any> = {};
+        Object.keys(value).forEach((k) => { if (!k.startsWith("__")) merged[k] = value[k]; });
+        Object.keys(live).forEach((k) => { if (k.startsWith("__")) merged[k] = live[k]; });
+        value = merged;
+      } catch { /* keep local value */ }
+    }
+    const r = await SW.adminSaveSetting(key, value);
+    if (!r.ok) failed.push(`${key}: ${r.message || r.error}`);
     else ok++;
   }
   return { ok, failed };
@@ -393,13 +462,13 @@ async function publishAllSettings(keys: string[]): Promise<{ ok: number; failed:
 // The PIN is checked by the server. The last correct PIN is kept in memory only
 // (never saved, never shown) so the server can re-check it on each money action.
 let lastPin = "";
-type PinRequest = { label: string; resolve: (ok: boolean) => void };
+type PinRequest = { label: string; level: SW.PinLevel; resolve: (ok: boolean) => void };
 let openPinDialog: ((req: PinRequest) => void) | null = null;
 /** Ask the admin for the action PIN. Resolves true only when the PIN is correct. */
-function requireActionPin(label: string): Promise<boolean> {
+function requireActionPin(label: string, level: SW.PinLevel = "main"): Promise<boolean> {
   return new Promise((resolve) => {
     if (!openPinDialog) return resolve(false);
-    openPinDialog({ label, resolve });
+    openPinDialog({ label, level, resolve });
   });
 }
 /** Runs `fn` only after the correct PIN is entered. */
@@ -424,7 +493,7 @@ async function deleteAccountsForever(phones: string[]): Promise<string[]> {
   if (!phones.length) return [];
   const what = phones.length === 1 ? `account ${phones[0]}` : `${phones.length} accounts`;
   if (!window.confirm(`Permanently delete ${what}?\n\nBalance, bets, deposits, withdrawals and all statistics will be erased from the database. This cannot be undone.`)) return [];
-  if (!(await requireActionPin(`Delete ${what} permanently`))) return [];
+  if (!(await requireActionPin(`Delete ${what} permanently`, "section"))) return [];
   const r = await SW.rpc("admin_delete_players", { p_token: SW.getAdminToken(), p_pin: lastPin, p_phones: phones });
   if (!r.ok) {
     alert(DELETE_ERRORS[r.error as string] || r.message || "Could not delete");
@@ -451,7 +520,8 @@ function ActionPinHost() {
 
   useEffect(() => {
     openPinDialog = (r) => { setReq(r); setPin(""); setError(""); };
-    return () => { openPinDialog = null; };
+    SW.setAdminPinPrompt(requireActionPin);
+    return () => { openPinDialog = null; SW.setAdminPinPrompt(null); };
   }, []);
 
   if (!req) return null;
@@ -464,7 +534,7 @@ function ActionPinHost() {
     }
     if (!pin) return setError("Enter the PIN.");
     setBusy(true);
-    const r = await SW.adminCheckPin(pin);
+    const r = req.level === "section" ? await SW.adminCheckSectionPin(pin) : await SW.adminCheckPin(pin);
     setBusy(false);
     if (r.ok) { lastPin = pin; setTries(0); close(true); return; }
     if (r.error === "PIN_LOCKED" || r.error === "PIN_NOT_SET" || r.error === "NOT_ADMIN" || r.error === "SESSION_EXPIRED" || r.error === "NETWORK" || r.error === "SERVER_NOT_READY") {
@@ -483,10 +553,10 @@ function ActionPinHost() {
     <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-[#11182a] border border-[#263047] rounded-2xl max-w-sm w-full p-5 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-white text-base flex items-center gap-2"><Lock className="w-5 h-5 text-[#21d9cc]" /> Security PIN required</h3>
+          <h3 className="font-bold text-white text-base flex items-center gap-2"><Lock className="w-5 h-5 text-[#21d9cc]" /> {req.level === "section" ? "Section PIN required" : "Security PIN required"}</h3>
           <button onClick={() => close(false)} className="text-[#8290aa] hover:text-white"><X className="w-5 h-5" /></button>
         </div>
-        <p className="mt-1.5 text-xs text-[#8290aa]">Enter your admin PIN to confirm: <span className="text-white font-semibold">{req.label}</span></p>
+        <p className="mt-1.5 text-xs text-[#8290aa]">{req.level === "section" ? "Enter the Users / Agents / Deposits PIN to confirm" : "Enter your admin PIN to confirm"}: <span className="text-white font-semibold">{req.label}</span></p>
         <input
           autoFocus
           type="password"
@@ -558,10 +628,12 @@ export default function AdminApp() {
       const failedKeys = failed.map((f) => f.split(":")[0]);
       keys.forEach((k) => {
         if (failedKeys.includes(k)) return;
-        const v = normJSON(localStorage.getItem(k));
+        const v = normJSON(localStorage.getItem(k), k);
         if (v != null) snap[k] = v;
       });
       writeSnapshot(snap);
+      // published settings are no longer waiting
+      writeDirty(readDirty().filter((k) => failedKeys.includes(k) || !keys.includes(k)));
       setChangedCount(changedPublishKeys().length);
       if (failed.length) {
         setPublishState("error");
@@ -695,10 +767,11 @@ export default function AdminApp() {
             const prevSnap = readSnapshot();
             const nextSnap = { ...prevSnap };
             // a setting with unpublished edits on this device keeps those edits
-            const keepLocal = (key: string) => key in prevSnap && isKeyChanged(key, prevSnap);
+            const dirtyNow = readDirty();
+            const keepLocal = (key: string) => dirtyNow.includes(key) && isKeyChanged(key, prevSnap);
             data = data.filter((row: any) => {
               if (!PUBLISH_KEYS.includes(row.key)) return true;
-              const live = JSON.stringify(row.value);
+              const live = canonValue(row.key, row.value);
               nextSnap[row.key] = live;
               return !keepLocal(row.key);
             });
@@ -787,32 +860,32 @@ export default function AdminApp() {
   };
 
   const savePaymentMethods = (updated: PaymentMethodConfig[]) => {
+    saveLocal(PAYMENT_METHODS_KEY, updated); // throws when storage is full, so nothing changes on screen
     setPaymentMethods(updated);
-    localStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(updated));
     syncToCloud(PAYMENT_METHODS_KEY, updated);
   };
 
   const saveHomeBanners = (updated: RectangularBanner[]) => {
     setHomeBanners(updated);
-    localStorage.setItem(`${PROMOS_KEY}_home`, JSON.stringify(updated));
+    saveLocal(`${PROMOS_KEY}_home`, updated);
     syncToCloud(`${PROMOS_KEY}_home`, updated);
   };
 
   const savePromoBanners = (updated: RectangularBanner[]) => {
     setPromoBanners(updated);
-    localStorage.setItem(`${PROMOS_KEY}_promo`, JSON.stringify(updated));
+    saveLocal(`${PROMOS_KEY}_promo`, updated);
     syncToCloud(`${PROMOS_KEY}_promo`, updated);
   };
 
   const savePortraitPopups = (updated: PortraitPopup[]) => {
     setPortraitPopups(updated);
-    localStorage.setItem(POPUPS_KEY, JSON.stringify(updated));
+    saveLocal(POPUPS_KEY, updated);
     syncToCloud(POPUPS_KEY, updated);
   };
 
   const saveGiftCodes = (updated: GiftCode[]) => {
     setGiftCodes(updated);
-    localStorage.setItem(GIFT_CODES_KEY, JSON.stringify(updated));
+    saveLocal(GIFT_CODES_KEY, updated);
     syncToCloud(GIFT_CODES_KEY, updated);
   };
 
@@ -834,7 +907,7 @@ export default function AdminApp() {
         <div className="admin-brand">
           <div className="brand-icon">WP</div>
           <div>
-            <h2>STAR CLUB</h2>
+            <h2>NOVAPLAY</h2>
             <span>OPERATOR CONSOLE</span>
           </div>
         </div>
@@ -1876,7 +1949,9 @@ function AgentManageModal({ agent, day, onClose, onChanged, rankOf }: { agent: A
     }[action];
     if (!window.confirm(`${label} for UID ${agent.uid}?`)) return;
     setBusy(true);
-    const r: any = await SW.rpc("admin_agent_wallet", { p_token: SW.getAdminToken(), p_phone: agent.phone, p_action: action, p_amount: amt, p_note: advNote.trim() });
+    // Adding advance doesn't ask for the PIN. Release, remove and deduct still do.
+    const call = action === "advance_add" ? SW.rpcNoPin : SW.rpc;
+    const r: any = await call("admin_agent_wallet", { p_token: SW.getAdminToken(), p_phone: agent.phone, p_action: action, p_amount: amt, p_note: advNote.trim() });
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: agentErr(r) });
     setMsg({ ok: true, text: `Done. Advance ${agentRs(Number(r.advance_balance) || 0)} · Agent reward ${agentRs(Number(r.salary_balance) || 0)}` });
@@ -3107,6 +3182,47 @@ function WagerModal({ title, subtitle, confirmLabel, defaultReason, base, defaul
   );
 }
 
+// Bonus editor inputs live outside BonusWagerView: defined inside it, React
+// rebuilt them on every refresh of the player list, which wiped what the admin
+// was typing and made the bonus fields impossible to edit.
+function BonusField({ label, value, onChange, suffix }: { label: string; value: number; onChange: (n: number) => void; suffix?: string }) {
+  const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => { if (!focused) setText(String(value)); }, [value, focused]);
+  const commit = (raw: string) => onChange(Math.max(0, Number(raw.replace(/[^\d.]/g, "")) || 0));
+  return (
+    <label className="block">
+      {label && <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">{label}</span>}
+      <div className="flex items-center gap-1.5">
+        <Input
+          value={text}
+          onFocus={() => setFocused(true)}
+          onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ""); setText(v); commit(v); }}
+          onBlur={() => { setFocused(false); commit(text); }}
+          inputMode="decimal"
+          className="bg-[#17223b] border-[#263047] text-white h-9"
+        />
+        {suffix && <span className="text-xs text-[#8290aa] w-6">{suffix}</span>}
+      </div>
+    </label>
+  );
+}
+
+function BonusCard({ title, desc, enabled, onToggle, children }: { title: string; desc: string; enabled?: boolean; onToggle?: (v: boolean) => void; children: React.ReactNode }) {
+  return (
+    <div className="p-4 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="text-sm font-bold text-white">{title}</div>
+          <div className="text-[11px] text-[#8290aa]">{desc}</div>
+        </div>
+        {onToggle && <Switch checked={!!enabled} onCheckedChange={onToggle} />}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 // -------------------------------------------------------------
 // BONUSES & WAGER VIEW
 // -------------------------------------------------------------
@@ -3143,7 +3259,6 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
   const [historyUser, setHistoryUser] = useState<string | null>(null);
 
   const set = <K extends keyof BonusConfig>(k: K, v: BonusConfig[K]) => setCfg((c) => ({ ...c, [k]: v }));
-  const num = (v: string) => Math.max(0, Number(v.replace(/[^\d.]/g, "")) || 0);
     const save = () => { 
     saveBonusConfig(cfg); 
     setCfg(getBonusConfig()); 
@@ -3159,29 +3274,6 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
       return { u, w, left: Math.max(0, w.required - w.done), seen: wagerView(w.required, w.done, u.wagerTag ?? null), risks: getRiskIncidents(u.phone), deposits: completedDepositCount(u.phone) };
     });
   void tick;
-
-  const Field = ({ label, value, onChange, suffix }: { label: string; value: number; onChange: (n: number) => void; suffix?: string }) => (
-    <label className="block">
-      <span className="block text-[11px] font-semibold text-[#8290aa] mb-1">{label}</span>
-      <div className="flex items-center gap-1.5">
-        <Input defaultValue={String(value)} key={`${label}-${value}`} onBlur={(e) => onChange(num(e.target.value))} inputMode="decimal" className="bg-[#17223b] border-[#263047] text-white h-9" />
-        {suffix && <span className="text-xs text-[#8290aa] w-6">{suffix}</span>}
-      </div>
-    </label>
-  );
-
-  const Card = ({ title, desc, enabled, onToggle, children }: { title: string; desc: string; enabled?: boolean; onToggle?: (v: boolean) => void; children: React.ReactNode }) => (
-    <div className="p-4 bg-[#17223b] rounded-xl border border-[#263047] space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="text-sm font-bold text-white">{title}</div>
-          <div className="text-[11px] text-[#8290aa]">{desc}</div>
-        </div>
-        {onToggle && <Switch checked={!!enabled} onCheckedChange={onToggle} />}
-      </div>
-      {children}
-    </div>
-  );
 
   return (
     <div className="space-y-4">
@@ -3199,25 +3291,25 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
         </div>
 
         <div className="grid md:grid-cols-2 gap-3">
-          <Card title="Deposit bonus" desc="Paid on every deposit, on the deposited amount only (not on bonuses)." enabled={cfg.depositBonusEnabled} onToggle={(v) => set("depositBonusEnabled", v)}>
-            <Field label="Bonus percent" value={cfg.depositBonusPct} onChange={(n) => set("depositBonusPct", n)} suffix="%" />
+          <BonusCard title="Deposit bonus" desc="Paid on every deposit, on the deposited amount only (not on bonuses)." enabled={cfg.depositBonusEnabled} onToggle={(v) => set("depositBonusEnabled", v)}>
+            <BonusField label="Bonus percent" value={cfg.depositBonusPct} onChange={(n) => set("depositBonusPct", n)} suffix="%" />
             <p className="text-[11px] text-[#8290aa]">Example: Rs 500 deposit → +Rs {(500 * cfg.depositBonusPct / 100).toLocaleString()}</p>
-          </Card>
+          </BonusCard>
 
-          <Card title="Daily loss bonus" desc="After 12:00 AM, players who have deposited get this % of the previous day's net loss (bets − wins)." enabled={cfg.lossBonusEnabled} onToggle={(v) => set("lossBonusEnabled", v)}>
+          <BonusCard title="Daily loss bonus" desc="After 12:00 AM, players who have deposited get this % of the previous day's net loss (bets − wins)." enabled={cfg.lossBonusEnabled} onToggle={(v) => set("lossBonusEnabled", v)}>
             <div className="grid grid-cols-2 gap-2">
-              <Field label="Loss bonus percent" value={cfg.lossBonusPct} onChange={(n) => set("lossBonusPct", n)} suffix="%" />
-              <Field label="Wager on loss bonus" value={cfg.lossBonusWagerX} onChange={(n) => set("lossBonusWagerX", n)} suffix="x" />
+              <BonusField label="Loss bonus percent" value={cfg.lossBonusPct} onChange={(n) => set("lossBonusPct", n)} suffix="%" />
+              <BonusField label="Wager on loss bonus" value={cfg.lossBonusWagerX} onChange={(n) => set("lossBonusWagerX", n)} suffix="x" />
             </div>
-          </Card>
+          </BonusCard>
         </div>
 
-        <Card title="First deposit bonus" desc="Extra reward on the player's first approved deposit. The highest tier at or below the deposit amount is used." enabled={cfg.firstDepositEnabled} onToggle={(v) => set("firstDepositEnabled", v)}>
+        <BonusCard title="First deposit bonus" desc="Extra reward on the player's first approved deposit. The highest tier at or below the deposit amount is used." enabled={cfg.firstDepositEnabled} onToggle={(v) => set("firstDepositEnabled", v)}>
           <div className="space-y-2">
             {cfg.firstDepositTiers.map((t, i) => (
               <div key={i} className="flex items-end gap-2">
-                <div className="flex-1"><Field label={i === 0 ? "Deposit from (Rs)" : ""} value={t.amount} onChange={(n) => set("firstDepositTiers", cfg.firstDepositTiers.map((x, j) => (j === i ? { ...x, amount: n } : x)))} /></div>
-                <div className="flex-1"><Field label={i === 0 ? "Bonus (Rs)" : ""} value={t.bonus} onChange={(n) => set("firstDepositTiers", cfg.firstDepositTiers.map((x, j) => (j === i ? { ...x, bonus: n } : x)))} /></div>
+                <div className="flex-1"><BonusField label={i === 0 ? "Deposit from (Rs)" : ""} value={t.amount} onChange={(n) => set("firstDepositTiers", cfg.firstDepositTiers.map((x, j) => (j === i ? { ...x, amount: n } : x)))} /></div>
+                <div className="flex-1"><BonusField label={i === 0 ? "Bonus (Rs)" : ""} value={t.bonus} onChange={(n) => set("firstDepositTiers", cfg.firstDepositTiers.map((x, j) => (j === i ? { ...x, bonus: n } : x)))} /></div>
                 <button onClick={() => set("firstDepositTiers", cfg.firstDepositTiers.filter((_, j) => j !== i))} className="h-9 w-9 flex items-center justify-center rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30" aria-label="Remove tier"><Trash2 className="w-4 h-4" /></button>
               </div>
             ))}
@@ -3226,7 +3318,7 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
           <p className="text-[11px] text-[#8290aa]">
             Example first deposit Rs 500: {cfg.depositBonusPct}% = Rs {(500 * cfg.depositBonusPct / 100).toLocaleString()} + first bonus Rs {([...cfg.firstDepositTiers].sort((a, b) => a.amount - b.amount).filter((t) => 500 >= t.amount).pop()?.bonus ?? 0).toLocaleString()} → total credited Rs {(500 + 500 * cfg.depositBonusPct / 100 + ([...cfg.firstDepositTiers].sort((a, b) => a.amount - b.amount).filter((t) => 500 >= t.amount).pop()?.bonus ?? 0)).toLocaleString()}
           </p>
-        </Card>
+        </BonusCard>
       </div>
 
       <div className="admin-panel p-5 space-y-4">
@@ -3235,10 +3327,10 @@ function BonusWagerView({ users }: { users: UserAccount[] }) {
           <p className="text-xs text-[#8290aa]">Players must bet this many times (deposit + bonuses) before they can withdraw. Saved with the button above.</p>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Field label="1st deposit wager" value={cfg.wagerFirstX} onChange={(n) => set("wagerFirstX", n)} suffix="x" />
-          <Field label="2nd deposit wager" value={cfg.wagerSecondX} onChange={(n) => set("wagerSecondX", n)} suffix="x" />
-          <Field label="3rd & later deposits" value={cfg.wagerNextX} onChange={(n) => set("wagerNextX", n)} suffix="x" />
-          <Field label="Cross/double bets before warning" value={cfg.riskFlagThreshold} onChange={(n) => set("riskFlagThreshold", Math.max(1, Math.round(n)))} />
+          <BonusField label="1st deposit wager" value={cfg.wagerFirstX} onChange={(n) => set("wagerFirstX", n)} suffix="x" />
+          <BonusField label="2nd deposit wager" value={cfg.wagerSecondX} onChange={(n) => set("wagerSecondX", n)} suffix="x" />
+          <BonusField label="3rd & later deposits" value={cfg.wagerNextX} onChange={(n) => set("wagerNextX", n)} suffix="x" />
+          <BonusField label="Cross/double bets before warning" value={cfg.riskFlagThreshold} onChange={(n) => set("riskFlagThreshold", Math.max(1, Math.round(n)))} />
         </div>
         <p className="text-[11px] text-[#8290aa]">Cross bet = betting opposite sides in the same round (e.g. Red and Green). Double bet = betting the same option twice in the same round. After {cfg.riskFlagThreshold} incidents, that player's withdrawals show a CROSS BET WARNING.</p>
       </div>
@@ -3542,7 +3634,7 @@ function PaymentMethodsView({
                           e.target.value = "";
                           if (!f) return;
                           try {
-                            const url = await imageFileToDataUrl(f, 600, "image/png");
+                            const url = await qrFileToDataUrl(f);
                             setEditingMethod((cur) => (cur ? { ...cur, qrCodeUrl: url } : cur));
                           } catch {
                             alert("Could not read this image. Please choose another picture.");
