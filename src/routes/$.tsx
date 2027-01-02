@@ -605,7 +605,7 @@ function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; t
   );
 }
 
-function QrUnavailable({ small = false }: { small?: boolean }) {
+function QrUnavailable({ small = false }: { small?: boolean | undefined }) {
   return (
     <div className={`flex h-full w-full items-center justify-center p-2 text-center text-[#667085] ${small ? "text-[8px]" : "text-[12px]"}`}>
       Real payment QR unavailable
@@ -823,35 +823,59 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
 
   // Save the order's QR as a PNG (goes to Downloads / Gallery on phones)
   const saveQr = async () => {
-    if (!m.qrImage || qrImageFailed) return toast("The real payment QR is unavailable. Please retry loading it.");
-    const download = (href: string) => {
+    if (!paymentMethodsLoaded) return toast("The payment QR is still loading. Please wait a moment.");
+    if (!m.qrImage || qrImageFailed) {
+      setPaymentMethodRetry((n) => n + 1);
+      return toast("The real payment QR is unavailable. Reloading it, please try again.");
+    }
+    const src = m.qrImage;
+    const download = (href: string, fileName: string) => {
       const a = document.createElement("a");
-      a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      a.href = href; a.download = fileName; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    // Turn the stored QR (data URL or normal link) into an image file
+    const toBlob = async (): Promise<Blob> => {
+      const dataMatch = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(src);
+      if (dataMatch) {
+        const type = dataMatch[1] || "image/png";
+        const body = dataMatch[3] ?? "";
+        if (dataMatch[2]) {
+          const bin = atob(body.replace(/\s/g, ""));
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return new Blob([bytes], { type });
+        }
+        return new Blob([decodeURIComponent(body)], { type });
+      }
+      const response = await fetch(src, { mode: "cors", cache: "no-store" });
+      if (!response.ok) throw new Error("QR download failed");
+      return response.blob();
     };
     try {
-      const response = await fetch(m.qrImage);
-      if (!response.ok) throw new Error("QR download failed");
-      const blob = await response.blob();
+      const blob = await toBlob();
       if (!blob.type.startsWith("image/") || blob.size === 0) throw new Error("Invalid QR image");
-      const extension = blob.type.includes("jpeg") ? "jpg" : blob.type.split("/")[1] || "png";
-      const name = `${b.name}-QR-${orderNo || "order"}.${extension}`;
-      const file = new File([blob], name, { type: blob.type });
+      const extension = blob.type.includes("jpeg") || blob.type.includes("jpg") ? "jpg" : (blob.type.split("/")[1] || "png").replace("svg+xml", "svg");
+      const fileName = `${b.name}-QR-${orderNo || "order"}.${extension}`;
+      const file = new File([blob], fileName, { type: blob.type });
       const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
-      if (nav.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && nav.canShare?.({ files: [file] })) {
         try {
-          await navigator.share({ files: [file], title: name });
-          toast("Choose Save to Photos or Gallery in the share menu.");
+          await navigator.share({ files: [file], title: fileName });
+          toast("Choose Save Image / Save to Photos to keep it in your gallery.");
           return;
         } catch (error) {
           if (error instanceof DOMException && error.name === "AbortError") return;
         }
       }
       const url = URL.createObjectURL(blob);
-      download(url);
+      download(url, fileName);
       setTimeout(() => URL.revokeObjectURL(url), 4000);
-      toast("The original QR image was downloaded.");
+      toast("QR code saved. Check your Downloads or Gallery.");
     } catch {
-      toast("Could not download the original QR. Please try again.");
+      // Last resort: open the real QR so the user can long-press and save it
+      const w = window.open(src, "_blank", "noopener");
+      toast(w ? "Long-press the QR and choose Save image." : "Could not save the QR. Please take a screenshot instead.");
     }
   };
 
@@ -1219,7 +1243,7 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
                   {/* QR card */}
                   <div className="mt-3 rounded-[16px] border border-[#E4E8EE] p-3 flex gap-3">
                     <div className="w-[118px] h-[118px] flex-shrink-0 rounded-[12px] border border-[#E4E8EE] bg-white p-2">
-                      {m.qrImage ? <img src={m.qrImage} alt="Payment QR" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} tag />}
+                      {qrAvailable ? <img src={m.qrImage} alt="Payment QR" className="w-full h-full object-contain" onError={() => setQrImageFailed(true)} /> : <QrUnavailable />}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-[17px] font-black text-[#14202E]">Scan &amp; Pay</div>
@@ -1238,7 +1262,7 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     {["Tap Scan", "Gallery icon", "Copy TID"].map((t, i) => (
                       <button key={t} onClick={() => setGuide((i + 1) as 1 | 2 | 3)} className="rounded-[12px] border border-[#E4E8EE] p-1.5 bg-white">
-                        <div className="h-[70px] rounded-[8px] overflow-hidden bg-[#F5F6F8] flex items-center justify-center"><GuideArt step={(i + 1) as 1 | 2 | 3} small qr={m.qrImage ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />} /></div>
+                        <div className="h-[70px] rounded-[8px] overflow-hidden bg-[#F5F6F8] flex items-center justify-center"><GuideArt step={(i + 1) as 1 | 2 | 3} small qr={qrAvailable ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" onError={() => setQrImageFailed(true)} /> : <QrUnavailable small />} /></div>
                         <div className="mt-1.5 flex items-center justify-center gap-1 text-[11.5px] font-semibold text-[#344054]">
                           <span className="w-4 h-4 rounded-full bg-[#EEF1F4] text-[10px] flex items-center justify-center">{i + 1}</span>{t}
                         </div>
@@ -1268,7 +1292,7 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
                     <MethodLogo id={method} size={26} /><span className="text-[17px] font-black text-[#14202E]">{b.name}</span>
                   </div>
                   <div className="mt-3 h-[200px] rounded-[14px] border border-[#E4E8EE] bg-white overflow-hidden flex items-center justify-center">
-                    <GuideArt step={guide as 1 | 2 | 3} qr={m.qrImage ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" /> : <FakeQr seed={orderNo} />} />
+                    <GuideArt step={guide as 1 | 2 | 3} qr={qrAvailable ? <img src={m.qrImage} alt="" className="w-full h-full object-contain" onError={() => setQrImageFailed(true)} /> : <QrUnavailable />} />
                   </div>
                   <div className="mt-2 text-center text-[11.5px] text-[#98A2B3]">
                     {guide === 1 ? "This order's QR · one payment only" : guide === 2 ? "Example screens only · scan this order's saved QR." : "Example receipt only · use your own payment's ID."}
