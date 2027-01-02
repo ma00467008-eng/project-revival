@@ -480,6 +480,8 @@ export type Database = {
       }
       players: {
         Row: {
+          advance_balance: number
+          agent_marked: boolean
           agent_rank: string
           balance: number
           created_at: string
@@ -487,6 +489,7 @@ export type Database = {
           deposit_restricted: boolean
           id: string
           invite: string
+          invite_code: string | null
           is_admin: boolean
           last_login: string | null
           notes: string
@@ -505,6 +508,8 @@ export type Database = {
         }
         ComputedFields: "_player_json"
         Insert: {
+          advance_balance?: number
+          agent_marked?: boolean
           agent_rank?: string
           balance?: number
           created_at?: string
@@ -512,6 +517,7 @@ export type Database = {
           deposit_restricted?: boolean
           id?: string
           invite?: string
+          invite_code?: string | null
           is_admin?: boolean
           last_login?: string | null
           notes?: string
@@ -528,6 +534,8 @@ export type Database = {
           withdraw_restricted?: boolean
         }
         Update: {
+          advance_balance?: number
+          agent_marked?: boolean
           agent_rank?: string
           balance?: number
           created_at?: string
@@ -535,6 +543,7 @@ export type Database = {
           deposit_restricted?: boolean
           id?: string
           invite?: string
+          invite_code?: string | null
           is_admin?: boolean
           last_login?: string | null
           notes?: string
@@ -609,6 +618,192 @@ export type Database = {
           value?: NonNullable<Json>
         }
         Relationships: []
+      }
+      support_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: number
+          image: string
+          sender: string
+          ticket_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: number
+          image?: string
+          sender: string
+          ticket_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: number
+          image?: string
+          sender?: string
+          ticket_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_tickets: {
+        Row: {
+          admin_reply: string
+          amount: number
+          category: string
+          created_at: string
+          id: string
+          kind: string
+          note: string
+          order_no: string
+          player_id: string
+          screenshot_url: string
+          statement_url: string
+          status: string
+          trx_id: string
+          unread_admin: number
+          unread_user: number
+          updated_at: string
+          video_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_reply?: string
+          amount?: number
+          category?: string
+          created_at?: string
+          id: string
+          kind: string
+          note?: string
+          order_no?: string
+          player_id: string
+          screenshot_url?: string
+          statement_url?: string
+          status?: string
+          trx_id?: string
+          unread_admin?: number
+          unread_user?: number
+          updated_at?: string
+          video_url?: string
+        }
+        Update: {
+          admin_reply?: string
+          amount?: number
+          category?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string
+          order_no?: string
+          player_id?: string
+          screenshot_url?: string
+          statement_url?: string
+          status?: string
+          trx_id?: string
+          unread_admin?: number
+          unread_user?: number
+          updated_at?: string
+          video_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vip_log: {
+        Row: {
+          amount: number
+          bet_base: number
+          created_at: string
+          exp_delta: number
+          id: number
+          level: number
+          period: string
+          player_id: string
+          title: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number
+          bet_base?: number
+          created_at?: string
+          exp_delta?: number
+          id?: number
+          level?: number
+          period?: string
+          player_id: string
+          title?: string
+          type: string
+        }
+        Update: {
+          amount?: number
+          bet_base?: number
+          created_at?: string
+          exp_delta?: number
+          id?: number
+          level?: number
+          period?: string
+          player_id?: string
+          title?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vip_log_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vip_state: {
+        Row: {
+          last_upgrade_on: string | null
+          level: number
+          level_changed_at: string
+          maint_month: string
+          player_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_upgrade_on?: string | null
+          level?: number
+          level_changed_at?: string
+          maint_month?: string
+          player_id: string
+        }
+        Update: {
+          last_upgrade_on?: string | null
+          level?: number
+          level_changed_at?: string
+          maint_month?: string
+          player_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vip_state_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       wager_log: {
         Row: {
@@ -723,6 +918,8 @@ export type Database = {
       _admin: {
         Args: { p_token: string }
         Returns: {
+          advance_balance: number
+          agent_marked: boolean
           agent_rank: string
           balance: number
           created_at: string
@@ -730,6 +927,7 @@ export type Database = {
           deposit_restricted: boolean
           id: string
           invite: string
+          invite_code: string | null
           is_admin: boolean
           last_login: string | null
           notes: string
@@ -787,6 +985,8 @@ export type Database = {
         }
         Returns: number
       }
+      _gen_invite11: { Args: Record<PropertyKey, never>; Returns: string }
+      _gen_uid6: { Args: Record<PropertyKey, never>; Returns: string }
       _new_session: { Args: { p_player: string }; Returns: string }
       _partner_cfg: { Args: Record<PropertyKey, never>; Returns: Json }
       _pin_error: { Args: { p_admin: string; p_pin: string }; Returns: string }
@@ -804,6 +1004,8 @@ export type Database = {
       _session: {
         Args: { p_token: string }
         Returns: {
+          advance_balance: number
+          agent_marked: boolean
           agent_rank: string
           balance: number
           created_at: string
@@ -811,6 +1013,7 @@ export type Database = {
           deposit_restricted: boolean
           id: string
           invite: string
+          invite_code: string | null
           is_admin: boolean
           last_login: string | null
           notes: string
@@ -829,6 +1032,69 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "players"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _support_file_ok: { Args: { p_url: string }; Returns: boolean }
+      _support_id: { Args: Record<PropertyKey, never>; Returns: string }
+      _support_player: {
+        Args: { p_token: string }
+        Returns: {
+          advance_balance: number
+          agent_marked: boolean
+          agent_rank: string
+          balance: number
+          created_at: string
+          deposit_count: number
+          deposit_restricted: boolean
+          id: string
+          invite: string
+          invite_code: string | null
+          is_admin: boolean
+          last_login: string | null
+          notes: string
+          pass_hash: string
+          phone: string
+          salary_balance: number
+          suspended: boolean
+          total_deposit: number
+          total_withdraw: number
+          uid: string
+          vip: number
+          wager_done: number
+          wager_required: number
+          withdraw_restricted: boolean
+        }
+        SetofOptions: {
+          from: "*"
+          to: "players"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _vip_bet_exp: {
+        Args: { p_from: string; p_player: string; p_to: string }
+        Returns: number
+      }
+      _vip_cfg: { Args: Record<PropertyKey, never>; Returns: Json }
+      _vip_exp_of: { Args: { p_player: string }; Returns: number }
+      _vip_lvl: { Args: { p_level: number }; Returns: Json }
+      _vip_max: { Args: Record<PropertyKey, never>; Returns: number }
+      _vip_rate: { Args: Record<PropertyKey, never>; Returns: number }
+      _vip_rebate_base: { Args: { p_player: string }; Returns: number }
+      _vip_sync: {
+        Args: { p_player: string }
+        Returns: {
+          last_upgrade_on: string | null
+          level: number
+          level_changed_at: string
+          maint_month: string
+          player_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "vip_state"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -852,6 +1118,18 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_agent_add_salary: {
+        Args: {
+          p_amount: number
+          p_base: number
+          p_day: string
+          p_note?: string
+          p_phone: string
+          p_rate: number
+          p_token: string
+        }
+        Returns: Json
+      }
       admin_agent_detail: {
         Args: { p_phone: string; p_token: string }
         Returns: Json
@@ -867,8 +1145,26 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_agent_salary_base: {
+        Args: { p_from: string; p_phone: string; p_to: string; p_token: string }
+        Returns: Json
+      }
       admin_agent_set_rank: {
         Args: { p_phone: string; p_rank: string; p_token: string }
+        Returns: Json
+      }
+      admin_agent_wallet: {
+        Args: {
+          p_action: string
+          p_amount: number
+          p_note?: string
+          p_phone: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      admin_agent_wallet_log: {
+        Args: { p_phone: string; p_token: string }
         Returns: Json
       }
       admin_agents: { Args: { p_token: string }; Returns: Json }
@@ -924,12 +1220,53 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_delete_players: {
+        Args: { p_phones: string[]; p_pin: string; p_token: string }
+        Returns: Json
+      }
       admin_deposit_proof: {
         Args: { p_id: string; p_token: string }
         Returns: Json
       }
       admin_deposits: { Args: { p_token: string }; Returns: Json }
+      admin_get_stats_adjust: { Args: { p_token: string }; Returns: Json }
       admin_players: { Args: { p_token: string }; Returns: Json }
+      admin_set_agent_lines: {
+        Args: { p_lines: Json; p_token: string }
+        Returns: Json
+      }
+      admin_set_stats_adjust: {
+        Args: { p_pin: string; p_token: string; p_value: Json }
+        Returns: Json
+      }
+      admin_support_delete: {
+        Args: { p_id: string; p_token: string }
+        Returns: Json
+      }
+      admin_support_list: { Args: { p_token: string }; Returns: Json }
+      admin_support_messages: {
+        Args: { p_id: string; p_token: string }
+        Returns: Json
+      }
+      admin_support_send: {
+        Args: {
+          p_id: string
+          p_image?: string
+          p_text: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      admin_support_update: {
+        Args: {
+          p_category?: string
+          p_id: string
+          p_reply?: string
+          p_status: string
+          p_token: string
+        }
+        Returns: Json
+      }
       admin_update_player: {
         Args: {
           p_deposit_restricted: boolean
@@ -964,6 +1301,12 @@ export type Database = {
         }
         Returns: Json
       }
+      hack_access_check: {
+        Args: { p_min?: number; p_uid: string }
+        Returns: Json
+      }
+      invite_code_for_uid: { Args: { p_uid: string }; Returns: string }
+      invite_to_uid: { Args: { p_code: string }; Returns: string }
       player_accounts: { Args: { p_token: string }; Returns: Json }
       player_bet: {
         Args: {
@@ -989,6 +1332,17 @@ export type Database = {
         Args: { p_new: string; p_old: string; p_token: string }
         Returns: Json
       }
+      player_chat_get: { Args: { p_token: string }; Returns: Json }
+      player_chat_send: {
+        Args: {
+          p_category?: string
+          p_image?: string
+          p_text: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      player_chat_unread: { Args: { p_token: string }; Returns: Json }
       player_claim_loss_bonus: { Args: { p_token: string }; Returns: Json }
       player_create_deposit: {
         Args: {
@@ -1012,6 +1366,7 @@ export type Database = {
         Returns: Json
       }
       player_deposits: { Args: { p_token: string }; Returns: Json }
+      player_extra_balances: { Args: { p_token: string }; Returns: Json }
       player_ledger: { Args: { p_token: string }; Returns: Json }
       player_login: {
         Args: { p_password: string; p_phone: string }
@@ -1035,7 +1390,27 @@ export type Database = {
         Args: { p_bet_id: string; p_token: string; p_win: number }
         Returns: Json
       }
+      player_support_list: { Args: { p_token: string }; Returns: Json }
+      player_support_submit: {
+        Args: {
+          p_category: string
+          p_note?: string
+          p_order_no: string
+          p_screenshot: string
+          p_statement: string
+          p_token: string
+          p_trx: string
+          p_video: string
+        }
+        Returns: Json
+      }
+      player_vip: { Args: { p_token: string }; Returns: Json }
+      player_vip_claim: {
+        Args: { p_kind: string; p_level?: number; p_token: string }
+        Returns: Json
+      }
       player_withdrawals: { Args: { p_token: string }; Returns: Json }
+      public_agent_lines: { Args: Record<PropertyKey, never>; Returns: Json }
       update_site_setting: {
         Args: { p_key: string; p_pin: string; p_value: Json }
         Returns: undefined
