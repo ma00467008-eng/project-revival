@@ -111,8 +111,7 @@ const DEFAULT_HOME_SLIDES = [
   "https://ossimg.pakvipacting.com/Pakvip/banner/Banner_20260823172133g2ho.png",
 ];
 // Receiving account + QR for a payment method, as set in Admin > Payment Methods
-function adminPayFor(id: DepositMethodId): AdminPayMethod | null {
-  const list = readAdmin<AdminPayMethod[]>("winzo_admin_payment_methods") || [];
+function adminPayFor(id: DepositMethodId, list: AdminPayMethod[]): AdminPayMethod | null {
   const want = id === "easypaisa" ? "easypaisa" : id === "jazzcash" ? "jazzcash" : "";
   if (!want) return null;
   return list.find((m) => m.id === `pm_${want}` || m.name.toLowerCase().replace(/\s/g, "").includes(want)) || null;
@@ -606,37 +605,11 @@ function DepositLoader({ id, title, stages, duration }: { id: DepositMethodId; t
   );
 }
 
-function FakeQr({ seed, tag }: { seed: string; tag?: boolean }) {
-  // Placeholder pattern until a real QR image is set in DEPOSIT_METHODS.
-  let h = 0;
-  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const n = 25;
-  const cells: boolean[] = [];
-  for (let i = 0; i < n * n; i++) {
-    h = (h * 1103515245 + 12345) >>> 0;
-    cells.push(((h >> 16) & 1) === 1);
-  }
-  const finder = (x: number, y: number) => {
-    const inBox = (ox: number, oy: number) => x >= ox && x < ox + 7 && y >= oy && y < oy + 7;
-    const ring = (ox: number, oy: number) => {
-      const dx = x - ox, dy = y - oy;
-      return dx === 0 || dy === 0 || dx === 6 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4);
-    };
-    if (inBox(0, 0)) return ring(0, 0) ? 1 : 0;
-    if (inBox(n - 7, 0)) return ring(n - 7, 0) ? 1 : 0;
-    if (inBox(0, n - 7)) return ring(0, n - 7) ? 1 : 0;
-    return -1;
-  };
+function QrUnavailable({ small = false }: { small?: boolean }) {
   return (
-    <svg viewBox={`0 0 ${n} ${n}`} className="w-full h-full" shapeRendering="crispEdges" data-qr={tag ? "1" : undefined}>
-      <rect width={n} height={n} fill="#fff" />
-      {cells.map((on, i) => {
-        const x = i % n, y = Math.floor(i / n);
-        const f = finder(x, y);
-        const fill = f === -1 ? on : f === 1;
-        return fill ? <rect key={i} x={x} y={y} width="1" height="1" fill="#111111" /> : null;
-      })}
-    </svg>
+    <div className={`flex h-full w-full items-center justify-center p-2 text-center text-[#667085] ${small ? "text-[8px]" : "text-[12px]"}`}>
+      Real payment QR unavailable
+    </div>
   );
 }
 
@@ -645,7 +618,7 @@ function GuideArt({ step, small, qr }: { step: 1 | 2 | 3; small?: boolean; qr?: 
   if (step === 1)
     return (
       <div className={small ? "w-[56px] h-[56px]" : "w-[150px] h-[150px] rounded-[14px] border border-[#E4E8EE] p-2.5"}>
-        {qr ?? <FakeQr seed="guide" />}
+        {qr ?? <QrUnavailable small={small} />}
       </div>
     );
   if (step === 2)
@@ -708,6 +681,11 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
   const [guide, setGuide] = useState<0 | 1 | 2 | 3>(0);
   const [notesOpen, setNotesOpen] = useState(false);
   const [orders, setOrders] = useState<DepositOrder[]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<AdminPayMethod[]>([]);
+  const [paymentMethodsLoaded, setPaymentMethodsLoaded] = useState(false);
+  const [paymentMethodsError, setPaymentMethodsError] = useState(false);
+  const [paymentMethodRetry, setPaymentMethodRetry] = useState(0);
+  const [qrImageFailed, setQrImageFailed] = useState(false);
   const [loadMs, setLoadMs] = useState(15000);
   const [usdtAmount, setUsdtAmount] = useState<number>(10);
   const [usdtCustom, setUsdtCustom] = useState("10");
@@ -724,6 +702,35 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
     const t = setInterval(loadRate, 60000);
     return () => clearInterval(t);
   }, []);
+  useEffect(() => {
+    let active = true;
+    const loadPaymentMethods = async () => {
+      setPaymentMethodsLoaded(false);
+      setPaymentMethodsError(false);
+      const { data, error } = await (supabase as any)
+        .from("site_settings")
+        .select("value")
+        .eq("key", "winzo_admin_payment_methods")
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        setPaymentMethods([]);
+        setPaymentMethodsError(true);
+      } else {
+        const value = data?.value;
+        setPaymentMethods(Array.isArray(value)
+          ? value.filter((item: unknown): item is AdminPayMethod =>
+              !!item && typeof item === "object" &&
+              typeof (item as AdminPayMethod).id === "string" &&
+              typeof (item as AdminPayMethod).name === "string" &&
+              typeof (item as AdminPayMethod).qrCodeUrl === "string")
+          : []);
+      }
+      setPaymentMethodsLoaded(true);
+    };
+    void loadPaymentMethods();
+    return () => { active = false; };
+  }, [paymentMethodRetry]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // deposit history comes from the server and refreshes by itself
@@ -762,10 +769,12 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
   }, [step, secondsLeft]);
 
   const baseM = DEPOSIT_METHODS.find((x) => x.id === method)!;
-  const adminPm = adminPayFor(method);
+  const adminPm = adminPayFor(method, paymentMethods);
   const m = adminPm
     ? { ...baseM, receiveName: adminPm.accountTitle || baseM.receiveName, receiveAccount: adminPm.accountNumber || baseM.receiveAccount, qrImage: adminPm.qrCodeUrl || "" }
     : baseM;
+  const qrAvailable = Boolean(m.qrImage && !qrImageFailed);
+  useEffect(() => { setQrImageFailed(false); }, [m.qrImage]);
   const isUsdt = method === "trc20" || method === "bep20";
   const usdtValid = usdtAmount >= USDT_MIN && usdtAmount <= USDT_MAX;
   const liveRate = rate ?? USDT_FALLBACK_RATE;
@@ -814,42 +823,35 @@ function DepositFlow({ balance, onClose, onSubmitted, toast, onVoucher }: { bala
 
   // Save the order's QR as a PNG (goes to Downloads / Gallery on phones)
   const saveQr = async () => {
-    const name = `${b.name}-QR-${orderNo || "order"}.png`;
+    if (!m.qrImage || qrImageFailed) return toast("The real payment QR is unavailable. Please retry loading it.");
     const download = (href: string) => {
       const a = document.createElement("a");
       a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     };
     try {
-      let blob: Blob;
-      if (m.qrImage) {
-        blob = await (await fetch(m.qrImage)).blob();
-      } else {
-        const svg = scrollRef.current?.querySelector("svg[data-qr]") as SVGSVGElement | null;
-        if (!svg) throw new Error("no qr");
-        const xml = new XMLSerializer().serializeToString(svg);
-        const img = new Image();
-        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml.includes("xmlns=") ? xml : xml.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
-        await new Promise((ok, bad) => { img.onload = ok; img.onerror = bad; });
-        const c = document.createElement("canvas");
-        c.width = 600; c.height = 600;
-        const ctx = c.getContext("2d")!;
-        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 600, 600);
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, 30, 30, 540, 540);
-        blob = await new Promise<Blob>((ok, bad) => c.toBlob((b2) => (b2 ? ok(b2) : bad(new Error("png"))), "image/png"));
-      }
-      const file = new File([blob], name, { type: "image/png" });
+      const response = await fetch(m.qrImage);
+      if (!response.ok) throw new Error("QR download failed");
+      const blob = await response.blob();
+      if (!blob.type.startsWith("image/") || blob.size === 0) throw new Error("Invalid QR image");
+      const extension = blob.type.includes("jpeg") ? "jpg" : blob.type.split("/")[1] || "png";
+      const name = `${b.name}-QR-${orderNo || "order"}.${extension}`;
+      const file = new File([blob], name, { type: blob.type });
       const nav = navigator as Navigator & { canShare?: (d: unknown) => boolean };
       if (nav.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
-        try { await navigator.share({ files: [file], title: name }); return; } catch {}
+        try {
+          await navigator.share({ files: [file], title: name });
+          toast("Choose Save to Photos or Gallery in the share menu.");
+          return;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+        }
       }
       const url = URL.createObjectURL(blob);
       download(url);
       setTimeout(() => URL.revokeObjectURL(url), 4000);
-      toast("QR saved to your gallery");
+      toast("The original QR image was downloaded.");
     } catch {
-      if (m.qrImage) window.open(m.qrImage, "_blank");
-      toast("Long-press the QR code to save it");
+      toast("Could not download the original QR. Please try again.");
     }
   };
 
